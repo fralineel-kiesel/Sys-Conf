@@ -1,4 +1,4 @@
-# Baut Sys-Conf auf Windows und stellt die .exe-Dateien als Artifacts bereit.
+# Baut Sys-Conf auf Windows und stellt die .exe-Dateien und das portable ZIP als Artifacts bereit.
 # Bei Tags "v*" (z. B. v0.1.0) wird zusätzlich ein GitHub Release angelegt.
 name: Build
 
@@ -70,11 +70,30 @@ jobs:
           Get-Item src-tauri/target/release/sys-conf.exe | Format-Table Name, Length
           Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Format-Table Name, Length
 
+      - name: Portables ZIP bauen (sys-conf.exe + leerer Ordner Sys-Conf-Daten)
+        # Der Ordner "Sys-Conf-Daten" neben der .exe schaltet den portablen Modus ein
+        # (Einstellungen, IP-Profile usw. bleiben auf dem USB-Stick). Compress-Archive
+        # lässt leere Ordner weg – darum ZipFile.CreateFromDirectory.
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $staging = Join-Path $env:RUNNER_TEMP "portable"
+          New-Item -ItemType Directory -Force (Join-Path $staging "Sys-Conf-Daten") | Out-Null
+          Copy-Item src-tauri/target/release/sys-conf.exe $staging
+          New-Item -ItemType Directory -Force dist-portable | Out-Null
+          $zip = Join-Path (Resolve-Path dist-portable) "Sys-Conf_${version}_portable.zip"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($staging, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+          Copy-Item src-tauri/target/release/sys-conf.exe dist-portable/
+          Get-ChildItem dist-portable | Format-Table Name, Length
+
       - name: Artifact "Sys-Conf-portable" hochladen
         uses: actions/upload-artifact@v7
         with:
           name: Sys-Conf-portable
-          path: src-tauri/target/release/sys-conf.exe
+          path: |
+            dist-portable/sys-conf.exe
+            dist-portable/*_portable.zip
           if-no-files-found: error
 
       - name: Artifact "Sys-Conf-Installer" hochladen
@@ -101,7 +120,9 @@ jobs:
       - name: Release anlegen
         uses: softprops/action-gh-release@v3
         with:
-          files: release/*.exe
+          files: |
+            release/*.exe
+            release/*.zip
           generate_release_notes: true
           # Tags mit Bindestrich (z. B. v1.0.0-beta.1) werden als Vorabversion markiert –
           # die zählen beim Update-Hinweis nicht ("releases/latest" ignoriert sie).

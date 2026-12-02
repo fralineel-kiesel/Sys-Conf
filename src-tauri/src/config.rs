@@ -1,4 +1,5 @@
-//! Persistenz: `config.json` in `%APPDATA%\Sys-Conf\`.
+//! Persistenz: `config.json` in `%APPDATA%\Sys-Conf\` – oder im portablen Modus
+//! im Ordner `Sys-Conf-Daten` neben der .exe (siehe `paths.rs`).
 //!
 //! Gespeichert werden Daten, die über einen Neustart hinaus bleiben sollen
 //! und die das Backend kennen muss: Monitor-Ziele, WoL-Geräte, IP-Profile und
@@ -200,22 +201,9 @@ fn sanitize(cfg: Config) -> Config {
 // Datei lesen / schreiben
 // ---------------------------------------------------------------------------
 
-/// Ordner der Konfiguration: %APPDATA%\Sys-Conf (Windows),
-/// sonst $XDG_CONFIG_HOME/sys-conf bzw. ~/.config/sys-conf.
+/// Ordner der Konfiguration – entscheidet `paths.rs` (portabel oder %APPDATA%\Sys-Conf).
 pub fn config_dir() -> Result<PathBuf, String> {
-    #[cfg(windows)]
-    {
-        let appdata = std::env::var_os("APPDATA").ok_or("Der Ordner %APPDATA% ist unbekannt.")?;
-        Ok(PathBuf::from(appdata).join("Sys-Conf"))
-    }
-    #[cfg(not(windows))]
-    {
-        if let Some(x) = std::env::var_os("XDG_CONFIG_HOME") {
-            return Ok(PathBuf::from(x).join("sys-conf"));
-        }
-        let home = std::env::var_os("HOME").ok_or("Der Home-Ordner ist unbekannt.")?;
-        Ok(PathBuf::from(home).join(".config").join("sys-conf"))
-    }
+    crate::paths::data_dir()
 }
 
 /// Nur ein Schreib-/Lesevorgang gleichzeitig (z. B. zwei schnelle Klicks).
