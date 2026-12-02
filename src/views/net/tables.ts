@@ -1,10 +1,10 @@
 // Ansicht "Tabellen": ARP-Tabelle (Nachbarn) und Routing-Tabelle.
-import { backend, errorText } from "../api";
-import { logToConsole } from "../commands";
-import type { NeighborEntry, RouteEntry } from "../types";
-import { h, prefs, replaceChildren } from "../ui/dom";
-import { status } from "../ui/statusbar";
-import { checkbox, copyable, kvRow, panel, prompt, radio, table, tabs, tag, tbutton } from "../ui/widgets";
+import { backend, errorText } from "../../api";
+import { logToConsole } from "../../commands";
+import type { NeighborEntry, RouteEntry } from "../../types";
+import { h, prefs, replaceChildren } from "../../ui/dom";
+import { status } from "../../ui/statusbar";
+import { checkbox, copyable, kvRow, panel, prompt, radio, table, tabs, tag, tbutton } from "../../ui/widgets";
 
 type TabId = "arp" | "routes";
 type Family = "all" | "4" | "6";
@@ -65,7 +65,7 @@ export function createTables(): TablesView {
   const filterPanel = panel(
     "FILTER",
     {},
-    kvRow("Suche", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), filterInput)),
+    kvRow("Suche", h("span", { class: "input-wrap" }, filterInput)),
     kvRow("Familie", familyRadio),
     mcRow,
     h("div", { class: "panel-actions" }, refreshBtn),
@@ -83,6 +83,7 @@ export function createTables(): TablesView {
       prefs.set("tablesTab", v);
       render();
     },
+    { small: true },
   );
 
   const el = h(

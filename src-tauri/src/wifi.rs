@@ -5,7 +5,9 @@
 //! (für Frequenz und Signalstärke in dBm) → alles mit WlanFreeMemory freigeben.
 //!
 //! Wichtig ab Windows 11 24H2: Für SSID/BSSID verlangt Windows, dass Desktop-Apps
-//! Standortzugriff haben (Einstellungen → Datenschutz → Standort). Sonst kommt
+//! Standortzugriff haben (Einstellungen → Datenschutz → Standort). Windows 10 22H2
+//! verlangt das (Stand heute) nicht – die Hinweistexte sind trotzdem so formuliert,
+//! dass sie für beide Versionen stimmen (Menünamen unterscheiden sich). Sonst kommt
 //! "Zugriff verweigert" – wir zeigen dann eine verständliche Meldung.
 //!
 //! Seite "WLAN" (F7, Phase 4b) zusätzlich:
@@ -152,12 +154,13 @@ pub fn band_from_channel(ch: u32) -> Option<String> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-pub const LOCATION_HINT: &str = "Windows gibt die WLAN-Details nur mit Standortzugriff frei: \
-Einstellungen → Datenschutz und Sicherheit → Standort → „Desktop-Apps den Zugriff auf Ihren Standort erlauben“ einschalten.";
+pub const LOCATION_HINT: &str = "Windows gibt die WLAN-Details nur mit Standortzugriff frei. \
+Windows 11: Einstellungen → Datenschutz und Sicherheit → Standort → „Desktop-Apps den Zugriff auf Ihren Standort erlauben“. \
+Windows 10: Einstellungen → Datenschutz → Position → „Desktop-Apps den Zugriff auf Ihre Position erlauben“.";
 
 /// Hinweis, wenn die Netzliste leer ist oder Namen fehlen (Standortdienste).
 pub const NAMES_HIDDEN_HINT: &str = "Windows blendet WLAN-Namen aus, wenn die Standortdienste aus sind: \
-Einstellungen > Datenschutz & Sicherheit > Standort.";
+Windows 11: Einstellungen → Datenschutz und Sicherheit → Standort, Windows 10: Einstellungen → Datenschutz → Position.";
 
 // ---------------------------------------------------------------------------
 // Phase 4b: Netze in der Umgebung, Profile, Verbinden
@@ -180,7 +183,7 @@ pub struct WifiNetwork {
     pub ap_count: u32,
     /// Anzeige: "OFFEN", "WPA2", "WPA3", "WEP", "WPA", "OWE", "802.1X", "?"
     pub security: String,
-    /// So kann Net-Conf verbinden; None = nicht unterstützt (z. B. 802.1X)
+    /// So kann Sys-Conf verbinden; None = nicht unterstützt (z. B. 802.1X)
     pub connect_as: Option<Security>,
     pub connected: bool,
     /// Es gibt ein gespeichertes Windows-Profil
@@ -259,7 +262,7 @@ const AUTH_OWE: i32 = 10;
 const AUTH_WPA3_ENT: i32 = 11;
 const CIPHER_NONE: i32 = 0;
 
-/// Sicherheit eines Netzes als Text + ob Net-Conf damit verbinden kann.
+/// Sicherheit eines Netzes als Text + ob Sys-Conf damit verbinden kann.
 pub fn classify_security(auth: i32, cipher: i32) -> (&'static str, Option<Security>) {
     match auth {
         AUTH_OPEN if cipher == CIPHER_NONE => ("OFFEN", Some(Security::Open)),
@@ -278,11 +281,11 @@ pub fn names_hint(networks: &[WifiNetwork]) -> Option<String> {
     (networks.is_empty() || networks.iter().all(|n| n.hidden)).then(|| NAMES_HIDDEN_HINT.to_string())
 }
 
-/// Meldung, wenn Net-Conf mit dieser Sicherheit nicht verbinden kann.
+/// Meldung, wenn Sys-Conf mit dieser Sicherheit nicht verbinden kann.
 pub fn unsupported_text(security: &str) -> String {
     match security {
         "802.1X" => "[802.1X] nicht unterstützt, bitte über Windows verbinden.".into(),
-        "WEP" | "WPA" => format!("{security} ist veraltet und unsicher – Net-Conf verbindet damit nicht. Bitte über Windows verbinden."),
+        "WEP" | "WPA" => format!("{security} ist veraltet und unsicher – Sys-Conf verbindet damit nicht. Bitte über Windows verbinden."),
         "OWE" => "OWE (Enhanced Open) wird nicht unterstützt, bitte über Windows verbinden.".into(),
         _ => "Diese Sicherheitsart wird nicht unterstützt, bitte über Windows verbinden.".into(),
     }

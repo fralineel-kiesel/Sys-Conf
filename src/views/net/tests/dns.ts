@@ -1,13 +1,13 @@
 // Tests → DNS: Abfrage wie nslookup (eigener DNS-Client im Backend).
-import { backend, errorText } from "../../api";
-import { logToConsole } from "../../commands";
-import { nav } from "../../nav";
-import { registerCommand } from "../../registry";
-import { onStateChange, primaryAdapter } from "../../state";
-import type { DnsRecord, DnsResponse } from "../../types";
-import { h, replaceChildren } from "../../ui/dom";
-import { status } from "../../ui/statusbar";
-import { copyable, kvRow, panel, prompt, radio, table, tag, tbutton } from "../../ui/widgets";
+import { backend, errorText } from "../../../api";
+import { logToConsole } from "../../../commands";
+import { nav } from "../../../nav";
+import { registerCommand } from "../../../registry";
+import { onStateChange, primaryAdapter } from "../../../state";
+import type { DnsRecord, DnsResponse } from "../../../types";
+import { h, replaceChildren } from "../../../ui/dom";
+import { status } from "../../../ui/statusbar";
+import { copyable, kvRow, panel, prompt, radio, table, tag, tbutton } from "../../../ui/widgets";
 
 const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "PTR", "SOA"] as const;
 type RecordType = (typeof TYPES)[number];
@@ -41,16 +41,16 @@ export function createDns(): HTMLElement {
       updateHeading();
     },
   );
-  const queryBtn = tbutton("Abfragen");
+  const queryBtn = tbutton("Abfragen", { primary: true });
   const serverQuick = h("span", { class: "quick" });
   const resultBody = h("div", {}, h("span", { class: "dim" }, "noch keine Abfrage"));
 
   const formPanel = panel(
     "DNS-ABFRAGE",
     {},
-    kvRow("Name", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), nameInput)),
+    kvRow("Name", h("span", { class: "input-wrap" }, nameInput)),
     kvRow("Typ", typeRadio),
-    kvRow("DNS-Server", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), serverInput)),
+    kvRow("DNS-Server", h("span", { class: "input-wrap" }, serverInput)),
     kvRow("Schnellwahl", serverQuick),
     h("div", { class: "panel-actions" }, queryBtn),
   );

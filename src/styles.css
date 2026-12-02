@@ -1,55 +1,227 @@
 /* ==========================================================================
-   Net-Conf – TUI-Look (wie htop / btop / lazygit), mit Maus bedienbar.
+   Sys-Conf – Design-System (Stil: Mac OS X Tiger bis Snow Leopard, 10.4–10.6)
 
-   Regeln (siehe auch CLAUDE.md):
-   - EINE Schriftgrösse (Standard calc(13rem / 13), einstellbar 10–20 über --fs), kein Fettdruck,
-     kein Letter-Spacing. Abstände in rem (bei calc(13rem / 13) = alte px-Werte: calc(12rem / 13) = calc(12rem / 13)),
-     Breiten in ch, Höhen über --lh – so skaliert alles mit der Schrift.
-   - Farben NUR über die Variablen unten. Themes (src/themes.ts) überschreiben sie per JS.
-     Hierarchie nur über Helligkeit und GROSSBUCHSTABEN.
-   - Keine Rundungen, keine Schatten/Glow, keine Verläufe, keine Transitions.
-     Einzige Animation: der blinkende Block-Cursor (.cursor), hart an/aus.
-   - Cyan (--accent) NUR für Interaktives: Hover, Fokus, aktiver Menüpunkt, Auswahl.
-   - Grün/Rot NUR als Textfarbe für Status-Wörter (.tag-ok / .tag-err),
-     nie als Punkt, Linie oder Rahmen.
-   - Linien: 1px, dunkelgrau (--line).
+   Massgebend: docs/design/uebersicht-mockup.html (freigegeben von Lino).
+   Regeln (siehe CLAUDE.md):
+   - ALLE Farben, Verläufe, Schatten, Radien, Abstände und Schriften stehen als
+     Variablen in :root (unten). Ausserhalb von :root keine Farbwerte
+     (prüft scripts/design.test.ts).
+   - Grössen in rem, geschrieben als calc(<px bei 12 px Schrift>rem / 12):
+     1rem = Schriftgrösse (Standard 12 px, Strg +/−/0 ändert --fs). So skaliert
+     alles mit der Schrift. Ausnahmen: 1px-Linien, Radien und Schatten.
+   - Verläufe und Schatten nur per CSS, keine Blur-Effekte (filter/backdrop-filter),
+     keine Animationen – höchstens kurze Übergänge (--t-fast).
+   - Icons: eigene Strich-SVGs inline (src/ui/icons.ts), keine Emojis, kein Icon-Font.
    ========================================================================== */
 
 :root {
-  --bg: #0b0e12; /* fast schwarz */
-  --bar: #1a2029; /* Statusleiste, etwas heller */
-  --line: #2b333d; /* dünne Panel-Linien */
-  --text: #b8c1cb; /* normale Schrift, hellgrau */
-  --dim: #5d6875; /* Labels, Nebensächliches */
-  --bright: #eef2f6; /* Werte, Titel */
-  --accent: #22d3ee; /* Cyan – nur Interaktives */
-  --ok: #4ade80; /* nur Text */
-  --err: #f87171; /* nur Text */
-  --warn: #eef2f6; /* nur Text (Standard: wie --bright) */
-  --backdrop: rgba(0, 0, 0, 0.65); /* hinter Dialogen */
-  --fs: 13px; /* Schriftgrösse (Strg +/-/0) */
-  --font: "Cascadia Mono", "Cascadia Code", Consolas, "Lucida Console", ui-monospace, monospace;
-  --lh: 18px; /* Zeilenhöhe = Raster (JS setzt sie passend zu --fs) */
-  color-scheme: dark;
+  /* ---- Schrift --------------------------------------------------------- */
+  --fs: 12px; /* Grundgrösse, JS setzt sie (Einstellung + Strg +/−/0) */
+  --font: "Lucida Grande", "Lucida Sans Unicode", "Segoe UI", sans-serif;
+  --font-mono: Consolas, "Lucida Console", "Courier New", monospace;
+  --fs-small: calc(11rem / 12);
+  --fs-tiny: calc(10rem / 12);
+  --fs-title: calc(13rem / 12);
+  --fs-head: calc(17rem / 12);
+  --fs-big: calc(22rem / 12);
+  --lh: 1.35;
+
+  /* ---- Grundfarben ----------------------------------------------------- */
+  --window-bg: #ececec; /* Fensterhintergrund (Inhaltsbereich) */
+  --text: #1d1d1d;
+  --text-dim: #666666; /* Labels ("k" in der Vorlage) */
+  --text-muted: #555555; /* Kartentitel */
+  --text-disabled: #838383;
+  --link: #1f5fbf;
+  --link-hover: #134a99;
+  --line: #c4c4c4; /* Kartenrahmen, Trennlinien */
+  --line-strong: #8d8d8d;
+  --selection: #b5d5ff; /* Textmarkierung */
+  --highlight: #dbe8fa; /* Hover in Listen/Werten */
+
+  /* Status (Text + Punkt) */
+  --ok-text: #237a23;
+  --warn-text: #8a5a00;
+  --err-text: #b3261e;
+  --dot-ok: radial-gradient(circle at 50% 30%, #d6fcc0, #45b021 60%, #2b7f12);
+  --dot-warn: radial-gradient(circle at 50% 30%, #ffefbd, #eea600 60%, #b37900);
+  --dot-err: radial-gradient(circle at 50% 30%, #ffd2c8, #e0442c 60%, #a12a17);
+  --dot-off: radial-gradient(circle at 50% 30%, #f6f6f6, #a9a9a9 60%, #7c7c7c);
+
+  /* ---- Fenster: Titelleiste + Toolbar (ein durchgehender Verlauf) ------ */
+  --chrome-bg: linear-gradient(180deg, #e8e8e8 0%, #d3d3d3 50%, #bcbcbc 100%);
+  --chrome-inactive-bg: linear-gradient(180deg, #f2f2f2 0%, #e2e2e2 100%);
+  --chrome-border: #7f7f7f;
+  --chrome-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --title-text: #262626;
+  --title-inactive: #8a8a8a;
+  --emboss: 0 1px 0 rgba(255, 255, 255, 0.6); /* geprägte Schrift auf Grau */
+  --titlebar-h: calc(22rem / 12);
+
+  /* Fensterknöpfe (Aqua-Gel), Reihenfolge wie Windows: Minimieren, Maximieren, Schliessen */
+  --wb-size: calc(13rem / 12);
+  --wb-min-border: #b07f12;
+  --wb-min-bg: radial-gradient(circle at 50% 30%, #ffeeb0 0, #f6bc35 55%, #cf9100 100%);
+  --wb-max-border: #3f8a24;
+  --wb-max-bg: radial-gradient(circle at 50% 30%, #dcf8c3 0, #77c94c 55%, #3a961d 100%);
+  --wb-close-border: #a1301f;
+  --wb-close-bg: radial-gradient(circle at 50% 30%, #ffd2c8 0, #f2624d 55%, #c9301a 100%);
+  --wb-off-border: #9a9a9a;
+  --wb-off-bg: radial-gradient(circle at 50% 30%, #f4f4f4 0, #d4d4d4 55%, #b4b4b4 100%);
+  --wb-shine: inset 0 1px 1px rgba(255, 255, 255, 0.6);
+  --wb-glyph: rgba(0, 0, 0, 0.6);
+
+  /* ---- Buttons ----------------------------------------------------------- */
+  /* Toolbar-Button (textured) */
+  --tex-border: #8a8a8a;
+  --tex-bg: linear-gradient(180deg, #fdfdfd 0%, #e9e9e9 50%, #dcdcdc 51%, #ececec 100%);
+  --tex-bg-active: linear-gradient(180deg, #d4d4d4 0%, #c4c4c4 50%, #b8b8b8 51%, #c8c8c8 100%);
+  --tex-shadow: inset 0 1px 0 #ffffff, 0 1px 0 rgba(255, 255, 255, 0.5);
+  --tex-icon: #333333;
+  /* normaler Button (Pille) */
+  --btn-border: #9a9a9a;
+  --btn-bg: linear-gradient(180deg, #ffffff 0%, #f4f4f4 45%, #e4e4e4 52%, #f5f5f5 100%);
+  --btn-bg-active: linear-gradient(180deg, #e2e2e2 0%, #d6d6d6 45%, #c8c8c8 52%, #dadada 100%);
+  --btn-shadow: 0 1px 1px rgba(0, 0, 0, 0.15);
+  --btn-text: #1f1f1f;
+  /* Standard-Button (Aqua-Blau) */
+  --aqua-border: #3a6fb8;
+  --aqua-bg: linear-gradient(180deg, #d6eaff 0%, #a3cdf8 45%, #5ea2ef 52%, #9ad0ff 100%);
+  --aqua-bg-active: linear-gradient(180deg, #b6d6f8 0%, #7fb3ee 45%, #3f86e0 52%, #78b7f5 100%);
+  --aqua-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --aqua-text: #0d2747;
+  /* Fokus-Ring (wie Aqua) */
+  --focus-ring: 0 0 0 3px rgba(80, 150, 230, 0.55);
+  --h-control: calc(22rem / 12);
+  --h-control-small: calc(18rem / 12);
+
+  /* ---- Seitenleiste (Quellliste) -------------------------------------- */
+  --sidebar-w: calc(192rem / 12);
+  --sidebar-bg: #dee4ea;
+  --sidebar-border: #a5abb3;
+  --sidebar-head: #566475; /* etwas dunkler als die Vorlage (#6c7a8b) – Kontrast ≥ 4.5:1 */
+  --sel-bg: linear-gradient(180deg, #6fa2e1 0%, #3c78cc 100%);
+  --sel-border-top: #5d8fd4;
+  --sel-border-bottom: #2f63b0;
+  --sel-text: #ffffff;
+  --sel-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  --sel-mid: #4f88d6;
+  /* farbige Icons */
+  --icon-blue: #3d6fae;
+  --icon-red: #b5462c;
+  --icon-green: #2f8a2f;
+  --icon-orange: #c07a12;
+  --icon-gray: #5f6b78;
+  --icon-dark: #3b3b3b;
+
+  /* ---- Karten, Felder, Tabellen --------------------------------------- */
+  --card-bg: #ffffff;
+  --card-border: #c4c4c4;
+  --card-radius: 7px;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --field-border: #8e8e8e;
+  --field-bg: #ffffff;
+  --field-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  --field-disabled: #f2f2f2;
+  --table-head-bg: linear-gradient(180deg, #fbfbfb 0%, #e6e6e6 100%);
+  --table-head-border: #b4b4b4;
+  --table-stripe: #edf3fe; /* abwechselnde Zeilen wie im Finder */
+  --table-grid: #e2e2e2;
+
+  /* Segmented Control */
+  --seg-border: #8a8a8a;
+  --seg-on-bg: linear-gradient(180deg, #858585 0%, #a2a2a2 50%, #959595 51%, #adadad 100%);
+  --seg-on-text: #ffffff;
+  --seg-on-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+
+  /* Fortschrittsbalken (Aqua mit Streifen) */
+  --progress-track: linear-gradient(180deg, #dedede, #f8f8f8);
+  --progress-border: #9b9b9b;
+  --progress-fill: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0 5px, transparent 5px 10px),
+    linear-gradient(180deg, #bfdcff 0%, #6aa8ef 50%, #3f86e0 51%, #76b6f7 100%);
+  --progress-fill-warn: linear-gradient(180deg, #ffe6a6 0%, #f3b93c 50%, #e09a10 51%, #f5c860 100%);
+  --progress-fill-err: linear-gradient(180deg, #ffc2b5 0%, #ec6b55 50%, #d0412a 51%, #f08a76 100%);
+
+  /* Badges */
+  --badge-bg: linear-gradient(180deg, #f6f6f6 0%, #dcdcdc 100%);
+  --badge-border: #a8a8a8;
+  --badge-text: #444444;
+  --badge-admin-bg: linear-gradient(180deg, #fff3cf 0%, #f4d27a 100%);
+  --badge-admin-border: #c09a2e;
+  --badge-admin-text: #5c4200;
+  --badge-win11-bg: linear-gradient(180deg, #e9f1fd 0%, #c9dbf6 100%);
+  --badge-win11-border: #7f9fcf;
+  --badge-win11-text: #1f477f;
+  --badge-danger-bg: linear-gradient(180deg, #ffe1db 0%, #f6a497 100%);
+  --badge-danger-border: #b4392a;
+  --badge-danger-text: #5e0e05;
+
+  /* Graphen (Ping, Traffic, WLAN-Signal) – liest latencygraph.ts */
+  --graph-bar: #3f86e0;
+  --graph-base: #b4b4b4;
+  --graph-lost: #c9301a;
+
+  /* Statusleiste */
+  --statusbar-bg: linear-gradient(180deg, #d6d6d6, #b8b8b8);
+  --statusbar-border: #8d8d8d;
+  --statusbar-text: #333333;
+  --emboss-soft: 0 1px 0 rgba(255, 255, 255, 0.5);
+
+  /* Konsole */
+  --console-head-bg: linear-gradient(180deg, #f4f4f4 0%, #dedede 100%);
+  --console-bg: #ffffff;
+  --console-text: #262626;
+  --console-cmd: #1f477f;
+
+  /* Dialog (Sheet) und Befehlspalette */
+  --sheet-bg: #ececec;
+  --sheet-border: #7f7f7f;
+  --sheet-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --backdrop: rgba(40, 46, 56, 0.28);
+  --sheet-warn-fill: #f6c544;
+  --sheet-warn-stroke: #a77a00;
+  --sheet-info-fill: #a3cdf8;
+  --sheet-info-stroke: #3a6fb8;
+
+  /* Scrollbalken (Aqua-Daumen) */
+  --scroll-track: #f2f2f2;
+  --scroll-thumb: linear-gradient(90deg, #c4d4ea 0%, #9dbbe4 50%, #86a9da 100%);
+  --scroll-thumb-border: #6f8fbf;
+
+  /* ---- Abstände, Radien, Übergänge ------------------------------------ */
+  --sp-1: calc(4rem / 12);
+  --sp-2: calc(8rem / 12);
+  --sp-3: calc(12rem / 12);
+  --sp-4: calc(16rem / 12);
+  --sp-5: calc(20rem / 12);
+  --r-small: 4px;
+  --r-pill: 999px;
+  --t-fast: 80ms; /* einzige erlaubte Bewegung: kurze Farbübergänge */
+  --console-lines: 8;
+  color-scheme: light;
 }
+
+/* ==========================================================================
+   Grundlagen
+   ========================================================================== */
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
-  border-radius: 0;
-  transition: none;
-  animation: none;
+}
+
+html {
+  font-size: var(--fs);
 }
 
 html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: var(--window-bg);
   color: var(--text);
   font-family: var(--font);
-  font-size: var(--fs);
   line-height: var(--lh);
 }
 
@@ -59,23 +231,35 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
-  line-height: inherit;
 }
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
   font-size: inherit;
   font-weight: normal;
 }
 
+a {
+  color: var(--link);
+}
+a:hover {
+  color: var(--link-hover);
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+}
+
 ::selection {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--selection);
 }
 
 :focus {
@@ -86,14 +270,20 @@ p {
   display: none !important;
 }
 
+/* ---- Hilfsklassen ------------------------------------------------------ */
+
 .dim {
-  color: var(--dim);
+  color: var(--text-dim);
 }
-.plain {
-  color: var(--bright);
-}
+.plain,
 .bright {
-  color: var(--bright);
+  color: var(--text);
+}
+.small {
+  font-size: var(--fs-small);
+}
+.mono {
+  font-family: var(--font-mono);
 }
 .spacer {
   flex: 1;
@@ -103,556 +293,1041 @@ p {
   left: -9999px;
   opacity: 0;
 }
-
-/* Status-Wörter: Farbe NUR als Text */
-.tag-ok {
-  color: var(--ok);
+.wrap {
+  white-space: normal;
 }
-.tag-err {
-  color: var(--err);
+.accent-text {
+  color: var(--link);
+}
+.ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spacer-line {
+  height: var(--sp-2);
+}
+
+/* Icon-Farben (icons.ts setzt die Klasse, das SVG zeichnet mit currentColor) */
+.ic-blue {
+  color: var(--icon-blue);
+}
+.ic-red {
+  color: var(--icon-red);
+}
+.ic-green {
+  color: var(--icon-green);
+}
+.ic-orange {
+  color: var(--icon-orange);
+}
+.ic-gray {
+  color: var(--icon-gray);
+}
+.ic-dark {
+  color: var(--icon-dark);
+}
+.warn-fill {
+  fill: var(--sheet-warn-fill);
+  stroke: var(--sheet-warn-stroke);
+}
+.info-fill {
+  fill: var(--sheet-info-fill);
+  stroke: var(--sheet-info-stroke);
+}
+
+/* Status als Text (Wörter wie "Verbunden"); den Punkt davor setzt tag() */
+.tag-ok,
+.msg-ok {
+  color: var(--ok-text);
+}
+.tag-err,
+.msg-error {
+  color: var(--err-text);
+}
+.tag-warn {
+  color: var(--warn-text);
 }
 .tag-dim {
-  color: var(--dim);
+  color: var(--text-dim);
 }
 .tag-plain {
   color: var(--text);
 }
-.tag-warn {
-  color: var(--warn);
-}
 
-/* ---------- Grundlayout ---------------------------------------------------- */
+/* ==========================================================================
+   Fenster-Gerüst
+   ========================================================================== */
 
 #app {
   display: grid;
   height: 100vh;
-  grid-template-columns: 21ch minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "top top"
+    "chrome chrome"
     "side main"
     "side console"
     "status status";
 }
 
-/* Kopfzeile: eine schlanke Textzeile */
-.topbar {
-  grid-area: top;
+/* Konsole nur in Modulen, die Befehle ausführen (main.ts setzt .with-console) */
+#app:not(.with-console) .console {
+  display: none;
+}
+
+/* ---- Titelleiste + Toolbar --------------------------------------------- */
+
+.chrome {
+  grid-area: chrome;
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--chrome-border);
+  box-shadow: var(--chrome-highlight);
+  user-select: none;
+}
+body.inactive .chrome {
+  background: var(--chrome-inactive-bg);
+}
+
+.titlebar {
+  position: relative;
+  height: var(--titlebar-h);
   display: flex;
   align-items: center;
-  gap: 1ch;
-  height: calc(28rem / 13);
-  padding: 0 1ch;
-  border-bottom: 1px solid var(--line);
+  justify-content: center;
+}
+.titlebar-title {
+  font-size: var(--fs-title);
+  color: var(--title-text);
+  text-shadow: var(--emboss);
+  pointer-events: none; /* Klicks gehen an den Ziehbereich */
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
 }
-.who {
-  white-space: pre;
+body.inactive .titlebar-title {
+  color: var(--title-inactive);
 }
-.logo {
+.titlebar-left {
+  position: absolute;
+  left: var(--sp-2);
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  pointer-events: none;
+}
+.app-icon {
   display: inline-flex;
-  width: calc(16rem / 13);
-  height: calc(16rem / 13);
-  flex: none;
+  width: calc(14rem / 12);
+  height: calc(14rem / 12);
 }
-.logo svg {
-  width: calc(16rem / 13);
-  height: calc(16rem / 13);
+.app-icon svg {
+  width: 100%;
+  height: 100%;
   display: block;
 }
 
-/* Seitenleiste: Textmenü */
+/* Fensterknöpfe rechts: Minimieren, Maximieren/Wiederherstellen, Schliessen */
+.winbtns {
+  position: absolute;
+  right: calc(9rem / 12);
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(7rem / 12);
+}
+.wb {
+  width: var(--wb-size);
+  height: var(--wb-size);
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: var(--wb-shine);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.wb svg {
+  width: calc(7rem / 12);
+  height: calc(7rem / 12);
+  stroke: var(--wb-glyph);
+  visibility: hidden; /* Symbol nur beim Darüberfahren – wie beim Mac */
+}
+.winbtns:hover .wb svg,
+.wb:focus-visible svg {
+  visibility: visible;
+}
+.wb-min {
+  border: 1px solid var(--wb-min-border);
+  background: var(--wb-min-bg);
+}
+.wb-max {
+  border: 1px solid var(--wb-max-border);
+  background: var(--wb-max-bg);
+}
+.wb-close {
+  border: 1px solid var(--wb-close-border);
+  background: var(--wb-close-bg);
+}
+body.inactive .winbtns:not(:hover) .wb {
+  border-color: var(--wb-off-border);
+  background: var(--wb-off-bg);
+}
+.wb:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3) var(--sp-2);
+}
+.toolbar-row .spacer {
+  align-self: stretch;
+}
+
+/* ---- Seitenleiste ------------------------------------------------------ */
+
 .sidebar {
   grid-area: side;
   display: flex;
   flex-direction: column;
-  padding: calc(8rem / 13) 0;
-  border-right: 1px solid var(--line);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+  overflow-y: auto;
   user-select: none;
 }
-.menu-title {
-  color: var(--dim);
-  padding: 0 1ch calc(4rem / 13);
+.sb-head {
+  font-size: var(--fs-small);
+  font-weight: bold;
+  color: var(--sidebar-head);
+  letter-spacing: 0.04em;
+  text-shadow: var(--emboss);
+  padding: calc(10rem / 12) calc(10rem / 12) var(--sp-1) var(--sp-3);
 }
-.menu-item {
+.si {
   display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   width: 100%;
-  padding: calc(2rem / 13) 1ch;
-  background: none;
+  min-height: calc(22rem / 12);
+  padding: 0 calc(10rem / 12) 0 calc(18rem / 12);
   border: 0;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  background: none;
   color: var(--text);
   text-align: left;
   cursor: pointer;
 }
-.marker {
-  width: 2ch;
+.si svg {
+  width: calc(16rem / 12);
+  height: calc(16rem / 12);
   flex: none;
-  white-space: pre;
 }
-.menu-label {
+.si-label {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.menu-key {
-  color: var(--dim);
+.si-key {
+  font-size: var(--fs-tiny);
+  color: var(--text-dim);
 }
-.menu-item.active {
-  color: var(--accent);
+.si:hover:not(.active) {
+  background: var(--highlight);
 }
-.menu-item:hover,
-.menu-item:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
+.si.active {
+  color: var(--sel-text);
+  font-weight: bold;
+  text-shadow: var(--sel-shadow);
+  background: var(--sel-bg);
+  border-top-color: var(--sel-border-top);
+  border-bottom-color: var(--sel-border-bottom);
 }
-.menu-item:hover .menu-key,
-.menu-item:focus-visible .menu-key {
-  color: var(--bg);
+.si.active svg {
+  color: var(--sel-text);
 }
+.si .knob {
+  fill: var(--sidebar-bg);
+}
+.si.active .knob {
+  fill: var(--sel-mid);
+}
+.si.active .si-key {
+  color: var(--sel-text);
+}
+.si:focus-visible {
+  box-shadow: inset var(--focus-ring);
+}
+.si-settings {
+  margin: auto 0 var(--sp-2);
+}
+
+/* ---- Inhaltsbereich ----------------------------------------------------- */
 
 .main {
   grid-area: main;
   overflow: auto;
-  padding: calc(12rem / 13) 2ch calc(16rem / 13);
+  padding: var(--sp-4) var(--sp-5);
+  min-width: 0;
 }
 
-/* Statusleiste ganz unten (wie vim/tmux) */
+/* ---- Statusleiste ------------------------------------------------------ */
+
 .statusbar {
   grid-area: status;
   display: flex;
   align-items: center;
-  height: calc(22rem / 13);
-  padding: 0 1ch;
-  background: var(--bar);
-  color: var(--text);
+  gap: var(--sp-2);
+  height: calc(22rem / 12);
+  padding: 0 calc(14rem / 12);
+  background: var(--statusbar-bg);
+  border-top: 1px solid var(--statusbar-border);
+  font-size: var(--fs-small);
+  color: var(--statusbar-text);
+  text-shadow: var(--emboss-soft);
   white-space: nowrap;
   overflow: hidden;
 }
-.sb-left {
+.sb-admin,
+.sb-monitor,
+.sb-update {
   flex: none;
-}
-.sb-sep {
-  color: var(--dim);
-  white-space: pre;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
 }
 .sb-msg {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.msg-ok {
-  color: var(--ok);
+.sb-sep {
+  color: var(--line-strong);
 }
-.msg-error {
-  color: var(--err);
+.sb-version {
+  flex: none;
 }
-
-/* ---------- Überschrift im Prompt-Stil ------------------------------------- */
-
-.prompt {
-  color: var(--bright);
-  margin-bottom: calc(12rem / 13);
-  overflow-wrap: anywhere;
-}
-.prompt-sign {
-  color: var(--dim);
-}
-.cursor {
-  margin-left: 1ch;
-  color: var(--text);
-  animation: blink 1s steps(1, end) infinite;
-}
-@keyframes blink {
-  50% {
-    visibility: hidden;
-  }
+.statusbar .sb-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
-/* ---------- Panels: Titel sitzt IN der oberen Linie ------------------------- */
+/* ==========================================================================
+   Bausteine
+   ========================================================================== */
 
-.panel {
-  position: relative;
-  border: 1px solid var(--line);
-  padding: calc(12rem / 13) 1ch calc(8rem / 13);
-  margin-top: calc(var(--lh) / 2); /* Platz für den Titel über der Linie */
-  min-width: 0;
-}
-.panel-title,
-.panel-right {
-  position: absolute;
-  top: calc(var(--lh) / -2 - 1px);
-  display: flex;
-  gap: 1ch;
-  padding: 0 1ch;
-  background: var(--bg); /* unterbricht die Linie hinter dem Text */
+/* ---- Buttons ------------------------------------------------------------ */
+
+/* normaler Button (Pille) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  height: var(--h-control);
+  padding: 0 calc(14rem / 12);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--r-pill);
+  background: var(--btn-bg);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-text);
   white-space: nowrap;
-  max-width: calc(100% - 4ch);
-  overflow: hidden;
+  cursor: pointer;
+  transition: background var(--t-fast);
 }
-.panel-title {
-  left: 1ch;
-  display: block; /* block statt flex, damit die Ellipse (…) funktioniert */
-  color: var(--bright);
+.btn:active:not(:disabled) {
+  background: var(--btn-bg-active);
+}
+.btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.btn:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+/* gesperrt ohne Adminrechte: klickbar (bietet Neustart an), aber gedimmt */
+.btn.locked {
+  color: var(--text-disabled);
+}
+.btn svg {
+  width: calc(13rem / 12);
+  height: calc(13rem / 12);
+  flex: none;
+}
+
+/* Standard-Button (Aqua-Blau) – die eine Hauptaktion pro Bereich */
+.btn-default {
+  border-color: var(--aqua-border);
+  background: var(--aqua-bg);
+  box-shadow: var(--aqua-shadow);
+  color: var(--aqua-text);
+  padding: 0 calc(16rem / 12);
+}
+.btn-default:active:not(:disabled) {
+  background: var(--aqua-bg-active);
+}
+.btn-default:disabled {
+  border-color: var(--btn-border);
+  background: var(--btn-bg);
+  box-shadow: var(--btn-shadow);
+}
+
+/* Toolbar-Button (textured, eckiger) */
+.btn-tex {
+  height: calc(23rem / 12);
+  padding: 0 calc(11rem / 12);
+  gap: calc(6rem / 12);
+  border-color: var(--tex-border);
+  border-radius: var(--r-small);
+  background: var(--tex-bg);
+  box-shadow: var(--tex-shadow);
+  font-size: var(--fs-small);
+  color: var(--text);
+}
+.btn-tex svg {
+  stroke: var(--tex-icon);
+}
+.btn-tex:active:not(:disabled) {
+  background: var(--tex-bg-active);
+}
+.btn-tex:disabled svg {
+  stroke: var(--text-disabled);
+}
+.btn-tex.icon-only {
+  width: calc(28rem / 12);
+  padding: 0;
+}
+.btn-tex.icon-only svg {
+  width: calc(10rem / 12);
+  height: calc(10rem / 12);
+}
+.tex-group {
+  display: inline-flex;
+}
+.tex-group > .btn-tex:first-child {
+  border-radius: var(--r-small) 0 0 var(--r-small);
+}
+.tex-group > .btn-tex:last-child {
+  border-radius: 0 var(--r-small) var(--r-small) 0;
+  border-left: 0;
+}
+
+/* klein (in Tabellenzeilen) */
+.btn-small {
+  height: var(--h-control-small);
+  padding: 0 calc(10rem / 12);
+  font-size: var(--fs-small);
+}
+
+/* Link-artiger Button ("Netz-Health prüfen →") */
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--fs-small);
+}
+.link-btn:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.link-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* ---- Segmented Control (Reiter und Auswahl) ---------------------------- */
+
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.seg-item {
+  height: var(--h-control);
+  padding: 0 calc(12rem / 12);
+  margin-left: -1px; /* Rahmen überlappen */
+  border: 1px solid var(--seg-border);
+  border-radius: 0;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg-item:first-child {
+  margin-left: 0;
+  border-radius: var(--r-small) 0 0 var(--r-small);
+}
+.seg-item:last-child {
+  border-radius: 0 var(--r-small) var(--r-small) 0;
+}
+.seg-item:only-child {
+  border-radius: var(--r-small);
+}
+.seg-item.on {
+  background: var(--seg-on-bg);
+  box-shadow: var(--seg-on-shadow);
+  color: var(--seg-on-text);
+  text-shadow: var(--sel-shadow);
+}
+.seg-item:focus-visible {
+  position: relative;
+  box-shadow: var(--focus-ring);
+}
+.seg-item:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+/* Reiter oben im Inhalt: mittig wie in den Systemeinstellungen */
+.seg-tabs {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--sp-3);
+}
+.seg-small .seg-item {
+  height: var(--h-control-small);
+  padding: 0 calc(9rem / 12);
+  font-size: var(--fs-small);
+}
+
+/* ---- Karten (früher "Panel") -------------------------------------------- */
+
+.card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(7rem / 12);
+  padding: var(--sp-3) calc(14rem / 12);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: calc(16rem / 12);
+}
+.card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-small);
+  font-weight: bold;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* Mit Status rechts in der Linie: Titel kürzen, Status hat Vorrang */
-.adapter > .panel-title {
-  max-width: calc(100% - 25ch);
+.card-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-small);
 }
-.adapter.primary > .panel-title {
-  max-width: calc(100% - 34ch); /* zusätzlich [PRIMÄR] */
+.card-right:empty {
+  display: none;
 }
-.panel-right {
-  right: 1ch;
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5rem / 12);
+  min-width: 0;
+  flex: 1;
 }
 .panel-actions {
-  margin-top: calc(8rem / 13);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.card-foot {
+  margin-top: auto;
+  font-size: var(--fs-small);
+  color: var(--text-dim);
 }
 
-/* Raster für mehrere Panels – gleiche Höhe pro Reihe, keine Lücken */
+/* Raster für mehrere Karten */
 .panel-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 45ch), 1fr));
-  gap: calc(12rem / 13) 2ch;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(330rem / 12)), 1fr));
+  gap: var(--sp-3);
   align-items: stretch;
 }
 .stack {
   display: flex;
   flex-direction: column;
-  gap: calc(12rem / 13);
+  gap: var(--sp-3);
 }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1ch 3ch;
-  margin-bottom: calc(4rem / 13);
+  gap: var(--sp-2) var(--sp-4);
+  margin-bottom: var(--sp-1);
 }
-
-/* Zeile "Label . . . . : Wert" */
-.kv-row {
-  display: grid;
-  grid-template-columns: 18ch 3ch minmax(0, 1fr);
-}
-.kv-label {
+.note {
   display: flex;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--dim);
-}
-.kv-dots {
-  flex: 1;
-  min-width: 1ch;
-  overflow: hidden;
-}
-.kv-dots::before {
-  /* Lang genug für jede Breite, der Rest wird abgeschnitten */
-  content: " . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .";
-  white-space: pre;
-}
-.kv-sep {
-  color: var(--dim);
-  text-align: center;
-}
-.kv-values {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  color: var(--bright);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin: var(--sp-1) 0;
 }
 .desc {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  margin-bottom: calc(4rem / 13);
+  font-size: var(--fs-small);
 }
 
-/* Klickbarer Wert: Hover invertiert (wie Textmarkierung) */
+/* ---- Zeilen "Label   Wert" (wie im Info-Fenster) ------------------------- */
+
+.kv-row {
+  display: grid;
+  grid-template-columns: calc(130rem / 12) minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  align-items: baseline;
+  min-width: 0;
+}
+/* Zeilen mit Graph: Label oben statt auf der Grundlinie */
+.kv-row:has(> .kv-values > .lgraph) {
+  align-items: start;
+}
+.kv-label {
+  color: var(--text-dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kv-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(2rem / 12);
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* Variante der Vorlage: Label links, Wert rechtsbündig (Dashboard-Karten) */
+.kv-split .kv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.kv-split .kv-values {
+  align-items: flex-end;
+  text-align: right;
+}
+.kv-split .value {
+  word-break: normal;
+  white-space: nowrap;
+}
+.kv-compact .kv-row {
+  grid-template-columns: calc(70rem / 12) minmax(0, 1fr);
+}
+
+/* Befehl, der gleich ausgeführt wird (früher Prompt-Zeile "$ ping …") */
+.cmd-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  color: var(--text-dim);
+  min-width: 0;
+}
+.cmd-head svg {
+  width: calc(14rem / 12);
+  height: calc(14rem / 12);
+  flex: none;
+  stroke: var(--text-dim);
+}
+.cmd-head code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+/* ---- Klickbarer Wert (kopiert sich) ------------------------------------ */
+
 .value {
   max-width: 100%;
-  padding: 0;
+  padding: 0 calc(2rem / 12);
+  margin: 0 calc(-2rem / 12);
   border: 0;
+  border-radius: 3px;
   background: none;
-  color: var(--bright);
+  color: var(--text);
   text-align: left;
   word-break: break-all;
   cursor: pointer;
 }
 .value:hover,
 .value:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--highlight);
 }
-.host {
-  color: var(--bright);
-}
-
-/* ---------- Bedienelemente als Text ---------------------------------------- */
-
-/* [ Button ] */
-.tbtn {
+.pick {
+  max-width: 100%;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--bright);
-  white-space: pre;
+  color: var(--link);
+  text-align: left;
   cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.tbtn::before {
-  content: "[ ";
-  color: var(--dim);
+.pick:hover,
+.pick:focus-visible {
+  text-decoration: underline;
 }
-.tbtn::after {
-  content: " ]";
-  color: var(--dim);
+.pick.selected {
+  font-weight: bold;
 }
-.tbtn:hover:not(:disabled),
-.tbtn:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
-}
-.tbtn:hover:not(:disabled)::before,
-.tbtn:hover:not(:disabled)::after,
-.tbtn:focus-visible::before,
-.tbtn:focus-visible::after {
-  color: var(--bg);
-}
-.tbtn:disabled,
-.tbtn.locked {
-  color: var(--dim);
-}
-.tbtn:disabled {
-  cursor: default;
+.pick.hidden-ssid {
+  color: var(--text-dim);
 }
 
-/* [x] Checkbox / (*) Radio */
-.tcheck {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  white-space: pre;
-  cursor: pointer;
-}
-.tcheck .mark {
-  color: var(--bright);
-}
-.tcheck:hover,
-.tcheck:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
-}
-.tcheck:hover .mark,
-.tcheck:focus-visible .mark {
-  color: var(--bg);
-}
-.tradio {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 3ch;
-}
+/* ---- Eingabefelder -------------------------------------------------------- */
 
-/* Eingabefeld: nur eine Unterlinie, Cursor in Cyan */
 .input-wrap {
   display: inline-flex;
-  white-space: pre;
+  align-items: center;
+  gap: var(--sp-1);
   max-width: 100%;
 }
 .tinput {
-  width: 42ch;
+  width: calc(300rem / 12);
   max-width: 100%;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--bright);
-  caret-color: var(--accent);
+  height: var(--h-control);
+  padding: 0 calc(6rem / 12);
+  border: 1px solid var(--field-border);
+  border-radius: 0;
+  background: var(--field-bg);
+  box-shadow: var(--field-shadow);
+  color: var(--text);
 }
 .tinput:focus {
-  border-bottom-color: var(--accent);
+  box-shadow: var(--field-shadow), var(--focus-ring);
 }
 .tinput::placeholder {
-  color: var(--dim);
+  color: var(--text-disabled);
+}
+.tinput:disabled {
+  background: var(--field-disabled);
+  color: var(--text-disabled);
+}
+.tinput[readonly] {
+  background: var(--field-disabled);
+  box-shadow: none;
+}
+.tinput-short {
+  width: calc(200rem / 12);
+}
+.tinput-tiny {
+  width: calc(64rem / 12);
 }
 
-/* Auswahlliste, flach und eckig */
+/* Suchfeld (rund, mit Lupe) */
+.search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6rem / 12);
+  width: calc(210rem / 12);
+  height: var(--h-control);
+  padding: 0 calc(9rem / 12);
+  border: 1px solid var(--field-border);
+  border-radius: var(--r-pill);
+  background: var(--field-bg);
+  box-shadow: var(--field-shadow);
+}
+.search:focus-within {
+  box-shadow: var(--field-shadow), var(--focus-ring);
+}
+.search svg {
+  width: calc(12rem / 12);
+  height: calc(12rem / 12);
+  flex: none;
+  stroke: var(--text-dim);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: transparent;
+  font-size: var(--fs-small);
+}
+
+/* Auswahlliste (Popup-Button) */
 .select-wrap {
   position: relative;
   display: inline-block;
   max-width: 100%;
 }
 .select-wrap::after {
-  content: "▾";
+  content: "";
   position: absolute;
-  right: 1ch;
-  top: 0;
-  color: var(--dim);
+  right: calc(9rem / 12);
+  top: 50%;
+  width: calc(5rem / 12);
+  height: calc(5rem / 12);
+  margin-top: calc(-4rem / 12);
+  border-right: 1.5px solid var(--text);
+  border-bottom: 1.5px solid var(--text);
+  transform: rotate(45deg);
   pointer-events: none;
 }
 .tselect {
   appearance: none;
   max-width: 100%;
-  min-width: 30ch;
-  padding: 0 3ch 0 1ch;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--bright);
+  min-width: calc(220rem / 12);
+  height: var(--h-control);
+  padding: 0 calc(26rem / 12) 0 calc(10rem / 12);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--r-small);
+  background: var(--btn-bg);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-text);
   cursor: pointer;
 }
-.tselect:hover,
-.tselect:focus {
-  border-color: var(--accent);
+.tselect:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 .tselect option {
-  background: var(--bg);
-  color: var(--bright);
+  background: var(--field-bg);
+  color: var(--text);
 }
 
-/* ---------- Übersicht: ASCII-Titel und Schnellüberblick ------------------ */
+/* ---- Checkbox und Radio ---------------------------------------------------- */
 
-/* Die Übersicht ist ein Container: Titel und oberes Raster reagieren auf
-   die Breite des Hauptbereichs, nicht auf die Fensterbreite. */
-.overview {
-  container: overview / inline-size;
-}
-.title-block {
-  margin-bottom: calc(12rem / 13);
-}
-.title-block > p {
-  margin-top: calc(4rem / 13);
-}
-.ascii-title {
-  margin: 0;
-  font: inherit; /* <pre> würde sonst eine eigene Schrift(grösse) nehmen */
-  line-height: 1.15; /* etwas dichter, damit die Buchstaben zusammenhängen */
-  color: var(--bright);
-  white-space: pre; /* nie umbrechen – sonst zerfällt die ASCII-Art */
-  overflow: hidden;
-}
-.title-compact {
-  display: none;
-}
-/* Zu schmal für die 50 Zeichen breite ASCII-Art → einzeilige Variante */
-@container overview (max-width: 56ch) {
-  .ascii-title {
-    display: none;
-  }
-  .title-compact {
-    display: block;
-  }
-}
-/* SYSTEM (breiter) und ÖFFENTLICHE IP nebeneinander, schmal untereinander */
-.top-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: calc(12rem / 13) 2ch;
-  margin-bottom: calc(20rem / 13);
-}
-@container overview (max-width: 84ch) {
-  .top-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-/* Kurze Labels ("IPv4") – schmalere Label-Spalte */
-.kv-compact .kv-row {
-  grid-template-columns: 7ch 3ch minmax(0, 1fr);
-}
-
-/* ---------- Aktionen ------------------------------------------------------- */
-
-.note {
-  margin: calc(8rem / 13) 0 calc(4rem / 13);
-}
-/* Tabellenzeilen: [ Button ] | Status/Tags | Befehl/Ablauf | Beschreibung.
-   --btn-w setzt actions.ts (längster Titel), damit alle Spalten untereinander stehen. */
-.action-list {
-  display: flex;
-  flex-direction: column;
-  gap: calc(8rem / 13);
-  container-type: inline-size;
-}
-.action-row {
-  display: grid;
-  grid-template-columns: var(--btn-w, 28ch) 13ch minmax(0, 1fr);
-  column-gap: 2ch;
-  align-items: start;
-}
-.action-row > .tbtn {
-  text-align: left;
-}
-.action-flags {
-  white-space: pre;
-}
-.action-cmd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.seq-step {
-  white-space: nowrap;
-}
-.action-hint {
-  margin-bottom: calc(8rem / 13);
-}
-/* Normal: Beschreibung steht unter dem Befehl (gleiche Spalte).
-   Breites Fenster: Beschreibung als eigene vierte Spalte. */
-.action-desc {
-  grid-column: 3;
-}
-@container (min-width: 128ch) {
-  .action-row {
-    grid-template-columns: var(--btn-w, 28ch) 13ch 36ch minmax(0, 1fr);
-  }
-  .action-desc {
-    grid-column: 4;
-  }
-}
-.quick {
+.tcheck {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 1ch;
-}
-
-/* ---------- Phase 2: Reiter, Tabellen, Kleinteile ------------------------- */
-
-.menu-sep {
-  margin: calc(6rem / 13) 1ch;
-  border-top: 1px solid var(--line);
-}
-
-/* Reiter: "[Ping] │ Traceroute │ DNS" */
-.ttabs {
-  margin-bottom: calc(12rem / 13);
-  white-space: pre;
-}
-.ttab {
+  align-items: center;
+  gap: calc(6rem / 12);
   padding: 0;
   border: 0;
   background: none;
   color: var(--text);
-  white-space: pre;
+  text-align: left;
   cursor: pointer;
 }
-.ttab.active {
-  color: var(--accent);
+.tcheck .mark {
+  position: relative;
+  flex: none;
+  width: calc(14rem / 12);
+  height: calc(14rem / 12);
+  border: 1px solid var(--field-border);
+  border-radius: 3px;
+  background: var(--btn-bg);
+  box-shadow: var(--btn-shadow);
 }
-.ttab:hover,
-.ttab:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
+.tcheck[role="radio"] .mark {
+  border-radius: 50%;
+}
+.tcheck[aria-checked="true"] .mark {
+  border-color: var(--aqua-border);
+  background: var(--aqua-bg);
+}
+/* Häkchen */
+.tcheck[role="checkbox"][aria-checked="true"] .mark::after {
+  content: "";
+  position: absolute;
+  left: 32%;
+  top: 6%;
+  width: 30%;
+  height: 60%;
+  border-right: 2px solid var(--aqua-text);
+  border-bottom: 2px solid var(--aqua-text);
+  transform: rotate(40deg);
+}
+/* Radio-Punkt */
+.tcheck[role="radio"][aria-checked="true"] .mark::after {
+  content: "";
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: var(--aqua-text);
+}
+.tcheck:focus-visible .mark {
+  box-shadow: var(--focus-ring);
+}
+.tcheck:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+.tcheck:disabled .mark {
+  border-color: var(--line);
+  background: var(--field-disabled);
+}
+.tradio {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
 }
 
-/* Text-Tabelle: Spaltenbreiten setzt table() per gridTemplateColumns */
+/* ---- Fortschrittsbalken ---------------------------------------------------- */
+
+.progress {
+  display: block;
+  width: 100%;
+  height: calc(9rem / 12);
+  border: 1px solid var(--progress-border);
+  border-radius: var(--r-pill);
+  background: var(--progress-track);
+  overflow: hidden;
+}
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--progress-fill);
+}
+.progress.warn .progress-fill {
+  background: var(--progress-fill-warn);
+}
+.progress.err .progress-fill {
+  background: var(--progress-fill-err);
+}
+/* klein in einer Textzeile (Signal, Kanal-Belegung) */
+.progress.inline {
+  display: inline-block;
+  vertical-align: middle;
+  width: calc(60rem / 12);
+}
+.hbar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+/* ---- Status-Punkte und Badges ---------------------------------------------- */
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5rem / 12);
+  white-space: nowrap;
+}
+.dot {
+  flex: none;
+  display: inline-block;
+  width: calc(8rem / 12);
+  height: calc(8rem / 12);
+  border-radius: 50%;
+}
+.dot-ok {
+  background: var(--dot-ok);
+}
+.dot-warn {
+  background: var(--dot-warn);
+}
+.dot-err {
+  background: var(--dot-err);
+}
+.dot-off {
+  background: var(--dot-off);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3rem / 12);
+  height: calc(15rem / 12);
+  padding: 0 calc(6rem / 12);
+  border: 1px solid var(--badge-border);
+  border-radius: var(--r-small);
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: var(--fs-tiny);
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.badge svg {
+  width: calc(9rem / 12);
+  height: calc(9rem / 12);
+  stroke: currentColor;
+}
+.badge-admin {
+  border-color: var(--badge-admin-border);
+  background: var(--badge-admin-bg);
+  color: var(--badge-admin-text);
+}
+.badge-win11 {
+  border-color: var(--badge-win11-border);
+  background: var(--badge-win11-bg);
+  color: var(--badge-win11-text);
+}
+.badge-danger {
+  border-color: var(--badge-danger-border);
+  background: var(--badge-danger-bg);
+  color: var(--badge-danger-text);
+  font-weight: bold;
+}
+/* Funktion gibt es nur unter Windows 11 → ausgegraut (Baustein winOnly11) */
+.win11-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.win11-wrap.off > :not(.badge-win11) {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---- Tabellen (abwechselnd gefärbte Zeilen) -------------------------------- */
+
 .ttable {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--table-head-border);
+  background: var(--card-bg);
 }
 .trow {
   display: grid;
-  column-gap: 2ch;
+  column-gap: var(--sp-3);
+  align-items: center;
+  min-height: calc(20rem / 12);
+  padding: calc(2rem / 12) var(--sp-2);
 }
-.thead {
-  color: var(--dim);
+.trow.thead {
+  background: var(--table-head-bg);
+  border-bottom: 1px solid var(--table-head-border);
+  color: var(--text-muted);
+}
+/* Schrift klein nur in den Zellen – die Zeile behält die Grundgrösse, damit
+   Spaltenbreiten in ch genau wie in den Datenzeilen gerechnet werden */
+.trow.thead > .cell {
+  font-size: var(--fs-small);
+}
+.ttable > .trow:not(.thead):nth-child(odd),
+.ttable > div > .trow:nth-child(even) {
+  background: var(--table-stripe);
 }
 .cell {
   min-width: 0;
@@ -662,239 +1337,41 @@ p {
   text-align: right;
 }
 .tempty {
-  padding-top: calc(2rem / 13);
+  padding: var(--sp-2);
+  color: var(--text-dim);
 }
-
-.accent-text {
-  color: var(--accent);
-}
-.spacer-line {
-  height: calc(8rem / 13);
-}
-.wrap {
-  white-space: normal;
-}
-.tinput-short {
-  width: 28ch;
-}
-
-/* Farbvorschau bei den Akzentfarben: Beschriftung in der jeweiligen Farbe */
-.tcheck.swatch,
-.tcheck.swatch .mark {
-  color: var(--swatch);
-}
-.tcheck.swatch:hover,
-.tcheck.swatch:focus-visible {
-  background: var(--swatch);
-}
-.tcheck.swatch:hover .mark,
-.tcheck.swatch:focus-visible .mark {
-  color: var(--bg);
-}
-.tcheck.swatch:hover {
-  color: var(--bg);
-}
-
-/* ---------- Ping: Anzahl-Auswahl und Latenz-Graph ------------------------- */
-
-/* [2] [4] [8] [16] [32] [∞] – gewählte Option invertiert */
-.tchoices {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 1ch;
-}
-.tchoice {
+.thsort {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--text);
-  white-space: pre;
+  color: inherit;
+  font-size: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
-.tchoice::before {
-  content: "[";
-}
-.tchoice::after {
-  content: "]";
-}
-.tchoice.selected,
-.tchoice:hover,
-.tchoice:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
-}
-
-/* Graph: Canvas (3 Textzeilen hoch) + Skala rechts daneben */
-.lgraph {
-  position: relative;
-  display: flex;
-  gap: 2ch;
-  align-self: stretch; /* volle Breite in der Werte-Spalte von kvRow */
-  min-width: 0;
-}
-.lgraph-canvas {
-  display: block;
-  flex: 1;
-  min-width: 0;
-  height: calc(var(--lh) * 3);
-}
-.lgraph-axis {
-  flex: none;
-  white-space: pre;
+.thsort.active {
   color: var(--text);
+  font-weight: bold;
 }
-.lgraph-probe {
-  position: absolute;
-  visibility: hidden;
-  white-space: pre;
+.thsort:hover {
+  color: var(--link);
 }
-
-/* ---------- Konsole -------------------------------------------------------- */
-
-.console {
-  grid-area: console;
-  /* oben Platz für den Titel in der Linie – sonst ragt er in den Hauptbereich */
-  margin: calc(var(--lh) / 2 + calc(4rem / 13)) 2ch calc(8rem / 13);
-  padding-bottom: calc(4rem / 13);
-}
-.console-body {
-  /* Höhe in Zeilen, einstellbar unter "Einstellungen" (--console-lines) */
-  height: calc(var(--lh) * var(--console-lines, 8));
-  overflow: auto;
-  color: var(--text);
-  user-select: text;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.console.collapsed {
-  padding: calc(6rem / 13) 1ch 0;
-}
-.console.collapsed .console-body {
-  display: none;
-}
-.line-cmd,
-.line-step {
-  color: var(--bright);
-}
-.line-cmd:not(:first-child) {
-  margin-top: var(--lh);
-}
-
-/* ---------- Dialog ---------------------------------------------------------- */
-
-.dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  background: var(--backdrop);
-}
-.dialog {
-  width: min(64ch, calc(100vw - 4ch));
-  padding: calc(14rem / 13) 2ch calc(10rem / 13);
-  background: var(--bg);
-  border-color: var(--text);
-}
-.dialog p {
-  margin-bottom: var(--lh);
-}
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 2ch;
-}
-
-/* ---------- Scrollbalken: flach ------------------------------------------- */
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--line);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--dim);
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* Kleine Fenster (Mindestgrösse 900×600): Konsole flacher */
-@media (max-height: 680px) {
-  .console-body {
-    height: calc(var(--lh) * min(var(--console-lines, 8), 5));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cursor {
-    animation: none;
-  }
-}
-
-/* ---------- Phase 4a: Health, Monitor, LAN ---------------------------------- */
-
-/* Mini-Verlauf im Monitor: 1 Textzeile hoch */
-.lgraph-mini {
-  gap: 1ch;
-}
-.lgraph-mini .lgraph-canvas {
-  height: var(--lh);
-}
-.sb-monitor {
-  flex: none;
-}
-
-/* Health-Check: Status-Spalte fest breit, damit die Werte untereinander stehen */
-.health-line {
-  display: flex;
-  min-width: 0;
-}
-.health-tag {
-  flex: none;
-  width: 16ch;
-  white-space: pre;
-}
-.health-hint {
-  padding-left: 16ch;
-}
-
-/* Monitor */
-.monitor-table .trow {
-  align-items: center;
-}
-.monitor-target {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.monitor-log {
-  max-height: calc(var(--lh) * 10);
-  overflow: auto;
-  white-space: pre-wrap;
-  user-select: text;
-}
-/* Health: Stufen-Titel sind länger ("6 Internet (ohne DNS)") */
-.health .kv-row {
-  grid-template-columns: 23ch 3ch minmax(0, 1fr);
-}
-.sb-msg {
-  padding-left: 2ch;
-}
-
-/* Buttons am Ende einer Tabellenzeile: nie umbrechen */
 .row-actions {
   display: inline-flex;
-  gap: 1ch;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
   white-space: nowrap;
 }
-/* Zelle mit ... statt Umbruch mitten im Wort */
+.wrap-actions {
+  flex-wrap: wrap;
+  white-space: normal;
+}
 .clip {
   display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
   min-width: 0;
-  white-space: pre;
+  white-space: nowrap;
 }
 .clip > * {
   flex: none;
@@ -906,173 +1383,184 @@ p {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* Zelle mit zwei Zeilen (z. B. MAC und darunter IP) */
 .cell-lines {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
-.trow + .trow:has(.cell-lines) {
-  margin-top: calc(4rem / 13);
-}
-
-/* ---------- Phase 4b: WLAN, Traffic, Verbindungen -------------------------- */
-
-/* Sortierbarer Tabellenkopf: Text-Button, gleiche Farbe wie der Kopf */
-.thsort {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--dim);
-  white-space: pre;
-  cursor: pointer;
-}
-.thsort.active {
-  color: var(--text);
-}
-.thsort:hover,
-.thsort:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
-}
-.hbar {
-  white-space: pre;
-}
-/* Zellen ohne Umbruch, zu Langes mit … (ganzer Text im Tooltip) */
-.ellipsis {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-/* Klickbare SSID in der Netzliste: wie ein Wert, Hover invertiert */
-.pick {
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--bright);
-  text-align: left;
-  cursor: pointer;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.pick:hover,
-.pick:focus-visible {
-  background: var(--accent);
-  color: var(--bg);
-}
-.pick.hidden-ssid {
-  color: var(--dim);
-}
-/* Tabellen mit vielen Zeilen: Zeilen mittig ausrichten */
-.wifi-table .trow,
-.conn-table .trow,
-.chan-table .trow {
-  align-items: center;
-}
-.band-head {
-  color: var(--dim);
-  margin-top: calc(4rem / 13);
-}
-.band-head:first-child {
-  margin-top: 0;
-}
-/* Kanal-Belegung: Netze als eine Zeile mit … */
-.chan-table .trow {
-  column-gap: 1ch;
-}
-/* Verbindungen: kompakter Spaltenabstand, damit 900 px reichen */
-.conn-table .trow {
-  column-gap: 1ch;
-}
-.resolved {
-  color: var(--dim);
-}
-/* Zwei Graphen (Download/Upload) nebeneinander, schmal untereinander */
-.traffic {
-  container: traffic / inline-size;
-}
-.traffic-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: calc(12rem / 13) 2ch;
-}
-/* Nebeneinander nur bei sehr breitem Fenster – sonst wären die Graphen zu kurz */
-@container traffic (max-width: 170ch) {
-  .traffic-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.traffic-grid .kv-row {
-  grid-template-columns: 12ch 3ch minmax(0, 1fr);
-}
-/* Schreibgeschütztes Feld (SSID eines sichtbaren Netzes): ohne Unterlinie */
-.tinput[readonly] {
-  border-bottom-color: transparent;
-  color: var(--text);
-}
-/* Zweite Zeile (z. B. aufgelöster Name) nie breiter als die Spalte */
 .cell-lines > .ellipsis {
   max-width: 100%;
 }
 
-/* ---------- Phase 4c: Werkzeuge, Befehlspalette, Kompaktmodus -------------- */
+/* ---- Graphen (Canvas) ------------------------------------------------------- */
 
-/* Binärdarstellung: nie umbrechen (32 Bit + Punkte) */
-.bin {
-  white-space: pre;
-}
-.tinput-tiny {
-  width: 8ch;
-}
-/* Buttonreihe darf umbrechen (schmale Fenster) */
-.wrap-actions {
-  flex-wrap: wrap;
-  white-space: normal;
-  row-gap: calc(4rem / 13);
-}
-.panel-actions.row-actions {
+.lgraph {
+  position: relative;
   display: flex;
-  gap: 1ch 2ch;
+  gap: var(--sp-3);
+  align-self: stretch;
+  min-width: 0;
+  padding: var(--sp-1);
+  border: 1px solid var(--line);
+  background: var(--card-bg);
 }
-.tinput:disabled {
-  color: var(--dim);
-  border-bottom-style: dotted;
+.lgraph-canvas {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: calc(54rem / 12);
 }
-/* Dialogtexte dürfen Zeilenumbrüche enthalten (Zusammenfassung alt → neu) */
-.dialog p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.lgraph-axis {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+}
+.lgraph-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  font-family: var(--font-mono);
+}
+.lgraph-mini {
+  gap: var(--sp-2);
+  padding: calc(2rem / 12) var(--sp-1);
+}
+.lgraph-mini .lgraph-canvas {
+  height: calc(16rem / 12);
 }
 
-/* Theme-Auswahl: (*) Name | Vorschauzeile in den Farben des Themes | Beschreibung */
-.theme-list {
+/* ---- Konsole (einklappbar, unten) ------------------------------------------- */
+
+.console {
+  grid-area: console;
   display: flex;
   flex-direction: column;
-  gap: calc(4rem / 13);
+  min-width: 0;
+  border-top: 1px solid var(--line-strong);
+  background: var(--console-bg);
 }
-.theme-row {
+.console-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 2ch;
+  gap: var(--sp-2);
+  height: calc(22rem / 12);
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  background: var(--console-head-bg);
+  font-size: var(--fs-small);
+  user-select: none;
 }
-.theme-preview {
-  white-space: pre;
-  border: 1px solid;
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6rem / 12);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: bold;
+  color: var(--text-muted);
+  cursor: pointer;
 }
-.statusbar .sb-link {
-  color: var(--accent);
-  word-break: normal;
+.disclosure svg {
+  width: calc(9rem / 12);
+  height: calc(9rem / 12);
+  fill: var(--text-muted);
+  transition: transform var(--t-fast);
 }
-.sb-update {
-  flex: none;
+.console:not(.collapsed) .disclosure svg {
+  transform: rotate(90deg);
+}
+.disclosure:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.console-body {
+  height: calc(var(--console-lines, 8) * 1.4em);
+  overflow: auto;
+  padding: var(--sp-1) var(--sp-3);
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  color: var(--console-text);
+  user-select: text;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.console.collapsed .console-body {
+  display: none;
+}
+.line-cmd,
+.line-step {
+  color: var(--console-cmd);
+  font-weight: bold;
+}
+.line-cmd:not(:first-child) {
+  margin-top: 1em;
+}
+.console .btn {
+  height: var(--h-control-small);
+  font-size: var(--fs-small);
+  padding: 0 calc(10rem / 12);
+}
+@media (max-height: 680px) {
+  .console-body {
+    height: calc(min(var(--console-lines, 8), 5) * 1.4em);
+  }
 }
 
-/* Befehlspalette (Strg+K): Panel oben mittig, Trefferliste darunter */
+/* ---- Dialog als Sheet (klappt unter der Toolbar heraus) --------------------- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--backdrop);
+}
+.sheet {
+  position: absolute;
+  left: 50%;
+  top: calc(56rem / 12);
+  transform: translateX(-50%);
+  width: min(calc(470rem / 12), calc(100vw - 2rem));
+  max-height: calc(100vh - 7rem);
+  overflow: auto;
+  display: flex;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+  background: var(--sheet-bg);
+  border: 1px solid var(--sheet-border);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  box-shadow: var(--sheet-shadow);
+}
+.sheet-icon svg {
+  width: calc(40rem / 12);
+  height: calc(40rem / 12);
+}
+.sheet-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.sheet-title {
+  font-weight: bold;
+}
+.sheet p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+/* ---- Befehlspalette (Strg+K) ------------------------------------------------- */
+
 .palette-backdrop {
   position: fixed;
   inset: 0;
@@ -1081,77 +1569,342 @@ p {
 }
 .palette {
   position: absolute;
-  top: 12vh;
+  top: calc(56rem / 12);
   left: 50%;
   transform: translateX(-50%);
-  width: min(84ch, calc(100vw - 4ch));
-  margin-top: 0;
-  padding: calc(14rem / 13) 2ch calc(8rem / 13);
-  background: var(--bg);
-  border-color: var(--text);
-}
-.palette-line {
+  width: min(calc(560rem / 12), calc(100vw - 2rem));
   display: flex;
-  white-space: pre;
-  margin-bottom: calc(8rem / 13);
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  background: var(--sheet-bg);
+  border: 1px solid var(--sheet-border);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  box-shadow: var(--sheet-shadow);
 }
-.palette-input {
-  flex: 1;
-  width: auto;
+.palette .search {
+  width: 100%;
 }
 .palette-list {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--lh) * 12);
+  max-height: calc(300rem / 12);
   overflow-y: auto;
+  border: 1px solid var(--table-head-border);
+  background: var(--card-bg);
 }
 .pal-item {
   display: grid;
-  grid-template-columns: 14ch minmax(0, 1fr) auto;
-  column-gap: 1ch;
-  padding: 0 1ch;
+  grid-template-columns: calc(84rem / 12) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sp-2);
+  min-height: calc(22rem / 12);
+  padding: 0 var(--sp-2);
   border: 0;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
   background: none;
   color: var(--text);
   text-align: left;
   cursor: pointer;
 }
-.pal-cat {
-  color: var(--dim);
-  white-space: pre;
+.pal-item:nth-child(even) {
+  background: var(--table-stripe);
 }
 .pal-label {
-  color: var(--bright);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .pal-hint {
-  color: var(--dim);
+  max-width: calc(220rem / 12);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  max-width: 40ch;
+  font-size: var(--fs-small);
+  color: var(--text-dim);
 }
-.pal-item.selected,
-.pal-item.selected .pal-cat,
-.pal-item.selected .pal-label,
+.pal-item.selected {
+  background: var(--sel-bg);
+  border-top-color: var(--sel-border-top);
+  border-bottom-color: var(--sel-border-bottom);
+  color: var(--sel-text);
+}
 .pal-item.selected .pal-hint {
-  background: var(--accent);
-  color: var(--bg);
+  color: var(--sel-text);
+}
+.pal-hint.tag-err {
+  color: var(--err-text);
 }
 .palette-msg {
-  margin-top: calc(8rem / 13);
+  font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }
 .palette-empty {
-  padding: 0 1ch;
-}
-.pal-hint.tag-err {
-  color: var(--err);
+  padding: var(--sp-2);
 }
 
-/* Kompaktmodus: nur Kopfzeile, Kompakt-Ansicht und Statusleiste */
+/* ---- Scrollbalken -------------------------------------------------------------- */
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+}
+::-webkit-scrollbar-thumb {
+  border: 1px solid var(--scroll-thumb-border);
+  border-radius: var(--r-pill);
+  background: var(--scroll-thumb);
+}
+
+/* ==========================================================================
+   Seiten
+   ========================================================================== */
+
+.view {
+  min-width: 0;
+}
+
+/* Kopf einer Seite: Icon, Name, Untertitel (wie in der Vorlage) */
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: calc(14rem / 12);
+  margin-bottom: calc(14rem / 12);
+}
+.page-icon {
+  width: calc(46rem / 12);
+  height: calc(46rem / 12);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--tex-border);
+  border-radius: calc(10rem / 12);
+  background: var(--tex-bg);
+  box-shadow: var(--tex-shadow), var(--btn-shadow);
+}
+.page-icon svg {
+  width: calc(28rem / 12);
+  height: calc(28rem / 12);
+}
+.page-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.page-title {
+  font-size: var(--fs-head);
+  font-weight: bold;
+}
+.page-sub {
+  margin-top: calc(2rem / 12);
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+/* Platzhalter für kommende Module */
+.placeholder {
+  max-width: calc(440rem / 12);
+  margin: 10vh auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+.placeholder .page-icon {
+  width: calc(64rem / 12);
+  height: calc(64rem / 12);
+  border-radius: calc(14rem / 12);
+}
+.placeholder .page-icon svg {
+  width: calc(36rem / 12);
+  height: calc(36rem / 12);
+}
+
+/* Übersicht (Dashboard): Karten im Raster, das die Höhe füllt (wie die Vorlage) */
+.overview {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.dash-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(calc(172rem / 12), calc(290rem / 12));
+  gap: var(--sp-3);
+}
+@media (max-width: 1080px) {
+  .dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.big-value {
+  font-size: var(--fs-big);
+  line-height: 1.1;
+}
+.placeholder-card .card-title,
+.placeholder-card .card-body {
+  color: var(--text-dim);
+}
+
+/* Abschnitts-Überschrift (gleicher Stil wie Kartentitel) */
+.section-title {
+  margin: var(--sp-2) 0;
+  font-size: var(--fs-small);
+  font-weight: bold;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+.top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+@media (max-width: 1050px) {
+  .top-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Netz → Aktionen ------------------------------------------------------- */
+
+.action-list {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.action-row {
+  display: grid;
+  grid-template-columns: calc(180rem / 12) calc(110rem / 12) minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  row-gap: calc(2rem / 12);
+  align-items: center;
+  padding: calc(5rem / 12) 0;
+  border-top: 1px solid var(--table-grid);
+}
+.action-row:first-child {
+  border-top: 0;
+}
+.action-flags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  font-size: var(--fs-small);
+}
+.action-cmd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.seq-step {
+  white-space: nowrap;
+}
+.action-hint {
+  font-size: var(--fs-small);
+}
+.action-desc {
+  grid-column: 3;
+  font-size: var(--fs-small);
+}
+@container (min-width: 880px) {
+  .action-row {
+    grid-template-columns: calc(180rem / 12) calc(110rem / 12) calc(270rem / 12) minmax(0, 1fr);
+  }
+  .action-desc {
+    grid-column: 4;
+  }
+}
+.quick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+/* ---- Netz → Tests ----------------------------------------------------------- */
+
+.health-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.health-tag {
+  flex: none;
+  width: calc(110rem / 12);
+}
+.health-hint {
+  padding-left: calc(118rem / 12);
+  font-size: var(--fs-small);
+}
+.health .kv-row {
+  grid-template-columns: calc(170rem / 12) minmax(0, 1fr);
+}
+.monitor-target {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.monitor-log {
+  max-height: calc(160rem / 12);
+  overflow: auto;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* ---- Netz → WLAN, Traffic, Verbindungen -------------------------------------- */
+
+.band-head {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-small);
+  font-weight: bold;
+  color: var(--text-muted);
+}
+.band-head:first-child {
+  margin-top: 0;
+}
+.resolved {
+  color: var(--text-dim);
+}
+.traffic {
+  container: traffic / inline-size;
+}
+.traffic-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+@container traffic (max-width: 1100px) {
+  .traffic-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.traffic-grid .kv-row {
+  grid-template-columns: calc(90rem / 12) minmax(0, 1fr);
+}
+
+/* ---- Netz → Werkzeuge -------------------------------------------------------- */
+
+.bin {
+  white-space: pre;
+  font-family: var(--font-mono);
+}
+
+/* ---- Kompaktmodus ------------------------------------------------------------- */
+
 .compact-view {
   display: none;
 }
@@ -1159,19 +1912,18 @@ body.compact #app {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "top"
+    "chrome"
     "main"
     "status";
 }
 body.compact .sidebar,
 body.compact .console,
-body.compact .hide-compact,
-body.compact .sb-left,
-body.compact .sb-monitor {
+body.compact .toolbar-row,
+body.compact .hide-compact {
   display: none;
 }
 body.compact .main {
-  padding: calc(2rem / 13) 1ch calc(4rem / 13);
+  padding: var(--sp-2);
 }
 body.compact .main > .view:not(.compact-view) {
   display: none !important;
@@ -1183,21 +1935,69 @@ body.compact .compact-view {
 body.compact-sim #app {
   width: 380px;
   height: 260px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--chrome-border);
 }
-.compact-view .panel {
-  padding-bottom: calc(4rem / 13);
+.compact-view .card {
+  padding: var(--sp-2) var(--sp-3);
+  gap: var(--sp-1);
+}
+.compact-view .card-body {
+  gap: calc(2rem / 12);
 }
 .compact-ping {
   display: grid;
-  grid-template-columns: 8ch 6ch minmax(0, 1fr);
-  column-gap: 1ch;
+  grid-template-columns: calc(56rem / 12) calc(44rem / 12) minmax(0, 1fr);
+  column-gap: var(--sp-2);
   align-items: center;
 }
 .compact-ms {
   text-align: right;
-  white-space: pre;
+  white-space: nowrap;
 }
 .compact-actions {
-  margin-top: calc(4rem / 13);
+  margin-top: var(--sp-1);
+}
+
+/* ---- Galerie (?gallery=1 im Mock-Modus) ---------------------------------------- */
+
+.gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.gallery-icons svg {
+  width: calc(20rem / 12);
+  height: calc(20rem / 12);
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.swatch {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2rem / 12);
+  width: calc(104rem / 12);
+  font-size: var(--fs-tiny);
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.swatch-color {
+  height: calc(26rem / 12);
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* Kompaktmodus: Statusleiste nur mit Rückmeldung und Version */
+body.compact .sb-admin,
+body.compact .sb-admin + .sb-sep {
+  display: none;
 }

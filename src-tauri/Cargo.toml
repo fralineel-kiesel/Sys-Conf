@@ -1,15 +1,15 @@
 [package]
-name = "net-conf"
-version = "0.6.0"
-description = "Net-Conf – Netzwerk-Helfer für Windows 11"
-authors = ["Net-Conf"]
+name = "sys-conf"
+version = "0.1.0"
+description = "Sys-Conf – Schweizer Taschenmesser für Windows-PCs"
+authors = ["Sys-Conf"]
 edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-# Eigener Lib-Name, damit er nicht mit dem Binary "net-conf" kollidiert
+# Eigener Lib-Name, damit er nicht mit dem Binary "sys-conf" kollidiert
 # (bekanntes Problem unter Windows, siehe Tauri-Vorlage).
-name = "net_conf_lib"
+name = "sys_conf_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -25,6 +25,7 @@ serde_json = "1"
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61"
 features = [
+  "Wdk_System_SystemServices",
   "Win32_Foundation",
   "Win32_Globalization",
   "Win32_NetworkManagement_IpHelper",
@@ -32,7 +33,9 @@ features = [
   "Win32_NetworkManagement_WiFi",
   "Win32_Networking_WinSock",
   "Win32_Security",
+  "Win32_System_Com",
   "Win32_System_Registry",
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",

@@ -4,7 +4,7 @@ import type { WifiBss, WifiNetwork, WifiSecurity } from "./types";
 
 /** Hinweis, wenn die Netzliste leer ist oder SSIDs fehlen (gleicher Text wie wifi.rs) */
 export const NAMES_HIDDEN_HINT =
-  "Windows blendet WLAN-Namen aus, wenn die Standortdienste aus sind: Einstellungen > Datenschutz & Sicherheit > Standort.";
+  "Windows blendet WLAN-Namen aus, wenn die Standortdienste aus sind: Windows 11: Einstellungen → Datenschutz und Sicherheit → Standort, Windows 10: Einstellungen → Datenschutz → Position.";
 
 /** Textbalken für das Signal: [#####-----] */
 export function hashBarText(fraction: number, width = 10): string {
@@ -96,12 +96,12 @@ export function ssidProblem(ssid: string): string | null {
   return null;
 }
 
-/** Netz für das Formular: kann Net-Conf damit verbinden? */
+/** Netz für das Formular: kann Sys-Conf damit verbinden? */
 export function connectBlocked(n: WifiNetwork): string | null {
   if (n.connectAs) return null;
   if (n.security === "802.1X") return "[802.1X] nicht unterstützt, bitte über Windows verbinden.";
   if (n.security === "WEP" || n.security === "WPA") {
-    return `${n.security} ist veraltet und unsicher – Net-Conf verbindet damit nicht. Bitte über Windows verbinden.`;
+    return `${n.security} ist veraltet und unsicher – Sys-Conf verbindet damit nicht. Bitte über Windows verbinden.`;
   }
   return "Diese Sicherheitsart wird nicht unterstützt, bitte über Windows verbinden.";
 }

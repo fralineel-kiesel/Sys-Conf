@@ -30,7 +30,7 @@ const wifiMode = params.get("wifi");
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const LOCATION_HINT =
-  "Windows gibt die WLAN-Details nur mit Standortzugriff frei: Einstellungen → Datenschutz und Sicherheit → Standort → „Desktop-Apps den Zugriff auf Ihren Standort erlauben“ einschalten.";
+  "Windows gibt die WLAN-Details nur mit Standortzugriff frei. Windows 11: Einstellungen → Datenschutz und Sicherheit → Standort → „Desktop-Apps den Zugriff auf Ihren Standort erlauben“. Windows 10: Einstellungen → Datenschutz → Position → „Desktop-Apps den Zugriff auf Ihre Position erlauben“.";
 
 const IF_MAIN = "{A1B2C3D4-0001}";
 const IF_USB = "{A1B2C3D4-0005}";

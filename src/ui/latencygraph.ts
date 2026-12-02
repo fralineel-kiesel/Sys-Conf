@@ -3,7 +3,7 @@
 //
 // Warum Canvas statt Blockzeichen (▁▂▃█)? Bei mehreren Textzeilen hängt es
 // von der Schrift ab, ob zwischen den Zeilen Lücken entstehen. Der Canvas
-// zeichnet exakt – im gleichen Stil: eckig, ohne Glow, in der Akzentfarbe.
+// zeichnet exakt – Farben aus styles.css (--graph-bar, --graph-base, --graph-lost).
 //
 // * Eine Spalte = eine Messung, genau 1 Zeichen breit (wie ein Textraster).
 // * Höhe in 3 × 8 = 24 Stufen (wie drei Zeilen Blockzeichen).
@@ -107,7 +107,7 @@ export function createLatencyGraph(opts: GraphOptions = {}): LatencyGraph {
 
     ctx.clearRect(0, 0, w, hgt);
     // Grundlinie (1px, Linienfarbe)
-    ctx.fillStyle = color("--line");
+    ctx.fillStyle = color("--graph-base");
     ctx.fillRect(0, hgt - Math.max(1, Math.round(dpr)), w, Math.max(1, Math.round(dpr)));
 
     const cap = capacity();
@@ -123,10 +123,10 @@ export function createLatencyGraph(opts: GraphOptions = {}): LatencyGraph {
       if (v === null) {
         if (nullMark === "none") return;
         lost++;
-        ctx.fillStyle = color("--err");
+        ctx.fillStyle = color("--graph-lost");
         // Schriftgrösse folgt der Einstellung (Standard 13 px, Mini-Graph etwas kleiner)
         const fs = parseFloat(css.fontSize) || 13;
-        ctx.font = `${(mini ? (fs * 11) / 13 : fs) * dpr}px ${color("--font") || "monospace"}`;
+        ctx.font = `${(mini ? (fs * 10) / 12 : fs) * dpr}px ${color("--font-mono") || "monospace"}`;
         ctx.textBaseline = "bottom";
         ctx.textAlign = "center";
         ctx.fillText("×", (x0 + x1) / 2, hgt);
@@ -136,7 +136,7 @@ export function createLatencyGraph(opts: GraphOptions = {}): LatencyGraph {
       // Stufe 1..24: proportional ab 0, aber jeder Wert > 0 bleibt sichtbar
       const level = Math.min(LEVELS, Math.max(1, Math.round((v / scaleMax) * LEVELS)));
       const barH = Math.round((level / LEVELS) * hgt);
-      ctx.fillStyle = color("--accent");
+      ctx.fillStyle = color("--graph-bar");
       ctx.fillRect(x0, hgt - barH, Math.max(1, x1 - x0), barH);
     });
 

@@ -6,9 +6,11 @@
 //!   ca. 380×260, immer im Vordergrund. Grösse/Position vorher werden gemerkt
 //!   und beim Zurückschalten wiederhergestellt. Das Frontend blendet dazu
 //!   Seitenleiste und Konsole aus (Event `compact-changed`).
-//! * **Autostart:** Wert „Net-Conf“ unter HKCU\…\Run (nur aktueller Benutzer,
+//! * **Autostart:** Wert „Sys-Conf“ unter HKCU\…\Run (nur aktueller Benutzer,
 //!   kein Admin). Gestartet wird mit `--tray`, also unsichtbar im Tray.
 //!   Achtung: Der Autostart läuft immer OHNE Adminrechte.
+//!   Im portablen Modus (paths.rs) ist der Autostart gesperrt – ein USB-Stick steckt nicht immer.
+//! * **Datenordner öffnen:** öffnet nur den Ordner aus paths.rs im Explorer.
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,7 +19,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Physical
 
 /// Eigenes Repository – für den Update-Check (gleiche Werte in `src/update.ts`).
 pub const REPO_OWNER: &str = "fralineel-kiesel";
-pub const REPO_NAME: &str = "net-conf";
+pub const REPO_NAME: &str = "sys-conf";
 
 /// Grösse im Kompaktmodus (logische Pixel, also unabhängig von der Skalierung).
 const COMPACT_W: f64 = 380.0;
@@ -137,7 +139,7 @@ pub fn create_tray(app: &AppHandle) -> Result<(), String> {
 
     TrayIconBuilder::with_id("main")
         .icon(icon)
-        .tooltip("Net-Conf")
+        .tooltip("Sys-Conf")
         .menu(&menu)
         .show_menu_on_left_click(false) // Linksklick = Fenster zeigen, Rechtsklick = Menü
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -172,7 +174,13 @@ pub struct AutostartStatus {
     pub enabled: bool,
     /// Eintrag vorhanden, zeigt aber auf eine andere .exe (z. B. verschobene portable Version)
     pub other_path: bool,
+    /// Portabler Modus: Autostart bewusst gesperrt
+    pub portable: bool,
 }
+
+/// Meldung, wenn jemand im portablen Modus den Autostart einschalten will.
+const PORTABLE_NO_AUTOSTART: &str =
+    "Im portablen Modus ist der Autostart deaktiviert – ein USB-Stick steckt nicht immer.";
 
 #[cfg(windows)]
 mod autostart {
@@ -180,7 +188,7 @@ mod autostart {
     use crate::winreg::{delete_value, read_string, set_string, Root};
 
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const RUN_VALUE: &str = "Net-Conf";
+    const RUN_VALUE: &str = "Sys-Conf";
 
     /// Befehlszeile für den Autostart – baut nur das Backend (Pfad dieser .exe).
     fn command_line() -> Result<String, String> {
@@ -195,6 +203,7 @@ mod autostart {
             supported: true,
             enabled: current.as_deref() == Some(ours.as_str()),
             other_path: current.is_some_and(|c| !c.eq_ignore_ascii_case(&ours)),
+            portable: false,
         })
     }
 
@@ -213,7 +222,7 @@ mod autostart {
     use super::AutostartStatus;
 
     pub fn status() -> Result<AutostartStatus, String> {
-        Ok(AutostartStatus { supported: false, enabled: false, other_path: false })
+        Ok(AutostartStatus { supported: false, enabled: false, other_path: false, portable: false })
     }
 
     pub fn set(_enabled: bool) -> Result<AutostartStatus, String> {
@@ -223,11 +232,18 @@ mod autostart {
 
 #[tauri::command]
 pub async fn autostart_get() -> Result<AutostartStatus, String> {
+    if crate::paths::location().portable {
+        return Ok(AutostartStatus { supported: false, enabled: false, other_path: false, portable: true });
+    }
     autostart::status()
 }
 
 #[tauri::command]
 pub async fn autostart_set(enabled: bool) -> Result<AutostartStatus, String> {
+    // Ausschalten bleibt erlaubt (z. B. alten Eintrag entfernen), Einschalten nicht
+    if enabled && crate::paths::location().portable {
+        return Err(PORTABLE_NO_AUTOSTART.into());
+    }
     autostart::set(enabled)
 }
 
@@ -253,16 +269,27 @@ pub fn open_release_page(url: String) -> Result<(), String> {
     if !is_release_url(&url) {
         return Err("Diese Adresse wird aus Sicherheitsgründen nicht geöffnet.".into());
     }
-    open_in_browser(&url)
+    shell_open(&url).map_err(|_| "Der Browser konnte nicht geöffnet werden.".into())
 }
 
+/// Datenordner (portabel oder %APPDATA%\Sys-Conf) im Explorer öffnen. Der Pfad kommt
+/// nur aus paths.rs – das Frontend schickt nichts mit. Fehlt der Ordner noch
+/// (nie gespeichert), wird er angelegt.
+#[tauri::command]
+pub fn open_data_folder() -> Result<(), String> {
+    let dir = crate::paths::data_dir()?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Ordner {} konnte nicht angelegt werden: {e}", dir.display()))?;
+    shell_open(&dir.display().to_string()).map_err(|_| "Der Ordner konnte nicht geöffnet werden.".into())
+}
+
+/// Datei/Ordner/URL mit dem Standardprogramm öffnen (ShellExecuteW "open").
 #[cfg(windows)]
-fn open_in_browser(url: &str) -> Result<(), String> {
+fn shell_open(target: &str) -> Result<(), ()> {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
     let verb = wide("open");
-    let target = wide(url);
+    let target = wide(target);
     // SAFETY: Beide Strings sind nullterminiert und leben bis nach dem Aufruf.
     let r = unsafe {
         ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL)
@@ -270,13 +297,13 @@ fn open_in_browser(url: &str) -> Result<(), String> {
     if r as isize > 32 {
         Ok(())
     } else {
-        Err("Der Browser konnte nicht geöffnet werden.".into())
+        Err(())
     }
 }
 
 #[cfg(not(windows))]
-fn open_in_browser(_url: &str) -> Result<(), String> {
-    Err("Nur unter Windows verfügbar.".into())
+fn shell_open(_target: &str) -> Result<(), ()> {
+    Err(())
 }
 
 #[cfg(test)]
@@ -286,22 +313,22 @@ mod tests {
     #[test]
     fn release_urls() {
         for ok in [
-            "https://github.com/fralineel-kiesel/net-conf/releases",
-            "https://github.com/fralineel-kiesel/net-conf/releases/latest",
-            "https://github.com/fralineel-kiesel/net-conf/releases/tag/v0.6.0",
-            "https://github.com/fralineel-kiesel/net-conf/releases/tag/v1.0.0-beta.2",
+            "https://github.com/fralineel-kiesel/sys-conf/releases",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/latest",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/tag/v0.6.0",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/tag/v1.0.0-beta.2",
         ] {
             assert!(is_release_url(ok), "{ok} sollte erlaubt sein");
         }
         for bad in [
-            "http://github.com/fralineel-kiesel/net-conf/releases",
-            "https://github.com/fralineel-kiesel/net-conf/releasesX",
-            "https://github.com/fralineel-kiesel/net-conf/issues",
-            "https://github.com/fralineel-kiesel/net-conf/releases/../../evil",
-            "https://github.com/fralineel-kiesel/net-conf/releases?x=1",
-            "https://github.com/fralineel-kiesel/net-conf/releases/tag/v1 & calc",
-            "https://github.com/fralineel-kiesel/net-conf/releases/\"x",
-            "https://github.com.evil.example/fralineel-kiesel/net-conf/releases",
+            "http://github.com/fralineel-kiesel/sys-conf/releases",
+            "https://github.com/fralineel-kiesel/sys-conf/releasesX",
+            "https://github.com/fralineel-kiesel/sys-conf/issues",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/../../evil",
+            "https://github.com/fralineel-kiesel/sys-conf/releases?x=1",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/tag/v1 & calc",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/\"x",
+            "https://github.com.evil.example/fralineel-kiesel/sys-conf/releases",
             "file:///C:/Windows/System32/calc.exe",
             "",
         ] {

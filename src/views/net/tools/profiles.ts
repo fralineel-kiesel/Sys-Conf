@@ -6,20 +6,20 @@
 //   2. Vorschau vom Backend holen (alt → neu, netsh-Befehle) → Bestätigung [!]
 //   3. ip_profile_apply: Schritte laufen in der Konsole mit
 //   4. Event "ip-profile" pending → Countdown-Dialog „Verbindung ok?“
-//      [ Behalten ] → kept,  sonst nach 30 s → das BACKEND stellt wieder her
-import { backend, errorText } from "../../api";
-import { nextRunId } from "../../commands";
-import { config, onConfigChange, updateConfig } from "../../config";
-import { events } from "../../events";
-import { checkProfile, describeProfile, emptyProfile, profileFromAdapter } from "../../ipprofile";
-import { maskToPrefix } from "../../netutil";
-import { onStateChange, primaryAdapter, refreshAll, setState, sortedAdapters, state } from "../../state";
-import type { IpProfile, IpProfileEvent } from "../../types";
-import { askRestartAsAdmin } from "../../ui/admin";
-import { h, replaceChildren } from "../../ui/dom";
-import { confirmDialog } from "../../ui/modal";
-import { status } from "../../ui/statusbar";
-import { choice, kvRow, panel, prompt, table, tag, tbutton } from "../../ui/widgets";
+//      „Behalten“ → kept,  sonst nach 30 s → das BACKEND stellt wieder her
+import { backend, errorText } from "../../../api";
+import { nextRunId } from "../../../commands";
+import { config, onConfigChange, updateConfig } from "../../../config";
+import { events } from "../../../events";
+import { checkProfile, describeProfile, emptyProfile, profileFromAdapter } from "../../../ipprofile";
+import { maskToPrefix } from "../../../netutil";
+import { onStateChange, primaryAdapter, refreshAll, setState, sortedAdapters, state } from "../../../state";
+import type { IpProfile, IpProfileEvent } from "../../../types";
+import { askRestartAsAdmin } from "../../../ui/admin";
+import { h, replaceChildren } from "../../../ui/dom";
+import { confirmDialog } from "../../../ui/modal";
+import { status } from "../../../ui/statusbar";
+import { choice, kvRow, panel, prompt, table, tag, tbutton } from "../../../ui/widgets";
 
 export interface ProfilesView {
   el: HTMLElement;
@@ -47,7 +47,7 @@ export function createProfiles(): ProfilesView {
       autocomplete: "off",
       "aria-label": label,
     });
-  const field = (el: HTMLInputElement) => h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), el);
+  const field = (el: HTMLInputElement) => h("span", { class: "input-wrap" }, el);
 
   const nameIn = input("z. B. Labor statisch", "Profilname", false);
   nameIn.maxLength = 40;
@@ -55,7 +55,7 @@ export function createProfiles(): ProfilesView {
   const modeChoice = choice<IpProfile["mode"]>(
     [
       { value: "dhcp", label: "DHCP", title: "IP-Adresse automatisch vom DHCP-Server" },
-      { value: "static", label: "STATISCH", title: "Feste IP-Adresse" },
+      { value: "static", label: "Statisch", title: "Feste IP-Adresse" },
     ],
     mode,
     (v) => {
@@ -112,9 +112,9 @@ export function createProfiles(): ProfilesView {
     h(
       "p",
       {},
-      "Vor dem Anwenden sichert Net-Conf die aktuelle Konfiguration des Adapters. Danach hast du ",
+      "Vor dem Anwenden sichert Sys-Conf die aktuelle Konfiguration des Adapters. Danach hast du ",
       h("span", { class: "plain" }, "30 Sekunden"),
-      " Zeit, mit [ Behalten ] zu bestätigen – sonst wird die vorherige Konfiguration automatisch wiederhergestellt (auch wenn die Verbindung weg ist).",
+      " Zeit, mit „Behalten“ zu bestätigen – sonst wird die vorherige Konfiguration automatisch wiederhergestellt (auch wenn die Verbindung weg ist).",
     ),
     h("p", { class: "dim note" }, "Gesichert werden die erste IPv4-Adresse, Maske, Gateway und bis zu zwei DNS-Server. Der Adapter wird über seine MAC-Adresse wiedererkannt."),
   );
@@ -202,7 +202,7 @@ export function createProfiles(): ProfilesView {
     applyBtn.disabled = state.busy || !!err;
     applyBtn.classList.toggle("locked", locked);
     applyBtn.title = locked
-      ? "Dafür werden Administratorrechte benötigt. Klicken, um Net-Conf als Administrator neu zu starten."
+      ? "Dafür werden Administratorrechte benötigt. Klicken, um Sys-Conf als Administrator neu zu starten."
       : state.busy
         ? "Gesperrt, solange eine andere Aktion läuft"
         : "Profil auf den Adapter anwenden (mit 30 s Sicherheitsnetz)";
@@ -228,8 +228,8 @@ export function createProfiles(): ProfilesView {
             cell: (p) =>
               h(
                 "button",
-                { class: "pick", type: "button", title: `${p.name} bearbeiten`, onclick: () => loadForm(p) },
-                `${p.name === selected ? "> " : "  "}${p.name}`,
+                { class: p.name === selected ? "pick selected" : "pick", type: "button", title: `${p.name} bearbeiten`, onclick: () => loadForm(p) },
+                p.name,
               ),
           },
           { title: "Adapter", width: "minmax(8ch, 1fr)", cell: (p) => h("span", { class: "ellipsis", title: `${p.adapter} ${p.mac}` }, p.adapter) },
@@ -251,7 +251,7 @@ export function createProfiles(): ProfilesView {
           },
         ],
         list,
-        "noch keine Profile – [ Neu ] oder „Aus aktuellem Adapter übernehmen“",
+        "noch keine Profile – „Neu“ oder „Aus aktuellem Adapter übernehmen“",
       ),
     );
   }
@@ -320,7 +320,7 @@ export function createProfiles(): ProfilesView {
     adapterSel.value = a.id;
     renderMode();
     renderForm();
-    status(`Werte von „${a.name}“ übernommen – zum Behalten [ Speichern ]`, "ok");
+    status(`Werte von „${a.name}“ übernommen – zum Behalten „Speichern“`, "ok");
   }
 
   // --- Anwenden + Sicherheitsnetz ----------------------------------------------------
@@ -347,8 +347,8 @@ export function createProfiles(): ProfilesView {
         `neu:      ${preview.to}\n\n` +
         preview.notes.map((n) => `Hinweis: ${n}\n`).join("") +
         `Befehle:\n${preview.commands.map((c) => `  ${c}`).join("\n")}\n\n` +
-        "Die Verbindung kann kurz unterbrochen werden. Danach hast du 30 s Zeit für [ Behalten ] – " +
-        "sonst stellt Net-Conf die alte Konfiguration automatisch wieder her.",
+        "Die Verbindung kann kurz unterbrochen werden. Danach hast du 30 s Zeit für „Behalten“ – " +
+        "sonst stellt Sys-Conf die alte Konfiguration automatisch wieder her.",
       confirmText: "Anwenden",
       danger: true,
     });

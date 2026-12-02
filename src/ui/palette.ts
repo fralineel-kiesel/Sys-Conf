@@ -1,4 +1,5 @@
-// Befehlspalette (Strg+K): Overlay-Panel oben mittig mit Eingabezeile ">" und Trefferliste.
+// Befehlspalette (Strg+K): Sheet unter der Toolbar mit Suchfeld und Trefferliste.
+// Durchsucht alle Module (Seiten, Netz-Bereiche, Aktionen, Tests, Werkzeuge, Einstellungen).
 //
 //   ↑/↓ wählen · Enter ausführen · Tab Parameter ergänzen · Esc schliessen
 //
@@ -8,8 +9,9 @@ import { errorText } from "../api";
 import { fuzzyFilter } from "../fuzzy";
 import { allCommands, type PaletteCommand } from "../registry";
 import { h, replaceChildren } from "./dom";
+import { icon } from "./icons";
 import { status } from "./statusbar";
-import { panel } from "./widgets";
+import { badge, niceTitle } from "./widgets";
 
 interface Entry {
   cmd: PaletteCommand;
@@ -68,7 +70,7 @@ export function openPalette(prefill = ""): void {
   if (backdrop) return;
   const previousFocus = document.activeElement as HTMLElement | null;
   const input = h("input", {
-    class: "tinput palette-input",
+    class: "palette-input",
     type: "text",
     spellcheck: "false",
     autocomplete: "off",
@@ -81,16 +83,14 @@ export function openPalette(prefill = ""): void {
   input.value = prefill;
   const list = h("div", { class: "palette-list", id: "palette-list", role: "listbox" });
   const msg = h("div", { class: "palette-msg dim" }, "↑↓ wählen · Enter ausführen · Tab ergänzen · Esc schliessen");
-  const box = panel(
-    "BEFEHLSPALETTE",
-    { cls: "palette", right: [h("span", { class: "dim" }, "Strg+K")] },
-    h("div", { class: "palette-line" }, h("span", { class: "dim" }, "> "), input),
+  const box = h(
+    "div",
+    { class: "palette", role: "dialog", "aria-label": "Befehlspalette" },
+    h("label", { class: "search" }, icon("search"), input),
     list,
     msg,
   );
-  box.el.setAttribute("role", "dialog");
-  box.el.setAttribute("aria-label", "Befehlspalette");
-  backdrop = h("div", { class: "palette-backdrop" }, box.el);
+  backdrop = h("div", { class: "palette-backdrop" }, box);
 
   let entries: Entry[] = [];
   let sel = 0;
@@ -119,7 +119,7 @@ export function openPalette(prefill = ""): void {
         const row = h(
           "button",
           { class: "pal-item", type: "button", role: "option", tabindex: "-1" },
-          h("span", { class: "pal-cat" }, `[${e.cmd.category}]`),
+          h("span", { class: "pal-cat" }, badge(niceTitle(e.cmd.category))),
           h("span", { class: "pal-label" }, e.label),
           e.error
             ? h("span", { class: "pal-hint tag-err" }, e.error)

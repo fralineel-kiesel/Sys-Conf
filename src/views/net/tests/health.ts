@@ -1,13 +1,13 @@
 // Tests → Health: prüft die Netzwerk-Kette Stufe für Stufe (Logik in src/health.ts).
-import { backend } from "../../api";
-import { logToConsole } from "../../commands";
-import { reportLines, runHealthCheck, statusLabel, summary, type Evaluation, type StageStatus } from "../../health";
-import { nav } from "../../nav";
-import { registerCommand } from "../../registry";
-import { refreshAll } from "../../state";
-import { copyText, h, replaceChildren } from "../../ui/dom";
-import { status } from "../../ui/statusbar";
-import { kvRow, panel, prompt, tag, tbutton } from "../../ui/widgets";
+import { backend } from "../../../api";
+import { logToConsole } from "../../../commands";
+import { reportLines, runHealthCheck, statusLabel, summary, type Evaluation, type StageStatus } from "../../../health";
+import { nav } from "../../../nav";
+import { registerCommand } from "../../../registry";
+import { refreshAll } from "../../../state";
+import { copyText, h, replaceChildren } from "../../../ui/dom";
+import { status } from "../../../ui/statusbar";
+import { kvRow, panel, prompt, tag, tbutton } from "../../../ui/widgets";
 
 const TAG_KIND: Record<StageStatus, "ok" | "err" | "warn" | "dim" | "plain"> = {
   ok: "ok",
@@ -21,7 +21,7 @@ const TAG_KIND: Record<StageStatus, "ok" | "err" | "warn" | "dim" | "plain"> = {
 const timeFmt = new Intl.DateTimeFormat("de-CH", { dateStyle: "medium", timeStyle: "medium" });
 
 export function createHealth(): HTMLElement {
-  const checkBtn = tbutton("Prüfen", { cls: "tbtn-wide" });
+  const checkBtn = tbutton("Prüfen", { primary: true });
   const copyBtn = tbutton("Kopieren", { title: "Ergebnis als Text kopieren (z. B. für ein Ticket)" });
   copyBtn.disabled = true;
   const body = h("div", { class: "health" });
@@ -37,7 +37,7 @@ export function createHealth(): HTMLElement {
     body,
     h("div", { class: "panel-actions" }, checkBtn),
   );
-  const view = h("div", { class: "subview" }, prompt("netconf health").el, h("div", { class: "stack" }, p.el));
+  const view = h("div", { class: "subview" }, prompt("sysconf health").el, h("div", { class: "stack" }, p.el));
 
   let last: Evaluation | null = null;
   let lastWhen = "";
@@ -45,7 +45,7 @@ export function createHealth(): HTMLElement {
 
   const render = (e: Evaluation | null) => {
     if (!e) {
-      replaceChildren(body, h("span", { class: "dim" }, "noch nicht geprüft – [ Prüfen ] startet den Check."));
+      replaceChildren(body, h("span", { class: "dim" }, "noch nicht geprüft – „Prüfen“ startet den Check."));
       return;
     }
     const rows = e.stages.map((s, i) =>
@@ -89,7 +89,7 @@ export function createHealth(): HTMLElement {
       render(last);
       const text = summary(last);
       status(`Health-Check: ${text}`, last.failed ? "error" : "ok");
-      logToConsole("netconf health", reportLines(last, lastWhen), last.failed ? 1 : 0);
+      logToConsole("sysconf health", reportLines(last, lastWhen), last.failed ? 1 : 0);
       void refreshAll(); // Übersicht gleich mit aktualisieren
     } catch (err) {
       const msg = `Health-Check abgebrochen: ${typeof err === "string" ? err : String(err)}`;
@@ -104,16 +104,18 @@ export function createHealth(): HTMLElement {
   }
 
   checkBtn.addEventListener("click", () => void run());
+  // Auch von der Übersicht („Netz-Health prüfen →“) und aus der Befehlspalette
+  nav.startHealth = () => {
+    nav.show("tests");
+    nav.showTestsTab("health");
+    if (!busy) void run();
+  };
   registerCommand({
     id: "test.health",
     title: "Health-Check starten",
     category: "TEST",
     keywords: "diagnose internet kaputt prüfen",
-    run: () => {
-      nav.show("tests");
-      nav.showTestsTab("health");
-      void run();
-    },
+    run: () => nav.startHealth(),
   });
   copyBtn.addEventListener("click", async () => {
     if (!last) return;

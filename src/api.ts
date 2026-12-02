@@ -41,6 +41,8 @@ import type {
   AutostartStatus,
   IpProfileEvent,
   IpProfilePreview,
+  WindowsVersion,
+  DataLocation,
 } from "./types";
 
 /** true, wenn wir in der echten Tauri-App laufen. */
@@ -49,7 +51,7 @@ export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in
 /** Einmal beim Start aufrufen: Tauri-Events an unseren Verteiler anschliessen. */
 export async function initBackend(): Promise<void> {
   if (!isTauri) {
-    console.info("[Net-Conf] Keine Tauri-API gefunden – Mock-Modus aktiv.");
+    console.info("[Sys-Conf] Keine Tauri-API gefunden – Mock-Modus aktiv (Galerie: ?gallery=1).");
     return;
   }
   await Promise.all([
@@ -211,6 +213,18 @@ export const backend = {
 
   autostartSet: (enabled: boolean): Promise<AutostartStatus> =>
     isTauri ? invoke<AutostartStatus>("autostart_set", { enabled }) : mock.autostartSet(enabled),
+
+  // ---- Sys-Conf Etappe 0 ----
+  /** Windows-Version (zuverlässig über RtlGetVersion) */
+  getWindowsVersion: (): Promise<WindowsVersion> =>
+    isTauri ? invoke<WindowsVersion>("get_windows_version") : mock.getWindowsVersion(),
+
+  /** Wo liegen die Daten? (portabel neben der .exe oder %APPDATA%\Sys-Conf) */
+  getDataLocation: (): Promise<DataLocation> =>
+    isTauri ? invoke<DataLocation>("get_data_location") : mock.getDataLocation(),
+
+  /** Datenordner im Explorer öffnen (Pfad bestimmt nur das Backend) */
+  openDataFolder: (): Promise<void> => (isTauri ? invoke<void>("open_data_folder") : mock.openDataFolder()),
 
   /** Release-Seite im Standardbrowser (Backend erlaubt nur github.com/<repo>/releases…) */
   openReleasePage: (url: string): Promise<void> =>

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Net-Conf",
-  "version": "0.6.0",
-  "identifier": "app.netconf.desktop",
+  "productName": "Sys-Conf",
+  "version": "0.1.0",
+  "identifier": "app.sysconf.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,15 +13,19 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "Net-Conf",
+        "label": "main",
+        "create": false,
+        "title": "Sys-Conf",
         "width": 1100,
-        "height": 720,
+        "height": 680,
         "minWidth": 900,
         "minHeight": 600,
         "center": true,
         "resizable": true,
         "visible": false,
-        "backgroundColor": "#0a0d12"
+        "decorations": false,
+        "shadow": true,
+        "backgroundColor": "#ececec"
       }
     ],
     "security": {
@@ -30,7 +34,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -38,12 +44,18 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "shortDescription": "Netzwerk-Helfer für Windows 11",
+    "shortDescription": "Schweizer Taschenmesser für Windows-PCs: Netz, Infos, Diagnose",
     "category": "Utility",
     "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["German"],
+        "languages": [
+          "German"
+        ],
         "displayLanguageSelector": false
       }
     }

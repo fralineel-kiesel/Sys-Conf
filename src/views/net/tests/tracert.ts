@@ -1,15 +1,15 @@
 // Tests → Traceroute: tracert.exe über den Runner, Hops live als Tabelle.
-import { errorText } from "../../api";
-import { startCommand, type RunHandle } from "../../commands";
-import { explainFailure } from "../../messages";
-import { primaryAdapter, onStateChange } from "../../state";
-import { hopAvg, parseHop, type Hop } from "../../tracert";
-import { h, replaceChildren } from "../../ui/dom";
-import { status } from "../../ui/statusbar";
-import { bar, checkbox, copyable, kvRow, panel, prompt, table, tag, tbutton } from "../../ui/widgets";
-import { validateTarget } from "../../validate";
-import { nav } from "../../nav";
-import { registerCommand } from "../../registry";
+import { errorText } from "../../../api";
+import { startCommand, type RunHandle } from "../../../commands";
+import { explainFailure } from "../../../messages";
+import { primaryAdapter, onStateChange } from "../../../state";
+import { hopAvg, parseHop, type Hop } from "../../../tracert";
+import { h, replaceChildren } from "../../../ui/dom";
+import { status } from "../../../ui/statusbar";
+import { bar, checkbox, copyable, kvRow, panel, prompt, table, tag, tbutton } from "../../../ui/widgets";
+import { validateTarget } from "../../../validate";
+import { nav } from "../../../nav";
+import { registerCommand } from "../../../registry";
 
 export function createTracert(): HTMLElement {
   const heading = prompt("");
@@ -27,7 +27,7 @@ export function createTracert(): HTMLElement {
     resolve = v;
     updateHeading();
   });
-  const startBtn = tbutton("Start");
+  const startBtn = tbutton("Start", { primary: true });
   const quick = h("span", { class: "quick" });
   const statusLine = h("span", { class: "dim" }, "bereit");
   const hopsEl = h("div", {});
@@ -35,7 +35,7 @@ export function createTracert(): HTMLElement {
   const formPanel = panel(
     "TRACEROUTE",
     {},
-    kvRow("Ziel", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), input)),
+    kvRow("Ziel", h("span", { class: "input-wrap" }, input)),
     kvRow("Optionen", resolveBox),
     kvRow("Schnellwahl", quick),
     h("div", { class: "panel-actions" }, startBtn),

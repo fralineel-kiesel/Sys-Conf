@@ -4,11 +4,11 @@
 // * Textfilter über alle Spalten, Umschalter [Alle] [LISTEN] [ESTABLISHED]
 // * Sortierung per Klick auf den Spaltenkopf
 // * Auto-Aktualisierung alle 2 s (Standard aus, nur solange der Reiter sichtbar ist)
-// * Klick auf eine Adresse kopiert sie, [ Auflösen ] = Reverse-DNS nur für diese Zeile
+// * Klick auf eine Adresse kopiert sie, „Auflösen“ = Reverse-DNS nur für diese Zeile
 // * Höchstens 500 Zeilen (sonst wird die Seite träge) – Hinweis "Filter verwenden"
 // * Bewusst KEIN "Prozess beenden".
-import { backend, errorText } from "../../api";
-import { logToConsole } from "../../commands";
+import { backend, errorText } from "../../../api";
+import { logToConsole } from "../../../commands";
 import {
   endpoint,
   hasRemote,
@@ -17,11 +17,11 @@ import {
   sortConnections,
   type ConnFilter,
   type ConnSortKey,
-} from "../../traffic";
-import type { Connection } from "../../types";
-import { h, prefs, replaceChildren } from "../../ui/dom";
-import { status } from "../../ui/statusbar";
-import { checkbox, choice, copyable, kvRow, panel, prompt, table, tag, tbutton, type Column } from "../../ui/widgets";
+} from "../../../traffic";
+import type { Connection } from "../../../types";
+import { h, prefs, replaceChildren } from "../../../ui/dom";
+import { status } from "../../../ui/statusbar";
+import { checkbox, choice, copyable, kvRow, panel, prompt, table, tag, tbutton, type Column } from "../../../ui/widgets";
 
 const AUTO_MS = 2000;
 
@@ -81,7 +81,7 @@ export function createConnections(): ConnectionsView {
   const filterPanel = panel(
     "FILTER",
     {},
-    kvRow("Suche", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), filterInput)),
+    kvRow("Suche", h("span", { class: "input-wrap" }, filterInput)),
     kvRow("Zustand", filterChoice.el),
     kvRow("Automatisch", autoBox),
     h("div", { class: "panel-actions" }, reloadBtn),

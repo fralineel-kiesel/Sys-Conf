@@ -1,6 +1,8 @@
-// Bestätigungsdialog im TUI-Stil: Panel mit Titel in der Linie, Buttons als [ Text ].
+// Bestätigungsdialog als „Sheet“ (klappt wie bei Mac OS X unter der Toolbar heraus).
+// Gefährliche Aktionen: Warn-Icon, Fokus zuerst auf „Abbrechen“.
 import { h } from "./dom";
-import { panel, tbutton } from "./widgets";
+import { icon } from "./icons";
+import { tbutton } from "./widgets";
 
 export interface ConfirmOptions {
   title: string;
@@ -33,18 +35,22 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
     };
 
     const cancelBtn = tbutton(opts.cancelText ?? "Abbrechen", { onclick: () => close(false) });
-    const okBtn = tbutton(opts.confirmText, { onclick: () => close(true) });
-    const box = panel(
-      opts.title.toUpperCase(),
-      { cls: "dialog" },
-      h("p", {}, opts.message),
-      h("div", { class: "dialog-actions" }, opts.infoOnly ? null : cancelBtn, okBtn),
+    // Der Bestätigen-Button ist der Standard-Button (Aqua-Blau) – wie beim Mac
+    const okBtn = tbutton(opts.confirmText, { primary: true, onclick: () => close(true) });
+    const box = h(
+      "div",
+      { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": opts.title },
+      h("div", { class: "sheet-icon ic-dark" }, icon(opts.danger ? "warning" : "question")),
+      h(
+        "div",
+        { class: "sheet-main" },
+        h("div", { class: "sheet-title" }, opts.title),
+        h("p", {}, opts.message),
+        h("div", { class: "dialog-actions" }, opts.infoOnly ? null : cancelBtn, okBtn),
+      ),
     );
-    box.el.setAttribute("role", "dialog");
-    box.el.setAttribute("aria-modal", "true");
-    box.el.setAttribute("aria-label", opts.title);
 
-    const backdrop = h("div", { class: "dialog-backdrop" }, box.el);
+    const backdrop = h("div", { class: "dialog-backdrop" }, box);
     backdrop.addEventListener("mousedown", (e) => {
       if (e.target === backdrop) close(false);
     });

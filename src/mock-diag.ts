@@ -84,7 +84,7 @@ export async function resolveName(name: string, timeoutMs: number): Promise<Reso
 
 // ---- config.json (im Browser: localStorage) ------------------------------------
 
-const CONFIG_KEY = "netconf.mockConfig";
+const CONFIG_KEY = "sysconf.mockConfig";
 const DEFAULT_CONFIG: AppConfig = {
   version: 1,
   monitorTargets: [

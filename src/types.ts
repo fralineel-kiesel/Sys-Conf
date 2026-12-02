@@ -305,7 +305,7 @@ export interface WolResult {
 
 // ---- Phase 4b: WLAN, Traffic, Verbindungen ---------------------------------
 
-/** So kann Net-Conf verbinden (wifiprofile.rs). null = nicht unterstützt (802.1X, WEP …) */
+/** So kann Sys-Conf verbinden (wifiprofile.rs). null = nicht unterstützt (802.1X, WEP …) */
 export type WifiSecurity = "open" | "wpa2" | "wpa3";
 
 /** Ein Netz in der Umgebung (mehrere APs mit gleicher SSID zusammengefasst) */
@@ -434,6 +434,39 @@ export interface IpProfileEvent {
 export interface AutostartStatus {
   supported: boolean;
   enabled: boolean;
-  /** Eintrag zeigt auf eine andere net-conf.exe */
+  /** Eintrag zeigt auf eine andere sys-conf.exe */
   otherPath: boolean;
+  /** Portabler Modus: Autostart ist bewusst gesperrt (ein USB-Stick steckt nicht immer) */
+  portable: boolean;
+}
+
+/** Windows-Version (Backend: RtlGetVersion + Registry, siehe winver.rs) */
+export interface WindowsVersion {
+  major: number;
+  minor: number;
+  build: number;
+  /** Update Build Revision, z. B. 2605 in 26100.2605 (0 = unbekannt) */
+  ubr: number;
+  /** z. B. "24H2" ("" = unbekannt) */
+  displayVersion: string;
+  /** z. B. "Pro", "Home", "Enterprise" ("" = unbekannt) */
+  edition: string;
+  /** fertiger Name, z. B. "Windows 11 Pro" */
+  name: string;
+  /** Build ≥ 22000 */
+  isWin11: boolean;
+  /** offiziell unterstützt: Windows 10 22H2 (Build 19045) oder Windows 11 */
+  supported: boolean;
+}
+
+/** Wo die App ihre Daten speichert (Backend: paths.rs) */
+export interface DataLocation {
+  /** true = Ordner "Sys-Conf-Daten" neben der .exe */
+  portable: boolean;
+  /** Ordner mit config.json */
+  dir: string;
+  /** Hinweis (z. B. Ordner nicht beschreibbar → Rückfall auf %APPDATA%) */
+  notice: string | null;
+  /** WebView2-Datenordner, wenn die App ihn selbst setzt (portabel); null = Standard */
+  webviewDir: string | null;
 }

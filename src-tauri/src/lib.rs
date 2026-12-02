@@ -1,4 +1,4 @@
-//! Net-Conf – Backend (Tauri v2).
+//! Sys-Conf – Backend (Tauri v2). Das Netz-Modul entspricht Net-Conf.
 //!
 //! Module:
 //! * `adapters` – Netzwerkadapter über die Windows-API auslesen
@@ -10,7 +10,10 @@
 //! * `tables`   – ARP- und Routing-Tabelle
 //! * `wifi`     – WLAN-Infos (SSID, Signal, Kanal …)
 //! * `icmp`     – native Pings (IcmpSendEcho), ohne ping.exe und ohne Adminrechte
-//! * `config`   – config.json in %APPDATA%\Net-Conf (Monitor-Ziele, WoL-Geräte)
+//! * `config`   – config.json (Monitor-Ziele, WoL-Geräte, IP-Profile, Tray)
+//! * `paths`    – wo die Daten liegen: portabel (Sys-Conf-Daten neben der .exe) oder %APPDATA%
+//! * `winver`   – Windows-Version zuverlässig (RtlGetVersion + Registry)
+//! * `webview2` – Prüfung beim Start: WebView2 Runtime vorhanden? Sonst Meldung + Ende
 //! * `monitor`  – Ping-Monitor im Hintergrund (läuft weiter beim Seitenwechsel)
 //! * `lan`      – LAN-Scanner (SendARP, nur eigenes privates Subnetz)
 //! * `wol`      – Wake-on-LAN (Magic Packet)
@@ -31,13 +34,16 @@ mod icmp;
 mod ipprofile;
 mod lan;
 mod monitor;
+mod paths;
 mod porttest;
 mod runner;
 mod system;
 mod tables;
 mod traffic;
 mod wifi;
+mod webview2;
 mod wifiprofile;
+mod winver;
 mod wol;
 #[cfg(windows)]
 mod winreg;
@@ -172,8 +178,31 @@ async fn reverse_dns(address: String) -> Result<Option<String>, String> {
     blocking(move || connections::reverse(&address)).await
 }
 
+/// Hauptfenster aus tauri.conf.json erzeugen (dort "create": false).
+/// Grund: Nur so lässt sich im portablen Modus der WebView2-Datenordner nach
+/// `Sys-Conf-Daten\WebView2` legen – das muss feststehen, bevor der WebView startet.
+fn create_main_window(app: &tauri::App) -> Result<(), String> {
+    let cfg = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .cloned()
+        .ok_or("Fensterkonfiguration „main“ fehlt.")?;
+    let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &cfg).map_err(|e| e.to_string())?;
+    if let Some(dir) = paths::location().webview_dir.clone() {
+        builder = builder.data_directory(dir);
+    }
+    builder.build().map_err(|e| format!("Fenster konnte nicht erstellt werden: {e}"))?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Ohne WebView2 Runtime gäbe es kein Fenster → vorher prüfen, sonst Meldung + Ende.
+    webview2::ensure_runtime_or_exit();
+
     let app = tauri::Builder::default()
         .manage(runner::Runner::default())
         .manage(monitor::Monitor::default())
@@ -182,6 +211,7 @@ pub fn run() {
         .manage(ipprofile::IpGuard::default())
         .manage(desktop::Desktop::default())
         .setup(|app| {
+            create_main_window(app)?;
             let handle = app.handle().clone();
             handle.state::<desktop::Desktop>().set_close_to_tray(config::load().config.close_to_tray);
             // Das Fenster startet unsichtbar (tauri.conf.json: "visible": false).
@@ -253,9 +283,12 @@ pub fn run() {
             desktop::autostart_get,
             desktop::autostart_set,
             desktop::open_release_page,
+            desktop::open_data_folder,
+            paths::get_data_location,
+            winver::get_windows_version,
         ])
         .build(tauri::generate_context!())
-        .expect("Net-Conf konnte nicht gestartet werden");
+        .expect("Sys-Conf konnte nicht gestartet werden");
 
     app.run(|app_handle, event| {
         // Beim Beenden alle Kindprozesse und Hintergrund-Threads stoppen.

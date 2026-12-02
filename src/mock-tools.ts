@@ -4,12 +4,15 @@
 //   ?fail=address  „IP-Profil anwenden“ scheitert beim Adress-Schritt → sofortige Wiederherstellung
 //   ?update=new    es gibt eine neuere Version (v9.9.0)
 //   ?update=private | offline | ratelimit   Fehlerfälle beim Update-Check
+//   ?win=10        Windows 10 22H2 statt Windows 11 simulieren
+//   ?portable=1    portabler Modus (Ordner "Sys-Conf-Daten" neben der .exe)
+//   ?portable=readonly  portabler Ordner nicht beschreibbar → Rückfall auf %APPDATA%
 import { events } from "./events";
 import { describeProfile, normalizeSubnet } from "./ipprofile";
 import { ADAPTERS } from "./mock";
 import { loadConfig } from "./mock-diag";
 import { maskToPrefix } from "./netutil";
-import type { AdapterInfo, AutostartStatus, IpProfile, IpProfilePreview } from "./types";
+import type { AdapterInfo, AutostartStatus, DataLocation, IpProfile, IpProfilePreview, WindowsVersion } from "./types";
 import { interpretRelease, isReleaseUrl, RELEASES_URL, type ReleaseCheck } from "./update";
 
 const params = new URLSearchParams(location.search);
@@ -194,14 +197,48 @@ export async function getCompact(): Promise<boolean> {
 
 let autostart = false;
 
+const portableMode = params.get("portable") === "1";
+
 export async function autostartGet(): Promise<AutostartStatus> {
-  return { supported: true, enabled: autostart, otherPath: false };
+  return { supported: !portableMode, enabled: autostart && !portableMode, otherPath: false, portable: portableMode };
 }
 
 export async function autostartSet(enabled: boolean): Promise<AutostartStatus> {
   await delay(60);
+  if (portableMode) throw "Im portablen Modus ist der Autostart deaktiviert.";
   autostart = enabled;
   return autostartGet();
+}
+
+// ---- Windows-Version, Datenordner (Etappe 0) --------------------------------------
+
+export async function getWindowsVersion(): Promise<WindowsVersion> {
+  if (params.get("win") === "10") {
+    return { major: 10, minor: 0, build: 19045, ubr: 5131, displayVersion: "22H2", edition: "Pro", name: "Windows 10 Pro", isWin11: false, supported: true };
+  }
+  return { major: 10, minor: 0, build: 26100, ubr: 2605, displayVersion: "24H2", edition: "Pro", name: "Windows 11 Pro", isWin11: true, supported: true };
+}
+
+export async function getDataLocation(): Promise<DataLocation> {
+  const appdata = "C:\\Users\\Benutzer\\AppData\\Roaming\\Sys-Conf";
+  const stick = "E:\\Tools\\Sys-Conf-Daten";
+  switch (params.get("portable")) {
+    case "1":
+      return { portable: true, dir: stick, notice: null, webviewDir: `${stick}\\WebView2` };
+    case "readonly":
+      return {
+        portable: false,
+        dir: appdata,
+        notice: `Der Ordner „${stick}“ ist nicht beschreibbar (z. B. schreibgeschützter USB-Stick) – Sys-Conf speichert stattdessen in %APPDATA%\\Sys-Conf.`,
+        webviewDir: null,
+      };
+    default:
+      return { portable: false, dir: appdata, notice: null, webviewDir: null };
+  }
+}
+
+export async function openDataFolder(): Promise<void> {
+  console.info("[Mock] würde den Datenordner im Explorer öffnen");
 }
 
 // ---- Update-Check ----------------------------------------------------------------
