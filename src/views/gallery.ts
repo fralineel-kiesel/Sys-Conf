@@ -129,6 +129,26 @@ export function createGallery(): HTMLElement {
           kvRow("DNS-Server", copyable("192.168.1.1"), copyable("1.1.1.1")),
         ).el,
       ),
+      // Testfall Umbruch: kurze Werte (IPv4, MAC) dürfen nie umbrechen, IPv6 nur nach „:“
+      section(
+        "WERTE: SCHMAL UND BREIT",
+        h("p", { class: "dim small" }, "IPv4, MAC und Seriennummer brechen nie um; IPv6 und lange Texte nur, wenn der Platz fehlt (IPv6 nach „:“)."),
+        h(
+          "div",
+          { class: "gallery-row gallery-top" },
+          ...["gallery-narrow", "gallery-wide"].map((cls) =>
+            panel(
+              cls === "gallery-narrow" ? "SCHMAL" : "BREIT",
+              { cls: `${cls} kv-compact` },
+              kvRow("IPv4", copyable("185.148.124.50")),
+              kvRow("MAC", copyable("A4-C3-F0-12-34-56")),
+              kvRow("IPv6", copyable("2a02:1210:5e0c:a100:1c2d:3e4f:5a6b:7c8d")),
+              kvRow("Serie", copyable("PF4K2M9X")),
+              kvRow("Text", h("span", {}, "Ein langer Text mit Leerzeichen bricht ganz normal zwischen den Wörtern um, wenn die Karte schmal ist.")),
+            ).el,
+          ),
+        ),
+      ),
       section(
         "EINGABEFELDER",
         kvRow("Textfeld", input),

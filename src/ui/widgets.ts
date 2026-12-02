@@ -14,6 +14,7 @@
 //   progress()      Fortschrittsbalken  ·  bar()/hashBar() kleiner Balken in einer Zeile
 //   badge()         kleines Etikett, adminBadge(), dangerBadge(), win11Badge()
 //   winOnly11()     Funktion als „Nur Windows 11“ ausgrauen
+import { breakParts, isShortValue } from "../format";
 import { copyText, h, type Child } from "./dom";
 import { icon, type IconColor, type IconName } from "./icons";
 
@@ -322,12 +323,18 @@ export function niceTitle(t: string): string {
     .join("");
 }
 
-/** Klickbarer Wert: kopiert sich selbst, Rückmeldung in der Statusleiste. */
+/**
+ * Klickbarer Wert: kopiert sich selbst, Rückmeldung in der Statusleiste.
+ * Kurze Werte (IPv4, MAC, Seriennummer …) brechen nie um (Klasse `nowrap`), lange
+ * (IPv6, Pfade) nur an sinnvollen Stellen (<wbr> nach „:“, „\“, „/“, „.“).
+ */
 export function copyable(value: string, text: string = value): HTMLElement {
+  const parts = breakParts(text);
+  const content: Child[] = parts.flatMap((part, i) => (i === 0 ? [part] : [h("wbr", {}), part]));
   return h(
     "button",
     {
-      class: "value",
+      class: isShortValue(text) ? "value nowrap" : "value",
       type: "button",
       title: "Klicken zum Kopieren",
       onclick: async () => {
@@ -337,7 +344,8 @@ export function copyable(value: string, text: string = value): HTMLElement {
         else status("Kopieren fehlgeschlagen", "error");
       },
     },
-    text,
+    // innerer Span: so gilt die ERSTE Textzeile als Grundlinie (Label daneben bleibt oben)
+    h("span", {}, ...content),
   );
 }
 

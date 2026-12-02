@@ -128,7 +128,7 @@ export function createTables(): TablesView {
         table(
           [
             { title: "Adresse", width: "minmax(16ch, 30ch)", cell: (e: NeighborEntry) => copyable(e.address) },
-            { title: "MAC-Adresse", width: "19ch", cell: (e) => (e.mac ? copyable(e.mac) : tag("—", "dim")) },
+            { title: "MAC-Adresse", width: "20ch", cell: (e) => (e.mac ? copyable(e.mac) : tag("—", "dim")) },
             { title: "Typ", width: "11ch", cell: (e) => (e.permanent ? "statisch" : "dynamisch") },
             {
               title: "Zustand",

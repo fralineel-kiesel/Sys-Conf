@@ -925,7 +925,7 @@ body.inactive .winbtns:not(:hover) .wb {
   gap: calc(2rem / 12);
   min-width: 0;
   color: var(--text);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /* Variante der Vorlage: Label links, Wert rechtsbündig (Dashboard-Karten) */
 .kv-split .kv-row {
@@ -938,7 +938,6 @@ body.inactive .winbtns:not(:hover) .wb {
   text-align: right;
 }
 .kv-split .value {
-  word-break: normal;
   white-space: nowrap;
 }
 .kv-compact .kv-row {
@@ -962,27 +961,39 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 .cmd-head code {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   color: var(--text-muted);
 }
 
 /* ---- Klickbarer Wert (kopiert sich) ------------------------------------ */
 
+/* Achtung (Designfehler aus Etappe 0): Früher hatte .value „padding: 0 2px“ plus
+   „margin: 0 -2px“ und „word-break: break-all“. Die negativen Ränder liessen den
+   umgebenden Kasten auf die reine Textbreite schrumpfen, max-width: 100% drückte den
+   Button samt Padding darauf → 4 px zu schmal → die letzte Ziffer brach um.
+   Jetzt: kein Padding/Rand (die Hover-Fläche zeichnet ein box-shadow, der das Layout
+   nicht verändert), kurze Werte mit .nowrap, lange brechen nur im Notfall um. */
 .value {
+  /* inline-grid statt inline-block: Grundlinie = erste Zeile, nicht die letzte */
+  display: inline-grid;
   max-width: 100%;
-  padding: 0 calc(2rem / 12);
-  margin: 0 calc(-2rem / 12);
+  padding: 0;
+  margin: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 2px;
   background: none;
   color: var(--text);
   text-align: left;
-  word-break: break-all;
+  overflow-wrap: break-word;
   cursor: pointer;
+}
+.value.nowrap {
+  white-space: nowrap;
 }
 .value:hover,
 .value:focus-visible {
   background: var(--highlight);
+  box-shadow: 0 0 0 calc(2rem / 12) var(--highlight);
 }
 .pick {
   max-width: 100%;
@@ -1331,7 +1342,7 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 .cell {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .cell.right {
   text-align: right;
@@ -1378,6 +1389,10 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 .clip > .value {
   flex: 0 1 auto;
+  min-width: 0;
+}
+/* gekürzt wird der innere Span (der Button ist ein inline-grid, siehe .value) */
+.clip > .value > span {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -1484,7 +1499,7 @@ body.inactive .winbtns:not(:hover) .wb {
   color: var(--console-text);
   user-select: text;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 .console.collapsed .console-body {
   display: none;
@@ -1549,7 +1564,7 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 .sheet p {
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-size: var(--fs-small);
 }
 .dialog-actions {
@@ -1639,7 +1654,7 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 .palette-msg {
   font-size: var(--fs-small);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .palette-empty {
   padding: var(--sp-2);
@@ -1802,7 +1817,7 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 .action-cmd {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-family: var(--font-mono);
   font-size: var(--fs-small);
 }
@@ -1966,6 +1981,15 @@ body.compact-sim #app {
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
 }
+.gallery-top {
+  align-items: flex-start;
+}
+.gallery-narrow {
+  width: calc(250rem / 12);
+}
+.gallery-wide {
+  flex: 1;
+}
 .gallery-icons svg {
   width: calc(20rem / 12);
   height: calc(20rem / 12);
@@ -1982,7 +2006,7 @@ body.compact-sim #app {
   width: calc(104rem / 12);
   font-size: var(--fs-tiny);
   color: var(--text-dim);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .swatch-color {
   height: calc(26rem / 12);

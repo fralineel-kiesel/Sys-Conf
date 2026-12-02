@@ -229,7 +229,7 @@ export function createLan(): LanView {
                   : h("span", { class: "dim" }, x.pending ? "…" : isRandomMac(x.mac) ? "– (zufällige MAC)" : "–"),
               ),
           },
-          { title: "MAC", width: "18ch", cell: (x) => copyable(x.mac) },
+          { title: "MAC", width: "20ch", cell: (x) => copyable(x.mac) },
           {
             title: "Latenz",
             width: "8ch",
@@ -388,7 +388,7 @@ export function createLan(): LanView {
           },
           {
             title: "MAC / IP",
-            width: "18ch",
+            width: "20ch",
             cell: (d) =>
               h("span", { class: "cell-lines" }, copyable(d.mac), d.ip ? copyable(d.ip) : h("span", { class: "dim" }, "IP unbekannt")),
           },
