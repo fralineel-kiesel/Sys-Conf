@@ -1,43 +1,50 @@
-// Konsolen-Panel unten: zeigt die Live-Ausgabe aller Befehle.
+// Konsole: einklappbarer Bereich unten (nur im Modul Netz), zeigt die Live-Ausgabe aller Befehle.
 // Ablauf pro Befehl:  "> ipconfig /renew"  →  Ausgabe  →  "[beendet - Code 0]"
 // Bei Abläufen zusätzlich Schrittmarker: "[1/3] ipconfig /release"
 import { events } from "../events";
 import { copyText, h, prefs } from "./dom";
+import { icon } from "./icons";
 import { status } from "./statusbar";
-import { panel, tag, tbutton } from "./widgets";
+import { statusText, tbutton } from "./widgets";
 
 const MAX_LINES = 5000;
 
 export function createConsole(): HTMLElement {
   const body = h("div", { class: "console-body", tabindex: "0", "aria-label": "Konsolenausgabe" });
-  const running = tag("[LÄUFT]", "ok");
+  const running = statusText("ok", "läuft");
   running.hidden = true;
   const count = h("span", { class: "dim" });
-  const toggleBtn = tbutton("-", { title: "Konsole ein-/ausklappen" });
+  const toggle = h(
+    "button",
+    { class: "disclosure", type: "button", title: "Konsole ein-/ausklappen", "aria-controls": "console-body" },
+    icon("triangle"),
+    "Konsole",
+  );
+  body.id = "console-body";
 
-  const p = panel(
-    "KONSOLE",
-    {
-      cls: "console",
-      right: [
-        running,
-        count,
-        tbutton("Kopieren", { onclick: () => void copyAll(), title: "Gesamte Ausgabe kopieren" }),
-        tbutton("Leeren", { onclick: () => clear(), title: "Ausgabe leeren" }),
-        toggleBtn,
-      ],
-    },
+  const el = h(
+    "section",
+    { class: "console", "aria-label": "Konsole" },
+    h(
+      "div",
+      { class: "console-head" },
+      toggle,
+      running,
+      count,
+      h("span", { class: "spacer" }),
+      tbutton("Kopieren", { onclick: () => void copyAll(), title: "Gesamte Ausgabe kopieren" }),
+      tbutton("Leeren", { onclick: () => clear(), title: "Ausgabe leeren" }),
+    ),
     body,
   );
 
   const setCollapsed = (collapsed: boolean) => {
-    p.el.classList.toggle("collapsed", collapsed);
-    toggleBtn.textContent = collapsed ? "+" : "-";
-    toggleBtn.setAttribute("aria-expanded", String(!collapsed));
+    el.classList.toggle("collapsed", collapsed);
+    toggle.setAttribute("aria-expanded", String(!collapsed));
     prefs.set("consoleCollapsed", collapsed ? "1" : "0");
   };
-  setCollapsed(prefs.get("consoleCollapsed", "0") === "1");
-  toggleBtn.addEventListener("click", () => setCollapsed(!p.el.classList.contains("collapsed")));
+  setCollapsed(prefs.get("consoleCollapsed", "1") === "1");
+  toggle.addEventListener("click", () => setCollapsed(!el.classList.contains("collapsed")));
 
   const updateCount = () => {
     const n = body.childElementCount;
@@ -48,7 +55,7 @@ export function createConsole(): HTMLElement {
   // sonst springt die Ansicht weg, während man oben etwas liest.
   const addLine = (text: string, cls = "") => {
     const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 24;
-    body.append(h("div", { class: `line ${cls}` }, text || " "));
+    body.append(h("div", { class: `line ${cls}` }, text || " "));
     while (body.childElementCount > MAX_LINES) body.firstElementChild?.remove();
     if (atBottom) body.scrollTop = body.scrollHeight;
     updateCount();
@@ -82,7 +89,7 @@ export function createConsole(): HTMLElement {
   });
 
   async function copyAll(): Promise<void> {
-    const text = Array.from(body.children, (l) => (l.textContent === " " ? "" : l.textContent)).join("\r\n");
+    const text = Array.from(body.children, (l) => (l.textContent === " " ? "" : l.textContent)).join("\r\n");
     if (!text) return status("Konsole ist leer");
     if (await copyText(text)) status("kopiert: Konsolenausgabe", "ok");
     else status("Kopieren fehlgeschlagen", "error");
@@ -94,5 +101,5 @@ export function createConsole(): HTMLElement {
     status("Konsole geleert");
   }
 
-  return p.el;
+  return el;
 }
