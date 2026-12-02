@@ -54,7 +54,7 @@ export function createStatusbar(): HTMLElement {
     const total = state.adapters.length;
     const hidden = state.hideDisconnected ? state.adapters.filter((a) => !a.connected).length : 0;
     left.replaceChildren(
-      `net-conf v${__APP_VERSION__}`,
+      `sys-conf v${__APP_VERSION__}`,
       sep(),
       state.loading && total === 0 ? "lade …" : `${total} Adapter`,
       sep(),

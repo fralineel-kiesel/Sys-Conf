@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Net-Conf Logo: Netzwerk-Topologie.
-       Ein zentraler Knoten, verbunden mit drei äusseren Knoten (oben links,
-       oben rechts, unten). Alle Knoten sind Quadrate (Pixel-/Terminal-Look).
-       Nur Cyan auf fast Schwarz: kein Glow, kein Verlauf, kein heller Rand.
-       Dicke Linien + viel Abstand, damit es auch bei 16x16 lesbar bleibt. -->
-  <rect width="1024" height="1024" rx="80" fill="#0B0E12"/>
-  <g stroke="#22D3EE" stroke-width="88">
-    <line x1="512" y1="464" x2="208" y2="208"/>
-    <line x1="512" y1="464" x2="816" y2="208"/>
-    <line x1="512" y1="464" x2="512" y2="848"/>
-  </g>
-  <g fill="#22D3EE">
-    <rect x="112" y="112" width="192" height="192"/>
-    <rect x="720" y="112" width="192" height="192"/>
-    <rect x="416" y="752" width="192" height="192"/>
-    <rect x="400" y="352" width="224" height="224"/>
-  </g>
+  <!-- Sys-Conf Platzhalter-Logo (Etappe 0): zwei Schieberegler = "Konfiguration".
+       Stil passend zur Design-Vorlage (Aqua-Blau wie die Auswahl in der Seitenleiste),
+       eigene Zeichnung, keine Apple-Grafik. Wenige, dicke Elemente → lesbar bei 16×16. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fb0ea"/>
+      <stop offset="0.5" stop-color="#4f88d6"/>
+      <stop offset="1" stop-color="#2f63b0"/>
+    </linearGradient>
+  </defs>
+  <rect x="48" y="48" width="928" height="928" rx="200" fill="url(#bg)"/>
+  <rect x="48" y="48" width="928" height="928" rx="200" fill="none" stroke="#24508f" stroke-width="24"/>
+  <!-- Schienen -->
+  <path d="M232 372H792M232 652H792" stroke="#ffffff" stroke-width="84" stroke-linecap="round"/>
+  <!-- Knöpfe -->
+  <circle cx="404" cy="372" r="124" fill="#ffffff" stroke="#24508f" stroke-width="28"/>
+  <circle cx="620" cy="652" r="124" fill="#ffffff" stroke="#24508f" stroke-width="28"/>
 </svg>

@@ -305,7 +305,7 @@ export interface WolResult {
 
 // ---- Phase 4b: WLAN, Traffic, Verbindungen ---------------------------------
 
-/** So kann Net-Conf verbinden (wifiprofile.rs). null = nicht unterstützt (802.1X, WEP …) */
+/** So kann Sys-Conf verbinden (wifiprofile.rs). null = nicht unterstützt (802.1X, WEP …) */
 export type WifiSecurity = "open" | "wpa2" | "wpa3";
 
 /** Ein Netz in der Umgebung (mehrere APs mit gleicher SSID zusammengefasst) */
@@ -434,6 +434,6 @@ export interface IpProfileEvent {
 export interface AutostartStatus {
   supported: boolean;
   enabled: boolean;
-  /** Eintrag zeigt auf eine andere net-conf.exe */
+  /** Eintrag zeigt auf eine andere sys-conf.exe */
   otherPath: boolean;
 }

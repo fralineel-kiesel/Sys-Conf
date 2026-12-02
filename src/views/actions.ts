@@ -49,7 +49,7 @@ export function createActions(): HTMLElement {
     "div",
     { class: "note" },
     tag("[!]", "err"),
-    " Net-Conf läuft als ",
+    " Sys-Conf läuft als ",
     h("span", { class: "plain" }, "[USER]"),
     ". Aktionen mit [ADMIN] sind gesperrt (Admin nötig).  ",
     tbutton("Als Administrator neu starten", { onclick: () => void askRestartAsAdmin() }),
@@ -175,7 +175,7 @@ export function createActions(): HTMLElement {
     btn.title = isRunning
       ? "Laufenden Ablauf abbrechen"
       : locked
-        ? "Dafür werden Administratorrechte benötigt. Klicken, um Net-Conf als Administrator neu zu starten."
+        ? "Dafür werden Administratorrechte benötigt. Klicken, um Sys-Conf als Administrator neu zu starten."
         : noAdapter
           ? "Bitte oben einen konkreten Adapter wählen"
           : btn.disabled

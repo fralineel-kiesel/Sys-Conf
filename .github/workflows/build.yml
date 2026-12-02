@@ -1,4 +1,4 @@
-# Baut Net-Conf auf Windows und stellt die .exe-Dateien als Artifacts bereit.
+# Baut Sys-Conf auf Windows und stellt die .exe-Dateien als Artifacts bereit.
 # Bei Tags "v*" (z. B. v0.1.0) wird zusätzlich ein GitHub Release angelegt.
 name: Build
 
@@ -67,20 +67,20 @@ jobs:
       - name: Gebaute Dateien anzeigen
         shell: pwsh
         run: |
-          Get-Item src-tauri/target/release/net-conf.exe | Format-Table Name, Length
+          Get-Item src-tauri/target/release/sys-conf.exe | Format-Table Name, Length
           Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Format-Table Name, Length
 
-      - name: Artifact "Net-Conf-portable" hochladen
+      - name: Artifact "Sys-Conf-portable" hochladen
         uses: actions/upload-artifact@v7
         with:
-          name: Net-Conf-portable
-          path: src-tauri/target/release/net-conf.exe
+          name: Sys-Conf-portable
+          path: src-tauri/target/release/sys-conf.exe
           if-no-files-found: error
 
-      - name: Artifact "Net-Conf-Installer" hochladen
+      - name: Artifact "Sys-Conf-Installer" hochladen
         uses: actions/upload-artifact@v7
         with:
-          name: Net-Conf-Installer
+          name: Sys-Conf-Installer
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
 

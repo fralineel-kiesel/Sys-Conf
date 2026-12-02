@@ -130,7 +130,7 @@ export function createMonitor(): HTMLElement {
   let log: MonitorLogEntry[] = [];
   const rows = new Map<string, Row>();
 
-  const updateHeading = () => heading.set(`netconf monitor -i ${config().monitorIntervalSec}s  (${config().monitorTargets.length} Ziele)`);
+  const updateHeading = () => heading.set(`sysconf monitor -i ${config().monitorIntervalSec}s  (${config().monitorTargets.length} Ziele)`);
 
   function makeRow(t: MonitorTarget): Row {
     const graph = createLatencyGraph({ mini: true });

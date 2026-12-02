@@ -37,7 +37,7 @@ export function createHealth(): HTMLElement {
     body,
     h("div", { class: "panel-actions" }, checkBtn),
   );
-  const view = h("div", { class: "subview" }, prompt("netconf health").el, h("div", { class: "stack" }, p.el));
+  const view = h("div", { class: "subview" }, prompt("sysconf health").el, h("div", { class: "stack" }, p.el));
 
   let last: Evaluation | null = null;
   let lastWhen = "";
@@ -89,7 +89,7 @@ export function createHealth(): HTMLElement {
       render(last);
       const text = summary(last);
       status(`Health-Check: ${text}`, last.failed ? "error" : "ok");
-      logToConsole("netconf health", reportLines(last, lastWhen), last.failed ? 1 : 0);
+      logToConsole("sysconf health", reportLines(last, lastWhen), last.failed ? 1 : 0);
       void refreshAll(); // Übersicht gleich mit aktualisieren
     } catch (err) {
       const msg = `Health-Check abgebrochen: ${typeof err === "string" ? err : String(err)}`;

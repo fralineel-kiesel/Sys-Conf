@@ -72,14 +72,14 @@ export function formatUnix(seconds: number | null): string {
 export const prefs = {
   get(key: string, fallback: string): string {
     try {
-      return localStorage.getItem(`netconf.${key}`) ?? fallback;
+      return localStorage.getItem(`sysconf.${key}`) ?? fallback;
     } catch {
       return fallback;
     }
   },
   set(key: string, value: string): void {
     try {
-      localStorage.setItem(`netconf.${key}`, value);
+      localStorage.setItem(`sysconf.${key}`, value);
     } catch {
       /* egal */
     }

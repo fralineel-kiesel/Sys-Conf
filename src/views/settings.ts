@@ -56,7 +56,7 @@ function themePreview(t: Theme): HTMLElement {
   const el = h(
     "span",
     { class: "theme-preview", "aria-hidden": "true" },
-    span(" net-conf ", c.bright),
+    span(" sys-conf ", c.bright),
     span("IPv4 ", c.dim),
     span("192.168.1.42 ", c.text),
     span("[ONLINE]", c.ok),
@@ -87,7 +87,7 @@ export function createSettings(): HTMLElement {
   const info = panel(
     "INFO",
     {},
-    kvRow("Version", `net-conf v${__APP_VERSION__}`),
+    kvRow("Version", `sys-conf v${__APP_VERSION__}`),
     kvRow("Darstellung", "lokal im Benutzerprofil (WebView-Speicher)"),
     kvRow("Daten", configFile, h("span", { class: "dim" }, "Monitor, WoL-Geräte, IP-Profile, Fenster")),
     kvRow("Öffentliche IP", "wird nur auf Klick über ipify.org abgefragt"),
@@ -111,7 +111,7 @@ export function createSettings(): HTMLElement {
   const view = h(
     "section",
     { class: "view", "data-view": "settings" },
-    prompt("netconf --config").el,
+    prompt("sysconf --config").el,
     h("div", { class: "stack" }, look.el, general.el, windowPanel.el, updates.el, info.el, h("div", {}, resetBtn)),
   );
 
@@ -236,7 +236,7 @@ export function createSettings(): HTMLElement {
   function renderWindow(): void {
     const tray = checkbox("Beim Schliessen in den Tray minimieren", config().closeToTray, (v) => {
       updateConfig({ closeToTray: v })
-        .then(() => status(v ? "Schliessen minimiert jetzt in den Tray" : "Schliessen beendet Net-Conf wieder", "ok"))
+        .then(() => status(v ? "Schliessen minimiert jetzt in den Tray" : "Schliessen beendet Sys-Conf wieder", "ok"))
         .catch((e) => {
           status(errorText(e), "error");
           renderWindow();
@@ -264,7 +264,7 @@ export function createSettings(): HTMLElement {
         auto,
         h("span", { class: "dim" }, "Startet minimiert im Tray – immer OHNE Adminrechte ([USER])."),
         autostart?.otherPath
-          ? h("span", { class: "tag-warn" }, "Ein Autostart-Eintrag zeigt auf eine andere net-conf.exe – einschalten ersetzt ihn.")
+          ? h("span", { class: "tag-warn" }, "Ein Autostart-Eintrag zeigt auf eine andere sys-conf.exe – einschalten ersetzt ihn.")
           : null,
       ),
       kvRow("Kompaktmodus", h("span", { class: "dim" }, "[ Kompakt ] in der Kopfzeile, im Tray-Menü oder per Strg+K")),

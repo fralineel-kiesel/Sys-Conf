@@ -1,4 +1,4 @@
-//! Net-Conf – Backend (Tauri v2).
+//! Sys-Conf – Backend (Tauri v2).
 //!
 //! Module:
 //! * `adapters` – Netzwerkadapter über die Windows-API auslesen
@@ -10,7 +10,7 @@
 //! * `tables`   – ARP- und Routing-Tabelle
 //! * `wifi`     – WLAN-Infos (SSID, Signal, Kanal …)
 //! * `icmp`     – native Pings (IcmpSendEcho), ohne ping.exe und ohne Adminrechte
-//! * `config`   – config.json in %APPDATA%\Net-Conf (Monitor-Ziele, WoL-Geräte)
+//! * `config`   – config.json in %APPDATA%\Sys-Conf (Monitor-Ziele, WoL-Geräte)
 //! * `monitor`  – Ping-Monitor im Hintergrund (läuft weiter beim Seitenwechsel)
 //! * `lan`      – LAN-Scanner (SendARP, nur eigenes privates Subnetz)
 //! * `wol`      – Wake-on-LAN (Magic Packet)
@@ -255,7 +255,7 @@ pub fn run() {
             desktop::open_release_page,
         ])
         .build(tauri::generate_context!())
-        .expect("Net-Conf konnte nicht gestartet werden");
+        .expect("Sys-Conf konnte nicht gestartet werden");
 
     app.run(|app_handle, event| {
         // Beim Beenden alle Kindprozesse und Hintergrund-Threads stoppen.

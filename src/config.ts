@@ -1,4 +1,4 @@
-// Gespeicherte Daten aus config.json (%APPDATA%\Net-Conf, siehe config.rs):
+// Gespeicherte Daten aus config.json (%APPDATA%\Sys-Conf, siehe config.rs):
 // Monitor-Ziele, WoL-Geräte, IP-Profile und „in den Tray minimieren“. Das Frontend hält eine Kopie; jede Änderung
 // geht ans Backend, das prüft, normalisiert (z. B. MAC "AA-BB-…") und atomar speichert.
 import { backend, errorText } from "./api";

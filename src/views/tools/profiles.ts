@@ -112,7 +112,7 @@ export function createProfiles(): ProfilesView {
     h(
       "p",
       {},
-      "Vor dem Anwenden sichert Net-Conf die aktuelle Konfiguration des Adapters. Danach hast du ",
+      "Vor dem Anwenden sichert Sys-Conf die aktuelle Konfiguration des Adapters. Danach hast du ",
       h("span", { class: "plain" }, "30 Sekunden"),
       " Zeit, mit [ Behalten ] zu bestätigen – sonst wird die vorherige Konfiguration automatisch wiederhergestellt (auch wenn die Verbindung weg ist).",
     ),
@@ -202,7 +202,7 @@ export function createProfiles(): ProfilesView {
     applyBtn.disabled = state.busy || !!err;
     applyBtn.classList.toggle("locked", locked);
     applyBtn.title = locked
-      ? "Dafür werden Administratorrechte benötigt. Klicken, um Net-Conf als Administrator neu zu starten."
+      ? "Dafür werden Administratorrechte benötigt. Klicken, um Sys-Conf als Administrator neu zu starten."
       : state.busy
         ? "Gesperrt, solange eine andere Aktion läuft"
         : "Profil auf den Adapter anwenden (mit 30 s Sicherheitsnetz)";
@@ -348,7 +348,7 @@ export function createProfiles(): ProfilesView {
         preview.notes.map((n) => `Hinweis: ${n}\n`).join("") +
         `Befehle:\n${preview.commands.map((c) => `  ${c}`).join("\n")}\n\n` +
         "Die Verbindung kann kurz unterbrochen werden. Danach hast du 30 s Zeit für [ Behalten ] – " +
-        "sonst stellt Net-Conf die alte Konfiguration automatisch wieder her.",
+        "sonst stellt Sys-Conf die alte Konfiguration automatisch wieder her.",
       confirmText: "Anwenden",
       danger: true,
     });

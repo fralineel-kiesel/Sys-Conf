@@ -96,12 +96,12 @@ export function ssidProblem(ssid: string): string | null {
   return null;
 }
 
-/** Netz für das Formular: kann Net-Conf damit verbinden? */
+/** Netz für das Formular: kann Sys-Conf damit verbinden? */
 export function connectBlocked(n: WifiNetwork): string | null {
   if (n.connectAs) return null;
   if (n.security === "802.1X") return "[802.1X] nicht unterstützt, bitte über Windows verbinden.";
   if (n.security === "WEP" || n.security === "WPA") {
-    return `${n.security} ist veraltet und unsicher – Net-Conf verbindet damit nicht. Bitte über Windows verbinden.`;
+    return `${n.security} ist veraltet und unsicher – Sys-Conf verbindet damit nicht. Bitte über Windows verbinden.`;
   }
   return "Diese Sicherheitsart wird nicht unterstützt, bitte über Windows verbinden.";
 }

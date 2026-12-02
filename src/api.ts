@@ -49,7 +49,7 @@ export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in
 /** Einmal beim Start aufrufen: Tauri-Events an unseren Verteiler anschliessen. */
 export async function initBackend(): Promise<void> {
   if (!isTauri) {
-    console.info("[Net-Conf] Keine Tauri-API gefunden – Mock-Modus aktiv.");
+    console.info("[Sys-Conf] Keine Tauri-API gefunden – Mock-Modus aktiv.");
     return;
   }
   await Promise.all([

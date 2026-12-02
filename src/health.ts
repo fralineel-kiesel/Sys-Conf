@@ -341,7 +341,7 @@ export const statusLabel = (s: StageStatus) => LABEL[s];
 
 /** Ergebnis als Text (Kopieren, Konsole, Tickets). */
 export function reportLines(e: Evaluation, when: string): string[] {
-  const lines = [`Net-Conf Health-Check – ${when}`, ""];
+  const lines = [`Sys-Conf Health-Check – ${when}`, ""];
   e.stages.forEach((s, i) => {
     const value = s.value || s.hint; // übersprungen: Grund direkt in der Zeile
     lines.push(`${statusLabel(s.status).padEnd(15)} ${i + 1} ${s.title}${value ? ": " + value : ""}`);

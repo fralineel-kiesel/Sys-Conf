@@ -66,7 +66,7 @@ export async function checkForUpdates(manual: boolean): Promise<{ text: string; 
   }
   prefs.set(KEY_FOUND, "null");
   show(null);
-  return { text: `Net-Conf ist aktuell (v${__APP_VERSION__}, neueste: v${r.version}).`, ok: true };
+  return { text: `Sys-Conf ist aktuell (v${__APP_VERSION__}, neueste: v${r.version}).`, ok: true };
 }
 
 /** Beim Start: gemerkten Hinweis zeigen und ggf. still prüfen (max. 1× pro 24 h). */

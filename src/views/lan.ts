@@ -179,7 +179,7 @@ export function createLan(): LanView {
   }
 
   function renderHeading(): void {
-    heading.set(tab === "scan" ? `netconf lan-scan ${selected?.network ?? "<netz>"}` : "netconf wol");
+    heading.set(tab === "scan" ? `sysconf lan-scan ${selected?.network ?? "<netz>"}` : "sysconf wol");
   }
 
   const setProgress = (done: number, total: number) => {
@@ -314,7 +314,7 @@ export function createLan(): LanView {
     status(msg, e.cancelled ? "info" : "ok");
     if (e.cancelled) progressText.textContent += " (abgebrochen)";
     logToConsole(
-      `netconf lan-scan ${scanNetwork}`,
+      `sysconf lan-scan ${scanNetwork}`,
       [
         ...sortedHosts().map(
           (x) => `${x.ip.padEnd(16)} ${x.mac}  ${(x.latencyMs === null ? "–" : x.latencyMs + " ms").padStart(7)}  ${x.hostname ?? ""}`,
@@ -339,7 +339,7 @@ export function createLan(): LanView {
       { class: "dim wrap note" },
       "Das Zielgerät muss Wake-on-LAN aktiviert haben (BIOS/UEFI und Netzwerkkarte). „Gesendet“ heisst nicht „aufgewacht“. " +
         "Das Magic Packet geht per Broadcast (UDP-Port 9) über den oben gewählten Adapter – nur ins eigene Netz. " +
-        "Ist die IP bekannt, prüft Net-Conf danach 60 s lang per Ping, ob das Gerät aufwacht.",
+        "Ist die IP bekannt, prüft Sys-Conf danach 60 s lang per Ping, ob das Gerät aufwacht.",
     ),
   );
 
@@ -509,7 +509,7 @@ export function createLan(): LanView {
     try {
       const r = await backend.wolSend(d.mac, selected.adapter, selected.address);
       status(`Magic Packet gesendet an ${d.name} (${r.mac})`, "ok");
-      logToConsole(`netconf wol ${r.mac}`, [`Magic Packet gesendet an ${d.name} (${r.mac}) über "${selected.adapter}"`, ...r.sentTo.map((t) => `  → ${t}`)]);
+      logToConsole(`sysconf wol ${r.mac}`, [`Magic Packet gesendet an ${d.name} (${r.mac}) über "${selected.adapter}"`, ...r.sentTo.map((t) => `  → ${t}`)]);
     } catch (err) {
       set("[FEHLER]", "err");
       status(errorText(err), "error");

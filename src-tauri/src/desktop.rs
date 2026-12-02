@@ -6,7 +6,7 @@
 //!   ca. 380×260, immer im Vordergrund. Grösse/Position vorher werden gemerkt
 //!   und beim Zurückschalten wiederhergestellt. Das Frontend blendet dazu
 //!   Seitenleiste und Konsole aus (Event `compact-changed`).
-//! * **Autostart:** Wert „Net-Conf“ unter HKCU\…\Run (nur aktueller Benutzer,
+//! * **Autostart:** Wert „Sys-Conf“ unter HKCU\…\Run (nur aktueller Benutzer,
 //!   kein Admin). Gestartet wird mit `--tray`, also unsichtbar im Tray.
 //!   Achtung: Der Autostart läuft immer OHNE Adminrechte.
 
@@ -17,7 +17,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Physical
 
 /// Eigenes Repository – für den Update-Check (gleiche Werte in `src/update.ts`).
 pub const REPO_OWNER: &str = "fralineel-kiesel";
-pub const REPO_NAME: &str = "net-conf";
+pub const REPO_NAME: &str = "sys-conf";
 
 /// Grösse im Kompaktmodus (logische Pixel, also unabhängig von der Skalierung).
 const COMPACT_W: f64 = 380.0;
@@ -137,7 +137,7 @@ pub fn create_tray(app: &AppHandle) -> Result<(), String> {
 
     TrayIconBuilder::with_id("main")
         .icon(icon)
-        .tooltip("Net-Conf")
+        .tooltip("Sys-Conf")
         .menu(&menu)
         .show_menu_on_left_click(false) // Linksklick = Fenster zeigen, Rechtsklick = Menü
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -180,7 +180,7 @@ mod autostart {
     use crate::winreg::{delete_value, read_string, set_string, Root};
 
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const RUN_VALUE: &str = "Net-Conf";
+    const RUN_VALUE: &str = "Sys-Conf";
 
     /// Befehlszeile für den Autostart – baut nur das Backend (Pfad dieser .exe).
     fn command_line() -> Result<String, String> {
@@ -286,22 +286,22 @@ mod tests {
     #[test]
     fn release_urls() {
         for ok in [
-            "https://github.com/fralineel-kiesel/net-conf/releases",
-            "https://github.com/fralineel-kiesel/net-conf/releases/latest",
-            "https://github.com/fralineel-kiesel/net-conf/releases/tag/v0.6.0",
-            "https://github.com/fralineel-kiesel/net-conf/releases/tag/v1.0.0-beta.2",
+            "https://github.com/fralineel-kiesel/sys-conf/releases",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/latest",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/tag/v0.6.0",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/tag/v1.0.0-beta.2",
         ] {
             assert!(is_release_url(ok), "{ok} sollte erlaubt sein");
         }
         for bad in [
-            "http://github.com/fralineel-kiesel/net-conf/releases",
-            "https://github.com/fralineel-kiesel/net-conf/releasesX",
-            "https://github.com/fralineel-kiesel/net-conf/issues",
-            "https://github.com/fralineel-kiesel/net-conf/releases/../../evil",
-            "https://github.com/fralineel-kiesel/net-conf/releases?x=1",
-            "https://github.com/fralineel-kiesel/net-conf/releases/tag/v1 & calc",
-            "https://github.com/fralineel-kiesel/net-conf/releases/\"x",
-            "https://github.com.evil.example/fralineel-kiesel/net-conf/releases",
+            "http://github.com/fralineel-kiesel/sys-conf/releases",
+            "https://github.com/fralineel-kiesel/sys-conf/releasesX",
+            "https://github.com/fralineel-kiesel/sys-conf/issues",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/../../evil",
+            "https://github.com/fralineel-kiesel/sys-conf/releases?x=1",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/tag/v1 & calc",
+            "https://github.com/fralineel-kiesel/sys-conf/releases/\"x",
+            "https://github.com.evil.example/fralineel-kiesel/sys-conf/releases",
             "file:///C:/Windows/System32/calc.exe",
             "",
         ] {

@@ -673,7 +673,7 @@ pub(crate) fn validate_adapter_chars(name: &str) -> Result<(), String> {
         .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | '(' | ')' | '#'))
     {
         return Err(format!(
-            "Der Adaptername \"{name}\" enthält Zeichen, die Net-Conf aus Sicherheitsgründen nicht erlaubt. \
+            "Der Adaptername \"{name}\" enthält Zeichen, die Sys-Conf aus Sicherheitsgründen nicht erlaubt. \
              Bitte \"Alle Adapter\" wählen oder den Adapter in Windows umbenennen."
         ));
     }

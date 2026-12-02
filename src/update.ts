@@ -5,11 +5,11 @@
 //   (kein HTTP-Crate im Backend). Der Host steht in der CSP (tauri.conf.json).
 // * Es wird nichts heruntergeladen oder installiert. Der Klick auf den Hinweis
 //   öffnet nur die Release-Seite – das Backend prüft die Adresse noch einmal.
-// * Owner/Repo stammen aus dem Git-Remote (github.com/fralineel-kiesel/net-conf)
+// * Owner/Repo stammen aus dem Git-Remote (github.com/fralineel-kiesel/sys-conf)
 //   und stehen gleich auch in src-tauri/src/desktop.rs (REPO_OWNER/REPO_NAME).
 
 export const REPO_OWNER = "fralineel-kiesel";
-export const REPO_NAME = "net-conf";
+export const REPO_NAME = "sys-conf";
 export const RELEASES_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases`;
 export const LATEST_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
 

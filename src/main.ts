@@ -37,7 +37,7 @@ const NAV: { id: ViewId; label: string; key: string }[] = [
   { id: "settings", label: "Einstellungen", key: "F10" },
 ];
 
-/** Kopfzeile: "net-conf @ HOSTNAME ............ [ADMIN] [ Kompakt ] [ Neu laden ] (F5)" */
+/** Kopfzeile: "sys-conf @ HOSTNAME ............ [ADMIN] [ Kompakt ] [ Neu laden ] (F5)" */
 function buildHeader(compactBtn: HTMLButtonElement): HTMLElement {
   const hostBtn = h("button", { class: "value host", type: "button", title: "Hostname kopieren" });
   const admin = h("span", { class: "tag hide-compact" });
@@ -61,7 +61,7 @@ function buildHeader(compactBtn: HTMLButtonElement): HTMLElement {
     "header",
     { class: "topbar" },
     logo(),
-    h("span", { class: "who" }, h("span", { class: "bright" }, "net-conf"), h("span", { class: "dim" }, " @ "), hostBtn),
+    h("span", { class: "who" }, h("span", { class: "bright" }, "sys-conf"), h("span", { class: "dim" }, " @ "), hostBtn),
     h("span", { class: "spacer" }),
     !isTauri ? h("span", { class: "tag tag-dim hide-compact" }, "[MOCK]") : null,
     admin,

@@ -60,7 +60,7 @@ export function createLive(): LiveView {
   let gen = 0;
   let timer: number | undefined;
 
-  const heading = prompt("netconf traffic");
+  const heading = prompt("sysconf traffic");
   const select = h("select", { class: "tselect", "aria-label": "Adapter" });
   const hideBox = checkbox("Virtuelle Adapter ausblenden", hideVirtual, (v) => {
     hideVirtual = v;
@@ -170,7 +170,7 @@ export function createLive(): LiveView {
 
   function render(): void {
     const f = sample?.interfaces.find((i) => sameId(i.id, selectedId));
-    heading.set(f ? `netconf traffic "${f.name}"` : "netconf traffic");
+    heading.set(f ? `sysconf traffic "${f.name}"` : "sysconf traffic");
     statusRow.hidden = !error;
     if (error) replaceChildren(statusRow.querySelector(".kv-values")!, h("span", { class: "tag-err wrap" }, error));
 

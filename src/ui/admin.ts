@@ -8,7 +8,7 @@ export async function askRestartAsAdmin(reason?: string): Promise<void> {
     title: "Administratorrechte benötigt",
     message:
       (reason ? reason + " " : "") +
-      "Net-Conf wird dazu als Administrator neu gestartet. Windows fragt anschliessend nach deiner Bestätigung.",
+      "Sys-Conf wird dazu als Administrator neu gestartet. Windows fragt anschliessend nach deiner Bestätigung.",
     confirmText: "Als Administrator neu starten",
   });
   if (!ok) return;

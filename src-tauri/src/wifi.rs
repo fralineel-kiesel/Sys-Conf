@@ -180,7 +180,7 @@ pub struct WifiNetwork {
     pub ap_count: u32,
     /// Anzeige: "OFFEN", "WPA2", "WPA3", "WEP", "WPA", "OWE", "802.1X", "?"
     pub security: String,
-    /// So kann Net-Conf verbinden; None = nicht unterstützt (z. B. 802.1X)
+    /// So kann Sys-Conf verbinden; None = nicht unterstützt (z. B. 802.1X)
     pub connect_as: Option<Security>,
     pub connected: bool,
     /// Es gibt ein gespeichertes Windows-Profil
@@ -259,7 +259,7 @@ const AUTH_OWE: i32 = 10;
 const AUTH_WPA3_ENT: i32 = 11;
 const CIPHER_NONE: i32 = 0;
 
-/// Sicherheit eines Netzes als Text + ob Net-Conf damit verbinden kann.
+/// Sicherheit eines Netzes als Text + ob Sys-Conf damit verbinden kann.
 pub fn classify_security(auth: i32, cipher: i32) -> (&'static str, Option<Security>) {
     match auth {
         AUTH_OPEN if cipher == CIPHER_NONE => ("OFFEN", Some(Security::Open)),
@@ -278,11 +278,11 @@ pub fn names_hint(networks: &[WifiNetwork]) -> Option<String> {
     (networks.is_empty() || networks.iter().all(|n| n.hidden)).then(|| NAMES_HIDDEN_HINT.to_string())
 }
 
-/// Meldung, wenn Net-Conf mit dieser Sicherheit nicht verbinden kann.
+/// Meldung, wenn Sys-Conf mit dieser Sicherheit nicht verbinden kann.
 pub fn unsupported_text(security: &str) -> String {
     match security {
         "802.1X" => "[802.1X] nicht unterstützt, bitte über Windows verbinden.".into(),
-        "WEP" | "WPA" => format!("{security} ist veraltet und unsicher – Net-Conf verbindet damit nicht. Bitte über Windows verbinden."),
+        "WEP" | "WPA" => format!("{security} ist veraltet und unsicher – Sys-Conf verbindet damit nicht. Bitte über Windows verbinden."),
         "OWE" => "OWE (Enhanced Open) wird nicht unterstützt, bitte über Windows verbinden.".into(),
         _ => "Diese Sicherheitsart wird nicht unterstützt, bitte über Windows verbinden.".into(),
     }

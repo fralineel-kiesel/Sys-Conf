@@ -19,7 +19,7 @@ export function createOverview(): HTMLElement {
   });
 
   // Titel: textContent (nicht innerHTML) – so bleiben \ / _ | exakt erhalten.
-  const art = h("pre", { class: "ascii-title", "aria-label": "NET-CONF" });
+  const art = h("pre", { class: "ascii-title", "aria-label": "SYS-CONF" });
   art.textContent = TITLE_ART;
   const system = systemPanel();
 
@@ -31,7 +31,7 @@ export function createOverview(): HTMLElement {
       { class: "title-block" },
       art,
       // Ersatz für schmale Fenster (umschalten per CSS-Container-Query)
-      h("div", { class: "title-compact bright" }, "[ NET-CONF ]"),
+      h("div", { class: "title-compact bright" }, "[ SYS-CONF ]"),
       h("p", { class: "dim" }, `Netzwerk-Werkzeug für Windows 11 · v${__APP_VERSION__}`),
     ),
     h("div", { class: "top-grid" }, system.el, publicIpPanel()),

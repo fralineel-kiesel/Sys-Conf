@@ -45,7 +45,7 @@ interface FormTarget {
   /** vorausgefüllt (bei versteckten Netzen leer und änderbar) */
   ssid: string;
   hidden: boolean;
-  /** null = Net-Conf kann so nicht verbinden (802.1X, WEP …) */
+  /** null = Sys-Conf kann so nicht verbinden (802.1X, WEP …) */
   security: WifiSecurity | null;
   blocked: string | null;
   saved: boolean;
@@ -75,7 +75,7 @@ export function createWifi(): WifiView {
   let gen = 0;
   let timer: number | undefined;
 
-  const heading = prompt("netconf wlan");
+  const heading = prompt("sysconf wlan");
 
   // --- VERBINDUNG -------------------------------------------------------------
   const ifSelect = h("select", { class: "tselect", "aria-label": "WLAN-Adapter" });
@@ -155,7 +155,7 @@ export function createWifi(): WifiView {
     h(
       "p",
       { class: "dim wrap note" },
-      "Net-Conf legt ein normales Windows-WLAN-Profil an – wie beim Verbinden über Windows. " +
+      "Sys-Conf legt ein normales Windows-WLAN-Profil an – wie beim Verbinden über Windows. " +
         "Das Passwort geht nur an Windows und wird nirgends sonst gespeichert oder protokolliert.",
     ),
     h("div", { class: "panel-actions quick" }, connectBtn, savedBtn, tbutton("Abbrechen", { onclick: () => closeForm() }), fMsg),
@@ -262,7 +262,7 @@ export function createWifi(): WifiView {
     const none = interfaces.length === 0;
     for (const p of [netPanel, chanPanel, profPanel]) p.el.hidden = none;
     if (none) formPanel.el.hidden = true;
-    heading.set(current?.connected && current.ssid ? `netconf wlan "${current.ssid}"` : "netconf wlan");
+    heading.set(current?.connected && current.ssid ? `sysconf wlan "${current.ssid}"` : "sysconf wlan");
     renderConn();
     renderNetworks();
     renderChannels();
@@ -602,7 +602,7 @@ export function createWifi(): WifiView {
       busy = false;
     }
     // Protokoll ohne Passwort: nur SSID und Ergebnis
-    logToConsole(`netconf wlan connect "${ssid}"`, [message], ok ? 0 : 1);
+    logToConsole(`sysconf wlan connect "${ssid}"`, [message], ok ? 0 : 1);
     if (ok) {
       status(message, "ok");
       closeForm();
@@ -628,14 +628,14 @@ export function createWifi(): WifiView {
       const msg = await backend.wifiConnectProfile(current.interfaceId, name);
       busy = false;
       status(msg, "ok");
-      logToConsole(`netconf wlan connect profile="${name}"`, [msg]);
+      logToConsole(`sysconf wlan connect profile="${name}"`, [msg]);
       if (fromForm) closeForm();
       await afterChange();
     } catch (err) {
       busy = false;
       const msg = errorText(err);
       status(msg, "error");
-      logToConsole(`netconf wlan connect profile="${name}"`, [msg], 1);
+      logToConsole(`sysconf wlan connect profile="${name}"`, [msg], 1);
       if (fromForm) {
         fMsg.textContent = msg;
         fMsg.className = "tag-err";
@@ -658,7 +658,7 @@ export function createWifi(): WifiView {
     try {
       await backend.wifiDisconnect(current.interfaceId);
       status("WLAN getrennt", "ok");
-      logToConsole("netconf wlan disconnect", ["WLAN-Verbindung getrennt"]);
+      logToConsole("sysconf wlan disconnect", ["WLAN-Verbindung getrennt"]);
     } catch (err) {
       status(errorText(err), "error");
     } finally {
@@ -682,7 +682,7 @@ export function createWifi(): WifiView {
     try {
       await backend.wifiForget(current.interfaceId, p.name);
       status(`Profil vergessen: ${p.name}`, "ok");
-      logToConsole(`netconf wlan forget "${p.name}"`, ["Profil gelöscht"]);
+      logToConsole(`sysconf wlan forget "${p.name}"`, ["Profil gelöscht"]);
     } catch (err) {
       status(errorText(err), "error");
     } finally {
@@ -704,7 +704,7 @@ export function createWifi(): WifiView {
       await loadLists();
       const nets = scan?.networks ?? [];
       status(`WLAN-Scan: ${nets.length} Netze gefunden`, "ok");
-      logToConsole("netconf wlan scan", [
+      logToConsole("sysconf wlan scan", [
         ...nets.map(
           (n) =>
             `${ssidLabel(n).padEnd(33)} ${String(n.signal).padStart(3)} %  Kanal ${String(n.channel ?? "?").padStart(3)}  ${(n.band ?? "").padEnd(7)}  ${n.security}`,

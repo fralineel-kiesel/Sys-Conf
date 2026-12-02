@@ -12,7 +12,7 @@ import pathlib
 import pyfiglet
 
 FONT = "slant"
-TEXT = "NET-CONF"
+TEXT = "SYS-CONF"
 
 art = pyfiglet.figlet_format(TEXT, font=FONT)
 # Leerzeichen am Zeilenende und leere Zeilen oben/unten entfernen
