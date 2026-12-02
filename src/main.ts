@@ -1,75 +1,31 @@
-// Einstiegspunkt: baut das Layout auf und verbindet alles.
+// Einstiegspunkt: baut das Fenster auf (Chrome, Seitenleiste, Inhalt, Konsole,
+// Statusleiste) und verbindet Navigation, Tastenkürzel und Kompaktmodus.
 import "./styles.css";
 import { backend, errorText, initBackend, isTauri } from "./api";
-import { events } from "./events";
-import { createCompact } from "./views/compact";
 import { loadConfig } from "./config";
-import { onStateChange, refreshAll, state } from "./state";
-import { createConsole } from "./ui/console";
-import { copyText, h, logo, prefs } from "./ui/dom";
-import { dialogOpen } from "./ui/modal";
-import { applySettings, FONT_DEFAULT, setFontSize, settings, type ViewId } from "./settings";
-import { initUpdates } from "./ui/updates";
-import { createStatusbar, status } from "./ui/statusbar";
-import { tbutton } from "./ui/widgets";
+import { events } from "./events";
+import { MODULES, SETTINGS_MODULE, type ModuleDef } from "./modules";
 import { nav } from "./nav";
 import { registerCommand, registerCommands } from "./registry";
-import { paletteOpen, togglePalette } from "./ui/palette";
-import { createActions } from "./views/actions";
-import { createLan } from "./views/lan";
+import { applySettings, FONT_DEFAULT, isNetSection, setFontSize, settings, type ModuleId, type NetSection, type ViewId } from "./settings";
+import { onStateChange, refreshAll, state } from "./state";
+import { askRestartAsAdmin } from "./ui/admin";
+import { createChrome } from "./ui/chrome";
+import { createConsole } from "./ui/console";
+import { h, prefs } from "./ui/dom";
+import { icon } from "./ui/icons";
+import { dialogOpen } from "./ui/modal";
+import { openPalette, paletteOpen, togglePalette } from "./ui/palette";
+import { createStatusbar, status } from "./ui/statusbar";
+import { initUpdates } from "./ui/updates";
+import { createCompact } from "./views/compact";
+import { createGallery } from "./views/gallery";
+import { createNet } from "./views/net";
 import { createOverview } from "./views/overview";
+import { createPlaceholder } from "./views/placeholder";
 import { createSettings } from "./views/settings";
-import { createTables } from "./views/tables";
-import { createTests } from "./views/tests";
-import { createTools } from "./views/tools";
-import { createTraffic } from "./views/traffic";
-import { createWifi } from "./views/wifi";
 
-const NAV: { id: ViewId; label: string; key: string }[] = [
-  { id: "overview", label: "Übersicht", key: "F1" },
-  { id: "actions", label: "Aktionen", key: "F2" },
-  { id: "tests", label: "Tests", key: "F3" },
-  { id: "tables", label: "Tabellen", key: "F4" },
-  { id: "lan", label: "LAN", key: "F6" },
-  { id: "wifi", label: "WLAN", key: "F7" },
-  { id: "traffic", label: "Traffic", key: "F8" },
-  { id: "tools", label: "Werkzeuge", key: "F9" },
-  { id: "settings", label: "Einstellungen", key: "F10" },
-];
-
-/** Kopfzeile: "sys-conf @ HOSTNAME ............ [ADMIN] [ Kompakt ] [ Neu laden ] (F5)" */
-function buildHeader(compactBtn: HTMLButtonElement): HTMLElement {
-  const hostBtn = h("button", { class: "value host", type: "button", title: "Hostname kopieren" });
-  const admin = h("span", { class: "tag hide-compact" });
-  const reloadBtn = tbutton("Neu laden", { title: "Adapter und Status neu laden (F5)", onclick: () => void reload(), cls: "hide-compact" });
-
-  hostBtn.addEventListener("click", async () => {
-    if (!state.hostname) return;
-    if (await copyText(state.hostname)) status(`kopiert: ${state.hostname}`, "ok");
-  });
-
-  onStateChange(() => {
-    hostBtn.textContent = state.hostname || "…";
-    admin.textContent = state.isAdmin ? "[ADMIN]" : "[USER]";
-    admin.className = `tag hide-compact ${state.isAdmin ? "tag-ok" : "tag-plain"}`;
-    admin.title = state.isAdmin ? "Läuft mit Administratorrechten" : "Läuft ohne Administratorrechte";
-    reloadBtn.textContent = state.loading ? "lädt …" : "Neu laden";
-    reloadBtn.disabled = state.loading;
-  });
-
-  return h(
-    "header",
-    { class: "topbar" },
-    logo(),
-    h("span", { class: "who" }, h("span", { class: "bright" }, "sys-conf"), h("span", { class: "dim" }, " @ "), hostBtn),
-    h("span", { class: "spacer" }),
-    !isTauri ? h("span", { class: "tag tag-dim hide-compact" }, "[MOCK]") : null,
-    admin,
-    compactBtn,
-    reloadBtn,
-    h("span", { class: "dim hide-compact" }, "(F5)"),
-  );
-}
+const params = new URLSearchParams(location.search);
 
 async function reload(): Promise<void> {
   await refreshAll();
@@ -77,55 +33,87 @@ async function reload(): Promise<void> {
 }
 
 function main(): void {
-  applySettings(); // Akzentfarbe usw. vor dem ersten Zeichnen setzen
+  applySettings(); // Schriftgrösse usw. vor dem ersten Zeichnen setzen
   const app = document.getElementById("app")!;
 
-  const tests = createTests();
-  const tables = createTables();
-  const lan = createLan();
-  const wifi = createWifi();
-  const traffic = createTraffic();
-  const tools = createTools();
-  const views: Record<ViewId, HTMLElement> = {
+  // --- Module ----------------------------------------------------------------------
+  let currentModule: ModuleId | null = null;
+  // Verlauf: Ein „Ort“ ist ein Modul oder – im Netz-Modul – der Netz-Bereich.
+  // (Vor createNet anlegen: das Netz-Modul meldet seinen Bereich schon beim Erzeugen.)
+  const past: ViewId[] = [];
+  let future: ViewId[] = [];
+  let lastLoc: ViewId | null = null;
+  let travelling = false;
+  let netRef: ReturnType<typeof createNet> | null = null;
+  const currentLocation = (): ViewId | null => (currentModule === "net" && netRef ? netRef.current() : currentModule);
+  const net = createNet(() => noteLocation());
+  netRef = net;
+  const views: Record<ModuleId, HTMLElement> = {
     overview: createOverview(),
-    actions: createActions(),
-    tests: tests.el,
-    tables: tables.el,
-    lan: lan.el,
-    wifi: wifi.el,
-    traffic: traffic.el,
-    tools: tools.el,
+    infos: createPlaceholder(MODULES[1]),
+    temps: createPlaceholder(MODULES[2]),
+    net: net.el,
+    checks: createPlaceholder(MODULES[4]),
+    power: createPlaceholder(MODULES[5]),
+    setup: createPlaceholder(MODULES[6]),
     settings: createSettings(),
   };
-  // Seiten mit Timern: activate() beim Öffnen, deactivate() beim Verlassen –
-  // so laufen Messungen (WLAN alle 2 s, Traffic jede Sekunde) nur, solange man hinschaut.
-  const lifecycle: Partial<Record<ViewId, { activate(): void; deactivate?(): void }>> = {
-    tables, // Tabellen erst beim ersten Öffnen laden
-    wifi,
-    traffic,
+  // Module mit Timern: nur aktiv, solange sichtbar (das Netz-Modul reicht es an seine Bereiche weiter)
+  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net };
+  // Galerie aller Bausteine (nur im Mock-Modus: ?gallery=1)
+  const gallery = !isTauri && params.get("gallery") === "1" ? createGallery() : null;
+  let galleryOn = false;
+
+  let compactOn = false;
+  const compact = createCompact(() => void setCompact(false));
+  const mainEl = h("main", { class: "main" }, ...Object.values(views), gallery, compact.el);
+
+  // --- Verlauf (Zurück/Vorwärts) ----------------------------------------------------
+  function noteLocation(): void {
+    const loc = currentLocation();
+    if (!loc || loc === lastLoc) return;
+    if (lastLoc && !travelling) {
+      past.push(lastLoc);
+      if (past.length > 50) past.shift();
+      future = [];
+    }
+    lastLoc = loc;
+    chrome.setNav(past.length > 0, future.length > 0);
+  }
+  const back = () => {
+    const to = past.pop();
+    if (!to || !lastLoc) return;
+    future.push(lastLoc);
+    travel(to);
   };
-  const compact = createCompact();
-  const mainEl = h("main", { class: "main" }, ...Object.values(views), compact.el);
-  let currentView: ViewId | null = null;
+  const forward = () => {
+    const to = future.pop();
+    if (!to || !lastLoc) return;
+    past.push(lastLoc);
+    travel(to);
+  };
+  const travel = (to: ViewId) => {
+    travelling = true;
+    show(to);
+    travelling = false;
+    chrome.setNav(past.length > 0, future.length > 0);
+  };
 
   // --- Kompaktmodus: Backend schaltet das Fenster, hier nur das Layout ----------------
-  let compactOn = false;
-  const compactBtn = tbutton("Kompakt", { title: "Kompaktmodus: kleines Fenster, immer im Vordergrund" });
   const setCompactUi = (on: boolean) => {
     if (on === compactOn) return;
     compactOn = on;
     document.body.classList.toggle("compact", on);
     // Im Browser (Mock) lässt sich das Fenster nicht verkleinern – Kasten in Zielgrösse zeigen
     if (!isTauri) document.body.classList.toggle("compact-sim", on);
-    compactBtn.textContent = on ? "Normal" : "Kompakt";
-    compactBtn.title = on ? "Zurück zur normalen Ansicht (vorherige Grösse und Position)" : "Kompaktmodus: kleines Fenster, immer im Vordergrund";
+    chrome.setCompact(on);
     // Timer der verdeckten Seite pausieren bzw. wieder starten
     if (on) {
-      if (currentView) lifecycle[currentView]?.deactivate?.();
+      if (currentModule) lifecycle[currentModule]?.deactivate();
       compact.activate();
     } else {
       compact.deactivate();
-      if (currentView) lifecycle[currentView]?.activate();
+      if (currentModule) lifecycle[currentModule]?.activate();
     }
   };
   const setCompact = (on: boolean) =>
@@ -133,43 +121,100 @@ function main(): void {
       .setCompact(on)
       .then(setCompactUi)
       .catch((e) => status(errorText(e), "error"));
-  compactBtn.addEventListener("click", () => void setCompact(!compactOn));
   events.compact.on(setCompactUi); // auch vom Tray-Menü
 
-  // Seitenleiste als Textmenü: aktiver Punkt mit ">" markiert.
-  const navItems = new Map<ViewId, { btn: HTMLButtonElement; marker: HTMLElement }>();
-  const show = (id: ViewId) => {
+  // --- Navigation ----------------------------------------------------------------------
+  const navItems = new Map<ModuleId, HTMLButtonElement>();
+
+  /** Modul zeigen – oder direkt einen Netz-Bereich (z. B. nav.show("tests")). */
+  function show(id: ViewId): void {
+    const module: ModuleId = isNetSection(id) ? "net" : id;
     // Im Kompaktmodus heisst „Seite zeigen“: zurück zur normalen Ansicht.
     // Die Timer startet dann setCompactUi(false) für die neue Seite.
     const leavingCompact = compactOn;
-    if (currentView !== id && !leavingCompact) {
-      if (currentView) lifecycle[currentView]?.deactivate?.();
-      lifecycle[id]?.activate();
+    if (galleryOn && gallery) {
+      galleryOn = false;
+      gallery.hidden = true;
     }
-    currentView = id;
+    if (currentModule !== module && !leavingCompact) {
+      if (currentModule) lifecycle[currentModule]?.deactivate();
+      lifecycle[module]?.activate();
+    }
+    currentModule = module;
+    if (isNetSection(id)) net.show(id as NetSection);
     if (leavingCompact) void setCompact(false);
-    for (const [key, el] of Object.entries(views)) el.hidden = key !== id;
-    for (const [key, { btn, marker }] of navItems) {
-      const active = key === id;
+    for (const [key, el] of Object.entries(views)) el.hidden = key !== module;
+    for (const [key, btn] of navItems) {
+      const active = key === module;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-current", active ? "page" : "false");
-      marker.textContent = active ? ">" : " ";
     }
-    prefs.set("view", id);
+    // Konsole nur im Netz-Modul (dort laufen Befehle mit Ausgabe)
+    app.classList.toggle("with-console", module === "net");
+    prefs.set("view", module);
     mainEl.scrollTop = 0;
-  };
+    noteLocation();
+  }
   nav.show = show;
 
-  // Befehlspalette: alle Seiten + Neu laden
+  // --- Fenster-Chrome ----------------------------------------------------------------------
+  const chrome = createChrome({
+    back,
+    forward,
+    refresh: () => void reload(),
+    restartAsAdmin: () => void askRestartAsAdmin(),
+    toggleCompact: () => void setCompact(!compactOn),
+    openPalette: (text) => {
+      if (!dialogOpen() && !paletteOpen()) openPalette(text);
+    },
+  });
+  chrome.setNav(false, false);
+  onStateChange(() => {
+    chrome.setAdmin(state.isAdmin);
+    chrome.setRefreshing(state.loading);
+  });
+
+  // --- Seitenleiste (Quellliste) ------------------------------------------------------------
+  const sideItem = (m: ModuleDef, key: string | null, cls = "") => {
+    const btn = h(
+      "button",
+      { class: `si ${cls}`, type: "button", onclick: () => show(m.id), title: key ? `${m.label} (${key})` : m.label },
+      icon(m.icon, m.color),
+      h("span", { class: "si-label" }, m.label),
+    );
+    navItems.set(m.id, btn);
+    return btn;
+  };
+  const sidebar = h("nav", { class: "sidebar", "aria-label": "Module" });
+  let group: string | null = null;
+  MODULES.forEach((m, i) => {
+    if (m.group !== group) {
+      group = m.group;
+      sidebar.append(h("div", { class: "sb-head" }, m.group));
+    }
+    sidebar.append(sideItem(m, `Strg+${i + 1}`));
+  });
+  sidebar.append(sideItem(SETTINGS_MODULE, "Strg+,", "si-settings"));
+
+  // --- Befehlspalette: Module, Kompaktmodus, Neu laden ---------------------------------------
   registerCommands(
-    NAV.map((n) => ({
-      id: `page.${n.id}`,
-      title: `Gehe zu ${n.label}`,
+    MODULES.map((m, i) => ({
+      id: `page.${m.id}`,
+      title: `Gehe zu ${m.label}`,
       category: "SEITE" as const,
-      hint: n.key,
-      run: () => show(n.id),
+      hint: `Strg+${i + 1}`,
+      keywords: m.summary,
+      run: () => show(m.id),
     })),
   );
+  registerCommand({
+    id: "page.settings",
+    title: "Gehe zu Einstellungen",
+    category: "SEITE",
+    hint: "Strg+,",
+    keywords: "optionen schrift fenster tray autostart daten ordner updates",
+    run: () => show("settings"),
+  });
   registerCommands([
     {
       id: "app.compact.on",
@@ -197,59 +242,61 @@ function main(): void {
     run: () => reload(),
   });
 
-  const sidebar = h(
-    "nav",
-    { class: "sidebar", "aria-label": "Bereiche" },
-    h("div", { class: "menu-title" }, "MENÜ"),
-    ...NAV.map((n) => {
-      // Trennlinie vor "Einstellungen"
-      const sep = n.id === "settings" ? h("div", { class: "menu-sep", "aria-hidden": "true" }) : null;
-      const marker = h("span", { class: "marker" }, " ");
-      const btn = h(
-        "button",
-        { class: "menu-item", type: "button", onclick: () => show(n.id) },
-        marker,
-        h("span", { class: "menu-label" }, n.label),
-        h("span", { class: "menu-key" }, n.key),
-      );
-      navItems.set(n.id, { btn, marker });
-      return sep ? h("div", {}, sep, btn) : btn;
-    }),
-  );
+  app.append(chrome.el, sidebar, mainEl, createConsole(), createStatusbar());
 
-  app.append(buildHeader(compactBtn), sidebar, mainEl, createConsole(), createStatusbar());
+  // Start-Ansicht: aus den Einstellungen oder das zuletzt verwendete Modul
+  const savedView = (settings.startView === "last" ? prefs.get("view", "overview") : settings.startView) as ModuleId;
+  show(savedView in views ? savedView : "overview");
+  if (gallery) {
+    galleryOn = true;
+    // Galerie statt Modul zeigen (Seitenleiste bleibt bedienbar)
+    for (const el of Object.values(views)) el.hidden = true;
+    for (const btn of navItems.values()) btn.classList.remove("active");
+    lifecycle[currentModule!]?.deactivate();
+    currentModule = null;
+    gallery.hidden = false;
+    app.classList.remove("with-console");
+  }
 
-  // Start-Ansicht: aus den Einstellungen oder die zuletzt verwendete
-  const saved = (settings.startView === "last" ? prefs.get("view", "overview") : settings.startView) as ViewId;
-  show(saved in views ? saved : "overview");
-
-  // Tastenkürzel: F1–F4, F6–F10 wechseln den Bereich, F5 lädt neu.
-  // F3 in "Tests" springt zum nächsten Reiter (Ping → … → Monitor), F6 in "LAN", F8 in "Traffic" und F9 in "Werkzeuge" ebenso.
-  // preventDefault, damit WebView2 nicht die Seite neu lädt (F5) oder Hilfe öffnet (F1).
+  // --- Tastenkürzel ------------------------------------------------------------------------
+  // Strg+K Befehlspalette · Strg+1…7 Module · Strg+, Einstellungen · F5 neu laden ·
+  // Alt+←/→ Verlauf · F1–F9 nur im Netz-Modul (Netz-Bereiche, wie in Net-Conf).
+  // preventDefault bei F1–F10, damit WebView2 nicht Hilfe (F1), Suche (F3), Neu laden (F5)
+  // oder Caret-Browsing (F7) auslöst.
   document.addEventListener(
     "keydown",
     (e) => {
-      // Strg+K: Befehlspalette (nicht, solange ein Dialog offen ist)
+      const blocked = dialogOpen() || paletteOpen();
       if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (!dialogOpen()) togglePalette();
         return;
       }
-      const nav = NAV.find((n) => n.key === e.key);
-      if (!nav && e.key !== "F5") return;
+      if (e.ctrlKey && !e.altKey && /^[1-7]$/.test(e.key)) {
+        e.preventDefault();
+        if (!blocked) show(MODULES[Number(e.key) - 1].id);
+        return;
+      }
+      if (e.ctrlKey && !e.altKey && e.key === ",") {
+        e.preventDefault();
+        if (!blocked) show("settings");
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault();
+        if (!blocked) (e.key === "ArrowLeft" ? back : forward)();
+        return;
+      }
+      if (!/^F([1-9]|10)$/.test(e.key)) return;
       e.preventDefault();
-      if (dialogOpen() || paletteOpen()) return;
-      if (nav?.id === "tests" && currentView === "tests") tests.next();
-      else if (nav?.id === "lan" && currentView === "lan") lan.next();
-      else if (nav?.id === "traffic" && currentView === "traffic") traffic.next();
-      else if (nav?.id === "tools" && currentView === "tools") tools.next();
-      else if (nav) show(nav.id);
-      else void reload();
+      if (blocked) return;
+      if (e.key === "F5") void reload();
+      else if (currentModule === "net" && !compactOn) net.handleKey(e.key);
     },
     true,
   );
 
-  // Schriftgrösse: Strg + / Strg − / Strg 0 (wie im Browser, aber über die App-Einstellung –
+  // Schriftgrösse: Strg + / Strg − / Strg 0 (über die App-Einstellung –
   // das Zoomen des WebViews wird verhindert, sonst würden Canvas-Graphen unscharf).
   document.addEventListener(
     "keydown",
@@ -284,9 +331,12 @@ function main(): void {
   }
 
   void initBackend().then(async () => {
-    // config.json (Monitor-Ziele, WoL-Geräte) laden – ein Hinweis (z. B. kaputte Datei) kommt in die Statusleiste
+    // config.json (Monitor-Ziele, WoL-Geräte …) laden – ein Hinweis (z. B. kaputte Datei) kommt in die Statusleiste
     const [notice] = await Promise.all([loadConfig(), refreshAll()]);
     if (notice) status(notice, "error");
+    // Datenordner nicht beschreibbar (portabel)? → Hinweis
+    const loc = await backend.getDataLocation().catch(() => null);
+    if (loc?.notice && !notice) status(loc.notice, "error");
     initUpdates(); // gemerkten Update-Hinweis zeigen, ggf. still prüfen (max. 1× pro 24 h)
     // Falls der WebView neu geladen wurde, während das Fenster kompakt war
     setCompactUi(await backend.getCompact().catch(() => false));

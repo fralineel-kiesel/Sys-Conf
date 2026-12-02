@@ -2,7 +2,7 @@
 import { backend } from "./api";
 import { primaryOf } from "./netutil";
 import { prefs } from "./ui/dom";
-import type { AdapterInfo, WifiInfo } from "./types";
+import type { AdapterInfo, WifiInfo, WindowsVersion } from "./types";
 
 export interface AppState {
   adapters: AdapterInfo[];
@@ -16,6 +16,8 @@ export interface AppState {
   wifi: WifiInfo[];
   /** Schalter "Getrennte Adapter ausblenden" (wird gespeichert) */
   hideDisconnected: boolean;
+  /** Windows-Version (einmal beim Start geladen); null = noch unbekannt */
+  windows: WindowsVersion | null;
 }
 
 export const state: AppState = {
@@ -27,6 +29,7 @@ export const state: AppState = {
   error: null,
   wifi: [],
   hideDisconnected: prefs.get("hideDisconnected", "1") === "1",
+  windows: null,
 };
 
 const listeners = new Set<() => void>();
@@ -51,7 +54,9 @@ export async function refreshAll(): Promise<void> {
       // WLAN-Fehler sollen die Übersicht nicht blockieren
       backend.getWifi().catch(() => [] as WifiInfo[]),
     ]);
-    setState({ adapters, isAdmin, hostname, wifi, loading: false, error: null });
+    // Windows-Version ändert sich nicht – nur beim ersten Mal holen
+    const windows = state.windows ?? (await backend.getWindowsVersion().catch(() => null));
+    setState({ adapters, isAdmin, hostname, wifi, windows, loading: false, error: null });
   } catch (err) {
     setState({ loading: false, error: String(err) });
   }

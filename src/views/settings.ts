@@ -1,13 +1,16 @@
-// Ansicht "Einstellungen" (F10):
-//   DARSTELLUNG  Theme (mit Vorschau), Akzentfarbe (nur Theme Cyan), Schriftgrösse
+// Modul „Einstellungen“:
+//   DARSTELLUNG  Schriftgrösse
 //   ALLGEMEIN    Standard-Ping-Ziel, Konsole-Höhe, Start-Ansicht
-//   FENSTER      In den Tray minimieren, Mit Windows starten
+//   FENSTER      In den Tray minimieren, Mit Windows starten (nicht im portablen Modus)
+//   DATEN        Wo liegen die Daten (portabel oder installiert) + „Ordner öffnen“
 //   UPDATES      Beim Start prüfen, Jetzt prüfen
-//   INFO         Version, Speicherorte
+//   INFO         Version, Windows, Tasten
 import { backend, errorText } from "../api";
-import { config, configPath, onConfigChange, updateConfig } from "../config";
+import { config, onConfigChange, updateConfig } from "../config";
+import { MODULES } from "../modules";
+import { nav } from "../nav";
+import { registerCommand, registerCommands } from "../registry";
 import {
-  ACCENTS,
   CONSOLE_LINES,
   DEFAULTS,
   FONT_DEFAULT,
@@ -15,89 +18,44 @@ import {
   FONT_MIN,
   onSettingsChange,
   setFontSize,
-  setTheme,
   settings,
-  THEMES,
   updateSettings,
   type Settings,
 } from "../settings";
-import type { Theme } from "../themes";
-import type { AutostartStatus } from "../types";
+import { onStateChange, state } from "../state";
+import type { AutostartStatus, DataLocation } from "../types";
 import { formatUnix, h, replaceChildren } from "../ui/dom";
 import { confirmDialog } from "../ui/modal";
 import { status } from "../ui/statusbar";
 import { checkForUpdates, lastCheck } from "../ui/updates";
-import { checkbox, copyable, kvRow, panel, prompt, radio, tag, tbutton } from "../ui/widgets";
+import { badge, checkbox, copyable, kvRow, pageHead, panel, radio, tbutton } from "../ui/widgets";
 import { validateTarget } from "../validate";
-import { registerCommand, registerCommands } from "../registry";
-import { nav } from "../nav";
+import { windowsLabel } from "./overview";
 
 const START_VIEWS: { value: Settings["startView"]; label: string }[] = [
   { value: "last", label: "Zuletzt verwendet" },
-  { value: "overview", label: "Übersicht" },
-  { value: "actions", label: "Aktionen" },
-  { value: "tests", label: "Tests" },
-  { value: "tables", label: "Tabellen" },
-  { value: "lan", label: "LAN" },
-  { value: "wifi", label: "WLAN" },
-  { value: "traffic", label: "Traffic" },
-  { value: "tools", label: "Werkzeuge" },
+  ...MODULES.map((m) => ({ value: m.id, label: m.label })),
 ];
 
-/** Vorschauzeile in den Farben eines Themes (unabhängig vom aktiven Theme). */
-function themePreview(t: Theme): HTMLElement {
-  const c = t.colors;
-  const span = (text: string, color = c.text, bg?: string) => {
-    const s = h("span", {}, text);
-    s.style.color = color; // CSSOM – mit der CSP erlaubt
-    if (bg) s.style.background = bg;
-    return s;
-  };
-  const el = h(
-    "span",
-    { class: "theme-preview", "aria-hidden": "true" },
-    span(" sys-conf ", c.bright),
-    span("IPv4 ", c.dim),
-    span("192.168.1.42 ", c.text),
-    span("[ONLINE]", c.ok),
-    span(" "),
-    span("[WARNUNG]", c.warn),
-    span(" "),
-    span("[OFFLINE]", c.err),
-    span(" "),
-    span("[ Aktiv ]", c.bg, c.accent),
-    span(" "),
-  );
-  el.style.background = c.bg;
-  el.style.borderColor = c.line;
-  return el;
-}
-
 export function createSettings(): HTMLElement {
-  const lookBody = h("div", {});
-  const generalBody = h("div", {});
-  const windowBody = h("div", {});
-  const updateBody = h("div", {});
+  const lookBody = h("div", { class: "card-body" });
+  const generalBody = h("div", { class: "card-body" });
+  const windowBody = h("div", { class: "card-body" });
+  const dataBody = h("div", { class: "card-body" });
+  const updateBody = h("div", { class: "card-body" });
+  const infoBody = h("div", { class: "card-body" });
   const look = panel("DARSTELLUNG", {}, lookBody);
   const general = panel("ALLGEMEIN", {}, generalBody);
   const windowPanel = panel("FENSTER", {}, windowBody);
+  const data = panel("DATEN", {}, dataBody);
   const updates = panel("UPDATES", {}, updateBody);
-  const configFile = h("span", { class: "dim" }, "–");
-  onConfigChange(() => replaceChildren(configFile, configPath() ? copyable(configPath()) : "–"));
-  const info = panel(
-    "INFO",
-    {},
-    kvRow("Version", `sys-conf v${__APP_VERSION__}`),
-    kvRow("Darstellung", "lokal im Benutzerprofil (WebView-Speicher)"),
-    kvRow("Daten", configFile, h("span", { class: "dim" }, "Monitor, WoL-Geräte, IP-Profile, Fenster")),
-    kvRow("Öffentliche IP", "wird nur auf Klick über ipify.org abgefragt"),
-    kvRow("Tasten", h("span", {}, "Strg+K Befehlspalette · Strg +/−/0 Schriftgrösse")),
-  );
+  const info = panel("INFO", {}, infoBody);
+
   const resetBtn = tbutton("Auf Standard zurücksetzen", {
     onclick: async () => {
       const ok = await confirmDialog({
         title: "Einstellungen zurücksetzen?",
-        message: "Darstellung, Ping-Ziel, Konsole und Start-Ansicht werden auf die Standardwerte zurückgesetzt.",
+        message: "Schriftgrösse, Ping-Ziel, Konsole und Start-Ansicht werden auf die Standardwerte zurückgesetzt.",
         confirmText: "Zurücksetzen",
       });
       if (!ok) return;
@@ -111,73 +69,36 @@ export function createSettings(): HTMLElement {
   const view = h(
     "section",
     { class: "view", "data-view": "settings" },
-    prompt("sysconf --config").el,
-    h("div", { class: "stack" }, look.el, general.el, windowPanel.el, updates.el, info.el, h("div", {}, resetBtn)),
+    pageHead("sliders", "Einstellungen", [h("span", {}, "Darstellung, Fenster, Datenordner und Updates")], [], "gray"),
+    h("div", { class: "stack" }, look.el, general.el, windowPanel.el, data.el, updates.el, info.el, h("div", {}, resetBtn)),
   );
 
   // --- DARSTELLUNG --------------------------------------------------------------
   const fontValue = h("span", { class: "plain" });
   const renderFont = () => {
-    fontValue.textContent = `${settings.fontSize} px`.padStart(5);
+    fontValue.textContent = `${settings.fontSize} px`;
   };
-  const fontRow = h(
-    "span",
-    { class: "row-actions" },
-    tbutton("−", { title: "Kleiner (Strg −)", onclick: () => changeFont(settings.fontSize - 1) }),
-    fontValue,
-    tbutton("+", { title: "Grösser (Strg +)", onclick: () => changeFont(settings.fontSize + 1) }),
-    tbutton("Standard", { title: `${FONT_DEFAULT} px (Strg 0)`, onclick: () => changeFont(FONT_DEFAULT) }),
-    h("span", { class: "dim" }, ` ${FONT_MIN}–${FONT_MAX} px · Strg +/−/0`),
-  );
   const changeFont = (px: number) => {
     const v = setFontSize(px);
     status(`Schriftgrösse: ${v} px`, "ok");
   };
-
   function renderLook(): void {
-    // Theme-Liste: (*) Name   Vorschauzeile   Beschreibung
-    const themeRows = THEMES.map((t) => {
-      const active = t.id === settings.theme;
-      const btn = h(
-        "button",
-        { class: "tcheck theme-pick", type: "button", role: "radio", "aria-checked": String(active), onclick: () => pickTheme(t) },
-        h("span", { class: "mark" }, active ? "(*)" : "( )"),
-        " ",
-        t.label.padEnd(9),
-      );
-      return h("div", { class: "theme-row" }, btn, themePreview(t), h("span", { class: "dim theme-desc" }, t.description));
-    });
-
-    const accent = radio(
-      ACCENTS.map((a) => ({ value: a.value, label: a.label })),
-      settings.accent,
-      (v) => {
-        updateSettings({ accent: v });
-        status(`Akzentfarbe: ${ACCENTS.find((a) => a.value === v)?.label}`, "ok");
-      },
-    );
-    accent.querySelectorAll<HTMLElement>(".tcheck").forEach((b, i) => {
-      b.style.setProperty("--swatch", ACCENTS[i].value);
-      b.classList.add("swatch");
-    });
-    const accentAllowed = settings.theme === "cyan";
     renderFont();
     replaceChildren(
       lookBody,
-      kvRow("Theme", h("div", { class: "theme-list", role: "radiogroup", "aria-label": "Theme" }, ...themeRows)),
       kvRow(
-        "Akzentfarbe",
-        accentAllowed ? accent : h("span", { class: "dim" }, "im Theme festgelegt (wählbar beim Theme Cyan)"),
-        accentAllowed ? h("span", { class: "dim" }, "Grün/Rot sind für Status-Wörter reserviert.") : null,
+        "Schriftgrösse",
+        h(
+          "span",
+          { class: "row-actions" },
+          tbutton("−", { title: "Kleiner (Strg −)", onclick: () => changeFont(settings.fontSize - 1) }),
+          fontValue,
+          tbutton("+", { title: "Grösser (Strg +)", onclick: () => changeFont(settings.fontSize + 1) }),
+          tbutton("Standard", { title: `${FONT_DEFAULT} px (Strg 0)`, onclick: () => changeFont(FONT_DEFAULT) }),
+        ),
+        h("span", { class: "dim small" }, `${FONT_MIN}–${FONT_MAX} px · Strg +/−/0 · Stil: Mac OS X 10.4–10.6`),
       ),
-      kvRow("Schriftgrösse", fontRow),
     );
-  }
-
-  function pickTheme(t: Theme): void {
-    setTheme(t.id);
-    renderLook();
-    status(`Theme: ${t.label}`, "ok");
   }
 
   // --- ALLGEMEIN ------------------------------------------------------------------
@@ -190,21 +111,21 @@ export function createSettings(): HTMLElement {
       autocomplete: "off",
       "aria-label": "Standard-Ping-Ziel",
     });
-    const pingMsg = h("span", { class: "dim" }, " Enter zum Speichern");
+    const pingMsg = h("span", { class: "dim small" }, "Enter zum Speichern");
     const savePing = () => {
       const v = pingInput.value.trim();
       const err = validateTarget(v);
       if (err) {
-        pingMsg.textContent = ` ${err}`;
-        pingMsg.className = "tag-err";
+        pingMsg.textContent = err;
+        pingMsg.className = "tag-err small";
         return;
       }
       if (v !== settings.pingTarget) {
         updateSettings({ pingTarget: v });
         status(`Standard-Ping-Ziel: ${v}`, "ok");
       }
-      pingMsg.textContent = " gespeichert";
-      pingMsg.className = "tag-ok";
+      pingMsg.textContent = "gespeichert";
+      pingMsg.className = "tag-ok small";
     };
     pingInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") savePing();
@@ -219,15 +140,18 @@ export function createSettings(): HTMLElement {
         status(`Konsole: ${v} Zeilen`, "ok");
       },
     );
-    const start = radio(START_VIEWS, settings.startView, (v) => {
-      updateSettings({ startView: v });
-      status(`Start-Ansicht: ${START_VIEWS.find((s) => s.value === v)?.label}`, "ok");
+    const start = h("select", { class: "tselect", "aria-label": "Start-Ansicht" });
+    for (const s of START_VIEWS) start.append(h("option", { value: s.value }, s.label));
+    start.value = settings.startView;
+    start.addEventListener("change", () => {
+      updateSettings({ startView: start.value as Settings["startView"] });
+      status(`Start-Ansicht: ${START_VIEWS.find((s) => s.value === start.value)?.label}`, "ok");
     });
     replaceChildren(
       generalBody,
-      kvRow("Ping-Ziel", h("span", {}, h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), pingInput), pingMsg)),
-      kvRow("Konsole-Höhe", lines),
-      kvRow("Start-Ansicht", start),
+      kvRow("Ping-Ziel", h("span", { class: "row-actions" }, pingInput, pingMsg)),
+      kvRow("Konsole (Netz)", lines),
+      kvRow("Start-Ansicht", h("span", { class: "select-wrap" }, start)),
     );
   }
 
@@ -258,16 +182,57 @@ export function createSettings(): HTMLElement {
     if (autostart && !autostart.supported) auto.disabled = true;
     replaceChildren(
       windowBody,
-      kvRow("Schliessen", tray, h("span", { class: "dim" }, "Beenden dann über das Tray-Menü (Rechtsklick auf das Symbol).")),
+      kvRow("Schliessen", tray, h("span", { class: "dim small" }, "Beenden dann über das Tray-Menü (Rechtsklick auf das Symbol).")),
       kvRow(
         "Autostart",
         auto,
-        h("span", { class: "dim" }, "Startet minimiert im Tray – immer OHNE Adminrechte ([USER])."),
+        autostart?.portable
+          ? h("span", { class: "tag-warn small" }, "Im portablen Modus deaktiviert – ein USB-Stick steckt nicht immer.")
+          : h("span", { class: "dim small" }, "Startet minimiert im Tray – immer OHNE Adminrechte."),
         autostart?.otherPath
-          ? h("span", { class: "tag-warn" }, "Ein Autostart-Eintrag zeigt auf eine andere sys-conf.exe – einschalten ersetzt ihn.")
+          ? h("span", { class: "tag-warn small" }, "Ein Autostart-Eintrag zeigt auf eine andere sys-conf.exe – einschalten ersetzt ihn.")
           : null,
       ),
-      kvRow("Kompaktmodus", h("span", { class: "dim" }, "[ Kompakt ] in der Kopfzeile, im Tray-Menü oder per Strg+K")),
+      kvRow("Kompaktmodus", h("span", { class: "dim small" }, "Toolbar-Button „Kompakt“, Tray-Menü oder Strg+K")),
+    );
+  }
+
+  // --- DATEN (portabel oder installiert) -----------------------------------------------
+  let location: DataLocation | null = null;
+  function renderData(): void {
+    if (!location) {
+      replaceChildren(dataBody, h("span", { class: "dim" }, "wird ermittelt …"));
+      return;
+    }
+    const openBtn = tbutton("Ordner öffnen", {
+      icon: "folder",
+      onclick: () =>
+        void backend
+          .openDataFolder()
+          .then(() => status("Datenordner im Explorer geöffnet", "ok"))
+          .catch((e) => status(errorText(e), "error")),
+    });
+    replaceChildren(
+      dataBody,
+      kvRow(
+        "Modus",
+        location.portable
+          ? h("span", { class: "row-actions" }, badge("PORTABEL"), "Ordner „Sys-Conf-Daten“ neben sys-conf.exe")
+          : h("span", { class: "row-actions" }, badge("INSTALLIERT"), "im Benutzerprofil (%APPDATA%\\Sys-Conf)"),
+      ),
+      kvRow("Datenordner", copyable(location.dir), h("span", { class: "dim small" }, "config.json: Monitor-Ziele, WoL-Geräte, IP-Profile, Fenster")),
+      kvRow(
+        "WebView-Daten",
+        location.webviewDir
+          ? copyable(location.webviewDir)
+          : h("span", { class: "dim" }, "Standard von Windows (%LOCALAPPDATA%\\app.sysconf.desktop)"),
+        h("span", { class: "dim small" }, "Darstellung und Einstellungen dieser Seite"),
+      ),
+      location.notice ? kvRow("Hinweis", h("span", { class: "tag-warn wrap" }, location.notice)) : null,
+      !location.portable
+        ? kvRow("Portabel nutzen", h("span", { class: "dim small wrap" }, "Einen leeren Ordner „Sys-Conf-Daten“ neben sys-conf.exe anlegen (z. B. auf dem USB-Stick) und Sys-Conf neu starten."))
+        : null,
+      h("div", { class: "panel-actions" }, openBtn),
     );
   }
 
@@ -294,38 +259,45 @@ export function createSettings(): HTMLElement {
     const last = lastCheck();
     replaceChildren(
       updateBody,
-      kvRow("Automatisch", auto, h("span", { class: "dim" }, "höchstens 1× pro 24 h, Fehler werden dabei still ignoriert")),
+      kvRow("Automatisch", auto, h("span", { class: "dim small" }, "höchstens 1× pro 24 h, Fehler werden dabei still ignoriert")),
       kvRow("Manuell", h("span", { class: "row-actions" }, checkBtn), updateMsg),
       kvRow("Zuletzt", last ? formatUnix(Math.floor(last / 1000)) : h("span", { class: "dim" }, "noch nie")),
-      kvRow("Quelle", h("span", {}, "GitHub-Releases (api.github.com) ", tag("[NUR HINWEIS]", "dim")), h("span", { class: "dim" }, "Kein automatischer Download – der Klick öffnet nur die Release-Seite.")),
+      kvRow(
+        "Quelle",
+        h("span", { class: "row-actions" }, "GitHub-Releases (api.github.com)", badge("NUR HINWEIS")),
+        h("span", { class: "dim small" }, "Kein automatischer Download – der Klick öffnet nur die Release-Seite."),
+      ),
+    );
+  }
+
+  // --- INFO ---------------------------------------------------------------------------
+  function renderInfo(): void {
+    replaceChildren(
+      infoBody,
+      kvRow("Version", `Sys-Conf ${__APP_VERSION__}`),
+      kvRow("Windows", windowsLabel(state.windows)),
+      kvRow("Öffentliche IP", "wird nur auf Klick über ipify.org abgefragt"),
+      kvRow("Tasten", "Strg+K Befehlspalette · Strg+1…7 Module · Strg+, Einstellungen · F5 neu laden", "Im Modul Netz: F1–F4, F6–F9 Bereiche · Strg +/−/0 Schriftgrösse"),
     );
   }
 
   // Schriftgrösse kann sich auch per Tastatur/Befehlspalette ändern
-  onSettingsChange(() => {
-    renderFont();
-    const active = view.querySelector<HTMLElement>(`.theme-pick[aria-checked="true"]`);
-    const expected = THEMES.findIndex((t) => t.id === settings.theme);
-    const rows = [...view.querySelectorAll<HTMLElement>(".theme-pick")];
-    if (rows[expected] !== active) renderLook();
-  });
+  onSettingsChange(renderFont);
   onConfigChange(renderWindow);
+  onStateChange(renderInfo);
 
-  // Befehlspalette: Themes, Schriftgrösse, Update-Prüfung
-  registerCommands(
-    THEMES.map((t) => ({
-      id: `setting.theme.${t.id}`,
-      title: `Theme: ${t.label}`,
-      category: "EINSTELLUNG" as const,
-      hint: t.description,
-      keywords: "farbe darstellung aussehen",
-      run: () => pickTheme(t),
-    })),
-  );
+  // Befehlspalette: Schriftgrösse, Update-Prüfung, Datenordner
   registerCommands([
     { id: "setting.font.up", title: "Schrift grösser", category: "EINSTELLUNG", hint: "Strg +", keywords: "zoom schriftgrösse", run: () => changeFont(settings.fontSize + 1) },
     { id: "setting.font.down", title: "Schrift kleiner", category: "EINSTELLUNG", hint: "Strg −", keywords: "zoom schriftgrösse", run: () => changeFont(settings.fontSize - 1) },
     { id: "setting.font.reset", title: `Schrift Standard (${FONT_DEFAULT} px)`, category: "EINSTELLUNG", hint: "Strg 0", keywords: "zoom schriftgrösse zurücksetzen", run: () => changeFont(FONT_DEFAULT) },
+    {
+      id: "setting.datafolder",
+      title: "Datenordner öffnen",
+      category: "EINSTELLUNG",
+      keywords: "portabel usb config appdata explorer",
+      run: () => backend.openDataFolder().catch((e) => status(errorText(e), "error")),
+    },
   ]);
   registerCommand({
     id: "setting.update",
@@ -344,12 +316,21 @@ export function createSettings(): HTMLElement {
   renderLook();
   renderGeneral();
   renderWindow();
+  renderData();
   renderUpdates();
+  renderInfo();
   void backend
     .autostartGet()
     .then((s) => {
       autostart = s;
       renderWindow();
+    })
+    .catch(() => {});
+  void backend
+    .getDataLocation()
+    .then((l) => {
+      location = l;
+      renderData();
     })
     .catch(() => {});
   return view;

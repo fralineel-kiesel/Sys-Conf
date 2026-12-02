@@ -14,7 +14,7 @@ import { onStateChange, primaryAdapter, state } from "../state";
 import { copyText, h, replaceChildren } from "../ui/dom";
 import { createLatencyGraph } from "../ui/latencygraph";
 import { status } from "../ui/statusbar";
-import { copyable, kvRow, panel, tbutton } from "../ui/widgets";
+import { copyable, kvRow, panel, tag, tbutton } from "../ui/widgets";
 
 const INTERVAL_MS = 2000;
 const INTERNET = "1.1.1.1";
@@ -66,13 +66,15 @@ export interface CompactView {
   deactivate(): void;
 }
 
-export function createCompact(): CompactView {
-  const statusTag = h("span", { class: "tag tag-dim" }, "[…]");
+/** `onExit`: Knopf „Normal“ – zurück zum grossen Fenster. */
+export function createCompact(onExit: () => void): CompactView {
+  const statusTag = h("span", {});
   const body = h("div", { class: "kv-compact" });
   const gwRow = pingRow("Gateway");
   const netRow = pingRow(INTERNET);
-  const copyBtn = tbutton("IPv4 kopieren", { onclick: () => void copyIpv4() });
-  const p = panel("–", { right: [statusTag] }, body, gwRow.el, netRow.el, h("div", { class: "compact-actions" }, copyBtn));
+  const copyBtn = tbutton("IPv4 kopieren", { small: true, onclick: () => void copyIpv4() });
+  const exitBtn = tbutton("Normal", { small: true, title: "Zurück zur normalen Ansicht (vorherige Grösse und Position)", onclick: onExit });
+  const p = panel("–", { right: [statusTag] }, body, gwRow.el, netRow.el, h("div", { class: "compact-actions row-actions" }, copyBtn, exitBtn));
   const el = h("section", { class: "view compact-view", "aria-label": "Kompaktansicht" }, p.el);
 
   let gateway: string | undefined;
@@ -99,8 +101,7 @@ export function createCompact(): CompactView {
     } else if (lastInternet === false) {
       [text, kind, title] = ["[OFFLINE]", "err", lastGateway ? `Gateway antwortet, ${INTERNET} nicht` : `${INTERNET} antwortet nicht`];
     }
-    statusTag.textContent = text;
-    statusTag.className = `tag tag-${kind}`;
+    replaceChildren(statusTag, tag(text, kind));
     statusTag.title = title;
   }
 
