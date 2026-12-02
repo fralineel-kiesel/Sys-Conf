@@ -11,13 +11,31 @@ Offiziell unterstützt: **Windows 10 22H2 (x64)** und **Windows 11**.
 
 | Modul | Inhalt | Stand |
 |---|---|---|
-| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | Gerüst – echt befüllt: Netzwerk-Karte, Admin-Status, Windows-Version |
-| **Infos** | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | kommt in Etappe 1 |
+| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk; Temperaturen und Checks folgen |
+| **Infos** | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **fertig** (Etappe 1) |
 | **Temps** | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | kommt in Etappe 2 |
 | **Netz** | alle Funktionen von Net-Conf (siehe unten) | **fertig** |
 | **Checks** | Diagnose mit Ampel, Erklärung und „Was tun“ | kommt in Etappe 3 |
 | **Leistung** | Leistungsprofile mit Snapshot und Rückgängig | kommt in Etappe 4 |
 | **Windows einrichten** | Debloat, Einstellungen, Software über winget, Presets | kommt in Etappe 5 |
+
+### Infos (nur lesen)
+
+Das Modul ändert nichts am System – es liest nur. Alles funktioniert **ohne Adminrechte**. Daten werden erst beim Öffnen eines Reiters gelesen und bleiben bis „Aktualisieren“ (F5) im Speicher; im Hintergrund wird nie neu gelesen. Klick auf einen Wert kopiert ihn.
+
+- **System** – Hersteller, Modell, **Seriennummer** (gross, mit „Seriennummer kopieren“), Gehäusetyp, Mainboard, BIOS/UEFI, Startmodus, Secure Boot, TPM; Windows-Version, Installationsdatum, letzter Neustart und Laufzeit, Aktivierung und Lizenzart (mit den letzten 5 Zeichen des Schlüssels – der vollständige Schlüssel wird nie gelesen); Benutzer, Administrator, Domäne/Arbeitsgruppe; Sprache, Region, Zeitzone, Tastatur.
+- **Hardware** – Prozessor (Kerne/Threads, bei Hybrid-CPUs P- und E-Kerne, Basistakt, Cache, Virtualisierung), Arbeitsspeicher mit Tabelle der Riegel („x von y Steckplätzen belegt“, verlöteter Speicher wird gekennzeichnet), Grafik (Treiber, Datum, Speicher; Hinweis „Kein Hersteller-Treiber“), Bildschirme.
+- **Laufwerke** – physische Laufwerke (Modell, Seriennummer, Kapazität, Typ, Gesundheit laut Windows) und Volumes mit Belegung (ab 90 % gelb, ab 95 % rot). **Netzlaufwerke werden nie abgefragt** – ein getrenntes Netzlaufwerk könnte sonst alles minutenlang blockieren.
+- **Akku** (nur auf Geräten mit Akku) – Zustand in % mit Einordnung, Design- und Voll-Ladekapazität, Ladezyklen, Chemie, Netzteil, Restlaufzeit.
+- **Software** – installierte Programme (Uninstall-Schlüssel) mit Filter und Sortierung; Updates und Systemkomponenten auf Wunsch. Microsoft-Store-Apps sind nicht enthalten.
+- Fehlt ein einzelner Wert, steht dort „nicht verfügbar“ (Grund im Tooltip). Platzhalter der Hersteller („To Be Filled By O.E.M.“, „Default string“ …) erscheinen als **„nicht hinterlegt“**.
+- Tasten im Modul: F1 System · F2 Hardware · F3 Laufwerke · F4 Akku · F6 Software.
+
+### Bericht-Export
+
+„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke, Akku, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
+
+> **Datenschutz:** Der Bericht enthält Seriennummer, Computername und Netzwerkdaten – vor dem Weitergeben prüfen. Nie enthalten sind die öffentliche IP, WLAN-Passwörter/-Schlüssel und der Produktschlüssel (auch nicht teilweise).
 
 ### Netz (aus Net-Conf übernommen)
 
@@ -33,14 +51,14 @@ Offiziell unterstützt: **Windows 10 22H2 (x64)** und **Windows 11**.
 
 ### Rund um die App
 
-- **Befehlspalette** – **Strg+K** (oder Klick ins Suchfeld oben rechts) durchsucht alle Module, Netz-Bereiche, Aktionen, Tests und Einstellungen. Auch mit Parametern: `ping 1.1.1.1`, `traceroute example.com`, `nslookup example.com`, `wol NAS`, `subnet 10.0.0.0/22`, `profil Labor`.
+- **Befehlspalette** – **Strg+K** (oder Klick ins Suchfeld oben rechts) durchsucht alle Module, Netz-Bereiche, Aktionen, Tests und Einstellungen. Auch mit Parametern: `ping 1.1.1.1`, `traceroute example.com`, `nslookup example.com`, `wol NAS`, `subnet 10.0.0.0/22`, `profil Labor`, `software Office` (Softwareliste filtern).
 - **Kompaktmodus** – kleines Fenster (immer im Vordergrund) mit Hostname, IP, Gateway, DNS und Live-Ping. Über „Kompakt“ in der Toolbar, das Tray-Menü oder Strg+K.
 - **Tray** – Symbol im Infobereich mit „Öffnen“, „Kompaktmodus“, „Beenden“; auf Wunsch minimiert das Schliessen in den Tray.
 - **Portabler Modus** – siehe unten.
 - **Update-Hinweis** – höchstens 1× pro Tag (abschaltbar), es wird nie etwas heruntergeladen.
 
 **Tastenkürzel:** Strg+K Befehlspalette · Strg+1 … Strg+7 Module (Reihenfolge der Seitenleiste) · Strg+, Einstellungen · F5 neu laden · Alt+←/→ zurück/vorwärts · Strg +/−/0 Schriftgrösse.
-Im Modul **Netz** zusätzlich wie in Net-Conf: F1 Adapter · F2 Aktionen · F3 Tests · F4 Tabellen · F6 LAN · F7 WLAN · F8 Traffic · F9 Werkzeuge (nochmal dieselbe Taste = nächster Unter-Reiter).
+Im Modul **Infos**: F1 System · F2 Hardware · F3 Laufwerke · F4 Akku · F6 Software. Im Modul **Netz** zusätzlich wie in Net-Conf: F1 Adapter · F2 Aktionen · F3 Tests · F4 Tabellen · F6 LAN · F7 WLAN · F8 Traffic · F9 Werkzeuge (nochmal dieselbe Taste = nächster Unter-Reiter).
 
 ## Herunterladen
 
@@ -69,6 +87,7 @@ Viele Aktionen brauchen Administratorrechte – sie tragen das Badge **Admin**. 
 - **WebView2:** Sys-Conf braucht die Microsoft Edge WebView2 Runtime. Unter Windows 11 ist sie dabei, unter Windows 10 fehlt sie manchmal – dann erscheint beim Start eine Meldung mit Link zur offiziellen Download-Seite von Microsoft.
 - **Net-Conf und Sys-Conf** können gleichzeitig installiert sein und laufen – sie teilen sich weder Einstellungen noch WebView-Daten noch den Autostart-Eintrag.
 - **WLAN-Details:** Ab Windows 11 24H2 gibt Windows SSID und Access-Point-Infos nur frei, wenn Desktop-Apps den Standort verwenden dürfen (*Einstellungen → Datenschutz und Sicherheit → Standort*; unter Windows 10: *Datenschutz → Position*). Ohne das zeigt Sys-Conf einen Hinweis statt der Daten.
+- **Gesundheit der Laufwerke:** kommt von Windows über PowerShell (`Get-PhysicalDisk`, feste Abfrage, Zeitlimit) – nur beim Öffnen des Reiters Laufwerke bzw. auf Klick in der Übersicht, nie beim Start.
 - **Öffentliche IP:** wird nur auf Klick über [ipify.org](https://www.ipify.org) abgefragt, nie automatisch.
 - **Pings ohne Adminrechte:** Health-Check, Monitor, LAN-Scan und WoL-Check pingen direkt über die Windows-API (kein `ping.exe`, nur IPv4).
 - **LAN-Scanner:** Nur im eigenen bzw. erlaubten Netz verwenden. Es gibt bewusst kein Feld für beliebige IP-Bereiche.
@@ -115,6 +134,10 @@ Ergebnis:
 | `?wifi=none\|multi\|location` | WLAN-Randfälle |
 | `?conns=many` | über 1000 Verbindungen (Grenze 500 Zeilen) |
 | `?update=new\|private\|offline\|ratelimit` | Update-Check |
+| `?info=laptop\|desktop\|minipc\|oem\|partial` | Modul Infos: Notebook (Standard), Desktop ohne Akku, Mini-PC mit verlötetem Speicher, Platzhalter der Hersteller, Werte „nicht verfügbar“/„nur mit Adminrechten“ |
+| `?battery=worn\|none` | Akku bei ca. 45 % / kein Akku |
+| `?software=many` | 2000 Programme (Grenze 500 Zeilen) |
+| `?report=cancel\|full` | Bericht speichern: abgebrochen / Datenträger voll (im Browser wird der Bericht heruntergeladen) |
 
 **Prüfen ohne Windows:** `npm run build` (Typecheck + Build), `npm test` (Tests der Logik und des Design-Systems), `cd src-tauri && cargo test` und `cargo clippy --target x86_64-pc-windows-msvc` (typprüft den Windows-Code).
 

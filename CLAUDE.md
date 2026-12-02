@@ -13,9 +13,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 ## Module und Etappenplan
 | Modul | Inhalt | Etappe |
 |---|---|---|
-| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), wird laufend ergänzt |
+| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), 1 (System/Speicher/Akku befüllt), wird laufend ergänzt |
 | Netz | alle Funktionen von Net-Conf | **0 (fertig)** |
-| Infos | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | 1 |
+| Infos | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **1 (fertig)** |
 | Temps | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | 2 |
 | Checks | Diagnose mit Ampel, Erklärung und „Was tun“ | 3 |
 | Leistung | Leistungsprofile mit Snapshot und Rückgängig | 4 |
@@ -24,12 +24,14 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 - **Pro Etappe nur das Modul der Etappe bauen** – keine Funktionen späterer Etappen vorziehen.
 - Module stehen in `src/modules.ts` (Reihenfolge = Seitenleiste = Strg+1…7, `stage`, Ein-Satz-Beschreibung).
   Ein noch nicht gebautes Modul zeigt `views/placeholder.ts` („Kommt in Etappe X“).
-- Übersicht: Kopf (Hostname, Windows-Version, Admin-Status) + Karten im Raster (`views/overview.ts`).
-  Neue Module ersetzen dort ihre Platzhalter-Karte (`placeholderCard`) durch echte Daten.
+- Übersicht: Kopf (Hostname, Windows-Version, Admin-Status, Modell + Seriennummer) + Karten im Raster
+  (`views/overview.ts`). Neue Module ersetzen dort ihre Platzhalter-Karte (`placeholderCard`) durch echte Daten.
+  Karten füllen sich einzeln aus dem Zwischenspeicher (`infostore.ts`), sobald die Übersicht sichtbar ist.
 
 ## Stack
 - **Tauri v2** (Rust-Backend), Vite, **TypeScript ohne Framework** (kein React/Vue/Angular).
 - Rust-Crates bewusst minimal: `tauri` (Feature `tray-icon`), `serde`, `serde_json`, `windows-sys` (nur Windows).
+  Kein Dialog-Plugin: der Speichern-Dialog (Bericht) ist `GetSaveFileNameW` über windows-sys.
   **Kein HTTP-/TLS-Crate:** HTTPS-Abfragen (öffentliche IP, Update-Check) macht das WebView per `fetch`.
   Kein Opener-/Autostart-Plugin: Browser/Explorer öffnen (ShellExecuteW) und Registry (`winreg.rs`) über windows-sys.
   Neue Abhängigkeiten nur mit gutem Grund und Begründung im PR.
@@ -47,10 +49,14 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   - `npm run build` – Typecheck + Frontend-Build
   - `npm test` – Tests (`scripts/*.test.ts`, Node ≥ 22, ohne Test-Framework): Graph-Skalen, Health-Bewertung,
     Phase-4b-Helfer, Subnetz-Rechner, **Design-System** (`design.test.ts`: alle Farben nur in `:root`, Kontraste,
-    keine Blur/Animationen), Fuzzy-Suche, Update-Vergleich.
+    keine Blur/Animationen), Fuzzy-Suche, Update-Vergleich, Werte-Umbruch + de-CH-Formate (`format.test.ts`),
+    Infos-Logik (`infos.test.ts`: Schwellen, Software-Filter/-Sortierung), **Bericht** (`report.test.ts`: Escaping,
+    „nicht verfügbar“, Abschnittsauswahl, Datenschutz).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
   - `cd src-tauri && cargo test` – Rust-Tests (u. a. `paths` portabel ja/nein, `winver`, `webview2`, Validierung,
-    Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs).
+    Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs; Etappe 1:
+    SMBIOS-Parser inkl. kaputter Tabellen, Platzhalter, CPU-Namen/Hybrid-Kerne, Laufwerkstyp, Akkuzustand,
+    Uninstall-Filter/Zusammenführen, Bericht-Dateinamen/atomares Schreiben).
     Unter Linux braucht das `libwebkit2gtk-4.1-dev` und `libayatana-appindicator3-dev`.
     `cargo test -- --ignored` macht echte DNS-Abfragen (braucht Netz).
   - `cd src-tauri && cargo clippy --target x86_64-pc-windows-msvc` – **typprüft den Windows-Code**
@@ -61,7 +67,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   `?portable=1` / `?portable=readonly` portabler Modus / Ordner schreibgeschützt ·
   `?fail=renew` Aktions-Schritte mit „renew“ scheitern · `?admin=1&fail=address` IP-Profil scheitert ·
   `?net=offline|apipa|nogateway|dnsfail|noicmp` Health-Fehlerfälle · `?wifi=none|multi|location` ·
-  `?conns=many` (1200 Verbindungen) · `?update=new|private|offline|ratelimit`.
+  `?conns=many` (1200 Verbindungen) · `?update=new|private|offline|ratelimit` ·
+  Infos: `?info=laptop|desktop|minipc|oem|partial` (Standard laptop) · `?battery=worn|none` · `?software=many` ·
+  `?report=cancel|full` (Speichern abgebrochen / Datenträger voll; sonst lädt der Mock den Bericht herunter).
   WLAN-Mock: Passwort mit „falsch“ = falsches Passwort, Netz „Hotspot-Handy“ = Zeitüberschreitung.
   Kompaktmodus im Browser = Kasten 380×260 (`body.compact-sim`).
 - Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert), Mindestfenster 900×600.
@@ -80,6 +88,17 @@ src-tauri/src/
   -- Modul Netz (aus Net-Conf, inhaltlich unverändert) --
   adapters.rs runner.rs actions.rs dns.rs porttest.rs tables.rs wifi.rs wifiprofile.rs traffic.rs
   connections.rs icmp.rs monitor.rs lan.rs wol.rs ipprofile.rs
+  -- Modul Infos (Etappe 1, nur lesen) --
+  val.rs       Val<T> (ok / na + Grund / empty = Platzhalter / admin) + Platzhalter-Erkennung (getestet)
+  smbios.rs    SMBIOS-Rohtabelle (GetSystemFirmwareTable 'RSMB') selbst parsen: Typ 0,1,2,3,4,16,17 (robust, getestet)
+  sysinfo.rs   Reiter System: Gerät, Startmodus, Secure Boot, TPM (tbs.dll), Windows, Aktivierung (slc.dll), Benutzer, Region
+  hwinfo.rs    Reiter Hardware: CPU (Registry + GetLogicalProcessorInformationEx), RAM, Grafik (SetupAPI), Bildschirme
+  storage.rs   Reiter Laufwerke: IOCTL_STORAGE_QUERY_PROPERTY, Volumes; Gesundheit über ps.rs (Get-PhysicalDisk)
+  battery.rs   Reiter Akku: IOCTL_BATTERY_QUERY_* + GetSystemPowerStatus
+  software.rs  Reiter Software: Uninstall-Schlüssel, versteckte Einträge, Duplikate zusammenführen
+  ps.rs        PowerShell als letzter Ausweg: nur feste Skripte (&'static str), -NoProfile -NonInteractive, Zeitlimit
+  report.rs    Bericht speichern: GetSaveFileNameW, nur .html/.txt, atomar, zuletzt gespeicherten Bericht öffnen
+  winutil.rs   UTF-16-Helfer, OwnedHandle, NoErrorDialogs (keine „Datenträger einlegen“-Dialoge)
 src/
   main.ts      Fenster-Gerüst: Chrome, Seitenleiste, Module, Verlauf (Zurück/Vorwärts), Tasten, Kompaktmodus
   modules.ts   Module: Reihenfolge, Icons, Etappen
@@ -90,13 +109,19 @@ src/
   state.ts     App-Zustand (Adapter, Admin, Hostname, WLAN, Windows-Version)
   nav.ts       Sprünge zwischen Ansichten ohne Import-Schleifen (nav.show(ViewId) – Modul oder Netz-Bereich)
   registry.ts  Befehls-Registry der Palette; fuzzy.ts Suche
+  infotypes.ts Typen des Moduls Infos (wie die Rust-Structs); infostore.ts EIN Zwischenspeicher (lazy, bis F5)
+  infoutil.ts  Infos-Logik rein + getestet: Val-Texte, Schwellen (USAGE_*, BATTERY_*), Labels, Software-Filter
+  format.ts    rein + getestet: Werte-Umbruch (isShortValue/breakParts), de-CH-Formate (1'234.5, 02.12.2026, 14:30)
+  report.ts    Bericht-Renderer HTML/Text (rein); reportsections.ts Abschnitte aus Daten; reportregistry.ts Anmeldung
   …            Logik aus Net-Conf: actions.ts, commands.ts, events.ts, health.ts, netutil.ts, ping.ts, pingscale.ts,
                tracert.ts, messages.ts, subnet.ts, ipprofile.ts, traffic.ts, wifiutil.ts, update.ts, validate.ts, config.ts
   ui/          widgets.ts (Bausteine), icons.ts (eigene SVGs), chrome.ts (Titelleiste + Toolbar), dom.ts, statusbar.ts,
                console.ts, modal.ts (Sheet), palette.ts, latencygraph.ts, admin.ts, updates.ts
   views/       overview.ts (Dashboard), placeholder.ts, settings.ts, gallery.ts (?gallery=1), compact.ts,
                net.ts (Modul Netz: Segmented Control + Bereiche) und net/ (adapters, actions, tests/, tables, lan,
-               wifi, traffic/, tools/ – die Seiten von Net-Conf)
+               wifi, traffic/, tools/ – die Seiten von Net-Conf), infos.ts (Modul Infos) und infos/ (common, system,
+               hardware, drives, battery, software)
+  ui/reportdialog.ts  Sheet „Bericht exportieren“ (Abschnitte, Format, Zwischenablage, Speichern)
 docs/design/uebersicht-mockup.html   freigegebene Design-Vorlage (massgebend)
 assets/logo.svg                      Logo-Quelle (Platzhalter), Icons daraus erzeugen
 ```
@@ -111,6 +136,9 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   `panel()/card()` Karte · `tbutton()` Button (`primary` = Aqua-Standard-Button, eine Hauptaktion pro Bereich,
   `small`) · `texButton()` Toolbar-Button · `tabs()` Reiter und `choice()` Auswahl als Segmented Control ·
   `checkbox()` · `radio()` · Felder `.tinput`, `.tselect` in `.select-wrap`, `searchField()` · `progress()` ·
+  `valView()` Wert mit Zustand (dazu `unavailable()` „nicht verfügbar“, `notSetBadge()` „nicht hinterlegt“,
+  `needsAdmin()` „nur mit Adminrechten“ + Neustart) · `badge(…, "warn")` gelbes Badge ·
+  `copyable(wert, text, { breakable })` (kurze Werte brechen nie um; `breakable` für Versionen in Tabellen) ·
   `statusDot()/statusText()` (grün/gelb/rot/grau) · `badge()`, `adminBadge()`, `dangerBadge()` („!“),
   `win11Badge()` + `winOnly11(el, isWin11)` · `table()` (abwechselnd gefärbte Zeilen, sortierbar) · `kvRow()` ·
   `copyable()` · `pageHead()` · `confirmDialog()` (Sheet) · `status()` (Statusleiste statt Toasts).
@@ -146,6 +174,26 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - Prozesse mit `CREATE_NO_WINDOW`, Ausgabe mit OEM-Codepage dekodieren. Windows-Code mit `#[cfg(windows)]` kapseln.
 - C-Arrays variabler Länge über `addr_of!` lesen; Speicher immer freigeben (Drop-Guards). Konservativ coden.
 
+## Modul Infos und Bericht (Etappe 1)
+- **Nur lesen.** Nichts ändern, nichts in die Registry schreiben, nichts installieren.
+- **Datenquellen:** zuerst windows-sys/Registry, PowerShell nur als letzter Ausweg (`ps.rs`: feste Skripte,
+  Zeitlimit, nur beim Öffnen des Reiters, nie beim Start/Hintergrund). Zurzeit nur für die Laufwerks-Gesundheit.
+- **Lazy:** Reiter laden beim ersten Öffnen über `infostore.ts`, bleiben bis F5; Ladehinweis erst nach 300 ms.
+- **Einzelne Fehler:** jeder Wert ist ein `Val<T>` – „nicht verfügbar“ (Grund im Tooltip), nie eine Fehlerseite.
+- **Platzhalter der Hersteller** („To Be Filled By O.E.M.“, „Default string“, „System Serial Number“, „Not
+  Specified“, „None“, „N/A“, „0123456789“, nur Nullen/nur F …) erkennt `val::is_placeholder` (Rust, getestet) →
+  Anzeige „nicht hinterlegt“ mit Tooltip „Der Hersteller hat hier nichts eingetragen“. Neue Fälle dort ergänzen.
+- **Netzlaufwerke nie abfragen** (kein GetVolumeInformation/GetDiskFreeSpace auf DRIVE_REMOTE – ein getrenntes
+  Netzlaufwerk blockiert minutenlang). Nur Buchstabe und Pfad aus HKCU\Network. Optische Laufwerke ebenso nicht.
+- **Schwellen** als Konstanten in `infoutil.ts` (`USAGE_WARN` 0.9, `USAGE_CRIT` 0.95, `BATTERY_GOOD` 80,
+  `BATTERY_WORN` 60) – spätere Checks nutzen dieselben.
+- Produktschlüssel nie lesen (nur `PartialProductKey` = letzte 5 Zeichen, nur in der Ansicht, nicht im Bericht).
+- **Berichtsabschnitte (Regel für alle Etappen):** Jedes Modul liefert seine Daten als `ReportSection
+  { id, title, rows, tables, notes }` und meldet sie mit `registerReportSection({ id, title, order, defaultOn,
+  available?, build })` in `src/reportregistry.ts` an. EIN Exporter (`report.ts`, reine Funktionen) rendert HTML
+  oder Text – **den Exporter für neue Abschnitte nicht ändern**. Leere Werte → „nicht verfügbar“, alles escaped,
+  HTML ohne externe Ressourcen/JS. Nie in einen Bericht: öffentliche IP, WLAN-Passwörter/-Schlüssel, Produktschlüssel.
+
 ## Leistung
 - **Nichts im Hintergrund messen, wenn die Seite nicht offen ist.** Seiten mit Timern bekommen `activate()/deactivate()`
   (Module über `lifecycle` in `main.ts`, Netz-Bereiche über `lifecycle` in `views/net.ts`, Kompaktansicht eigens).
@@ -171,6 +219,7 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - Das Hauptfenster erzeugt `lib.rs` selbst (`"create": false` in tauri.conf.json), nur so lässt sich der
   WebView2-Ordner setzen. Neue Fenster genauso bauen.
 - Im portablen Modus **kein Autostart** (Backend lehnt ab, UI zeigt Hinweis).
+- Berichte: Standardordner im portablen Modus `Sys-Conf-Daten\Berichte` (wird bei Bedarf angelegt), sonst „Dokumente“.
 - Daten, die mitreisen sollen, gehören in config.json (über `config.rs`, streng prüfen) oder localStorage – nie
   irgendwo sonst ins Profil schreiben.
 - Release: `Sys-Conf_<version>_portable.zip` mit `sys-conf.exe` + leerem `Sys-Conf-Daten`.
@@ -184,14 +233,16 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Autostart-Wert „Sys-Conf“). Beide Apps können parallel laufen.
 
 ## Tastatur und Befehlspalette
-- Strg+K Palette (gesperrt, solange ein Dialog offen ist) · Strg+1…7 Module · Strg+, Einstellungen · F5 neu laden ·
+- Strg+K Palette (gesperrt, solange ein Dialog offen ist) · Strg+1…7 Module · Strg+, Einstellungen · F5 neu laden
+  (im Modul Infos: offenen Reiter neu lesen, in der Übersicht: Karten neu lesen) ·
   Alt+←/→ Verlauf · Strg +/−/0 Schrift. F1–F10 lösen nie WebView-Funktionen aus (preventDefault).
 - **F-Tasten gehören dem offenen Modul:** im Netz F1 Adapter, F2 Aktionen, F3 Tests, F4 Tabellen, F6 LAN, F7 WLAN,
-  F8 Traffic, F9 Werkzeuge (nochmal = nächster Unter-Reiter). Spätere Module dürfen F-Tasten für ihre Reiter nutzen.
+  F8 Traffic, F9 Werkzeuge (nochmal = nächster Unter-Reiter). Infos: F1 System, F2 Hardware, F3 Laufwerke, F4 Akku,
+  F6 Software. Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
 - Registry (`src/registry.ts`): `registerCommand({ id, title, category, hint?, keywords?, param?, visible?, run })`,
   Kategorien `SEITE AKTION TEST TOOL EINSTELLUNG`. **Jede Seite meldet ihre Befehle selbst an.**
   `run` ruft dieselbe Funktion wie der Button (mit Admin-Hinweis und Bestätigung); die Palette schliesst sich vor `run`.
-  Parameter-Befehle: `ping`, `traceroute`, `nslookup`, `wol`, `subnet`, `profil` (`validate` = dieselbe Prüfung wie die Seite).
+  Parameter-Befehle: `ping`, `traceroute`, `nslookup`, `wol`, `subnet`, `profil`, `software` (`validate` = dieselbe Prüfung wie die Seite).
 - Neue Tauri-Commands: in `lib.rs` (`generate_handler!`) registrieren und in `src/api.ts` + Mock ergänzen.
 - Version an drei Stellen: `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (Workflow prüft beim Tag).
 
