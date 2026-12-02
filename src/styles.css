@@ -1,0 +1,1203 @@
+/* ==========================================================================
+   Net-Conf – TUI-Look (wie htop / btop / lazygit), mit Maus bedienbar.
+
+   Regeln (siehe auch CLAUDE.md):
+   - EINE Schriftgrösse (Standard calc(13rem / 13), einstellbar 10–20 über --fs), kein Fettdruck,
+     kein Letter-Spacing. Abstände in rem (bei calc(13rem / 13) = alte px-Werte: calc(12rem / 13) = calc(12rem / 13)),
+     Breiten in ch, Höhen über --lh – so skaliert alles mit der Schrift.
+   - Farben NUR über die Variablen unten. Themes (src/themes.ts) überschreiben sie per JS.
+     Hierarchie nur über Helligkeit und GROSSBUCHSTABEN.
+   - Keine Rundungen, keine Schatten/Glow, keine Verläufe, keine Transitions.
+     Einzige Animation: der blinkende Block-Cursor (.cursor), hart an/aus.
+   - Cyan (--accent) NUR für Interaktives: Hover, Fokus, aktiver Menüpunkt, Auswahl.
+   - Grün/Rot NUR als Textfarbe für Status-Wörter (.tag-ok / .tag-err),
+     nie als Punkt, Linie oder Rahmen.
+   - Linien: 1px, dunkelgrau (--line).
+   ========================================================================== */
+
+:root {
+  --bg: #0b0e12; /* fast schwarz */
+  --bar: #1a2029; /* Statusleiste, etwas heller */
+  --line: #2b333d; /* dünne Panel-Linien */
+  --text: #b8c1cb; /* normale Schrift, hellgrau */
+  --dim: #5d6875; /* Labels, Nebensächliches */
+  --bright: #eef2f6; /* Werte, Titel */
+  --accent: #22d3ee; /* Cyan – nur Interaktives */
+  --ok: #4ade80; /* nur Text */
+  --err: #f87171; /* nur Text */
+  --warn: #eef2f6; /* nur Text (Standard: wie --bright) */
+  --backdrop: rgba(0, 0, 0, 0.65); /* hinter Dialogen */
+  --fs: 13px; /* Schriftgrösse (Strg +/-/0) */
+  --font: "Cascadia Mono", "Cascadia Code", Consolas, "Lucida Console", ui-monospace, monospace;
+  --lh: 18px; /* Zeilenhöhe = Raster (JS setzt sie passend zu --fs) */
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0;
+  transition: none;
+  animation: none;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs);
+  line-height: var(--lh);
+}
+
+body {
+  overflow: hidden; /* gescrollt wird nur innerhalb der Bereiche */
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+  font-size: inherit;
+  font-weight: normal;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+:focus {
+  outline: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.dim {
+  color: var(--dim);
+}
+.plain {
+  color: var(--bright);
+}
+.bright {
+  color: var(--bright);
+}
+.spacer {
+  flex: 1;
+}
+.sr-only {
+  position: fixed;
+  left: -9999px;
+  opacity: 0;
+}
+
+/* Status-Wörter: Farbe NUR als Text */
+.tag-ok {
+  color: var(--ok);
+}
+.tag-err {
+  color: var(--err);
+}
+.tag-dim {
+  color: var(--dim);
+}
+.tag-plain {
+  color: var(--text);
+}
+.tag-warn {
+  color: var(--warn);
+}
+
+/* ---------- Grundlayout ---------------------------------------------------- */
+
+#app {
+  display: grid;
+  height: 100vh;
+  grid-template-columns: 21ch minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "top top"
+    "side main"
+    "side console"
+    "status status";
+}
+
+/* Kopfzeile: eine schlanke Textzeile */
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  height: calc(28rem / 13);
+  padding: 0 1ch;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.who {
+  white-space: pre;
+}
+.logo {
+  display: inline-flex;
+  width: calc(16rem / 13);
+  height: calc(16rem / 13);
+  flex: none;
+}
+.logo svg {
+  width: calc(16rem / 13);
+  height: calc(16rem / 13);
+  display: block;
+}
+
+/* Seitenleiste: Textmenü */
+.sidebar {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  padding: calc(8rem / 13) 0;
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+.menu-title {
+  color: var(--dim);
+  padding: 0 1ch calc(4rem / 13);
+}
+.menu-item {
+  display: flex;
+  width: 100%;
+  padding: calc(2rem / 13) 1ch;
+  background: none;
+  border: 0;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.marker {
+  width: 2ch;
+  flex: none;
+  white-space: pre;
+}
+.menu-label {
+  flex: 1;
+}
+.menu-key {
+  color: var(--dim);
+}
+.menu-item.active {
+  color: var(--accent);
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+.menu-item:hover .menu-key,
+.menu-item:focus-visible .menu-key {
+  color: var(--bg);
+}
+
+.main {
+  grid-area: main;
+  overflow: auto;
+  padding: calc(12rem / 13) 2ch calc(16rem / 13);
+}
+
+/* Statusleiste ganz unten (wie vim/tmux) */
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  height: calc(22rem / 13);
+  padding: 0 1ch;
+  background: var(--bar);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sb-left {
+  flex: none;
+}
+.sb-sep {
+  color: var(--dim);
+  white-space: pre;
+}
+.sb-msg {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg-ok {
+  color: var(--ok);
+}
+.msg-error {
+  color: var(--err);
+}
+
+/* ---------- Überschrift im Prompt-Stil ------------------------------------- */
+
+.prompt {
+  color: var(--bright);
+  margin-bottom: calc(12rem / 13);
+  overflow-wrap: anywhere;
+}
+.prompt-sign {
+  color: var(--dim);
+}
+.cursor {
+  margin-left: 1ch;
+  color: var(--text);
+  animation: blink 1s steps(1, end) infinite;
+}
+@keyframes blink {
+  50% {
+    visibility: hidden;
+  }
+}
+
+/* ---------- Panels: Titel sitzt IN der oberen Linie ------------------------- */
+
+.panel {
+  position: relative;
+  border: 1px solid var(--line);
+  padding: calc(12rem / 13) 1ch calc(8rem / 13);
+  margin-top: calc(var(--lh) / 2); /* Platz für den Titel über der Linie */
+  min-width: 0;
+}
+.panel-title,
+.panel-right {
+  position: absolute;
+  top: calc(var(--lh) / -2 - 1px);
+  display: flex;
+  gap: 1ch;
+  padding: 0 1ch;
+  background: var(--bg); /* unterbricht die Linie hinter dem Text */
+  white-space: nowrap;
+  max-width: calc(100% - 4ch);
+  overflow: hidden;
+}
+.panel-title {
+  left: 1ch;
+  display: block; /* block statt flex, damit die Ellipse (…) funktioniert */
+  color: var(--bright);
+  text-overflow: ellipsis;
+}
+/* Mit Status rechts in der Linie: Titel kürzen, Status hat Vorrang */
+.adapter > .panel-title {
+  max-width: calc(100% - 25ch);
+}
+.adapter.primary > .panel-title {
+  max-width: calc(100% - 34ch); /* zusätzlich [PRIMÄR] */
+}
+.panel-right {
+  right: 1ch;
+}
+.panel-actions {
+  margin-top: calc(8rem / 13);
+}
+
+/* Raster für mehrere Panels – gleiche Höhe pro Reihe, keine Lücken */
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 45ch), 1fr));
+  gap: calc(12rem / 13) 2ch;
+  align-items: stretch;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(12rem / 13);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1ch 3ch;
+  margin-bottom: calc(4rem / 13);
+}
+
+/* Zeile "Label . . . . : Wert" */
+.kv-row {
+  display: grid;
+  grid-template-columns: 18ch 3ch minmax(0, 1fr);
+}
+.kv-label {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--dim);
+}
+.kv-dots {
+  flex: 1;
+  min-width: 1ch;
+  overflow: hidden;
+}
+.kv-dots::before {
+  /* Lang genug für jede Breite, der Rest wird abgeschnitten */
+  content: " . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .";
+  white-space: pre;
+}
+.kv-sep {
+  color: var(--dim);
+  text-align: center;
+}
+.kv-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  color: var(--bright);
+}
+.desc {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-bottom: calc(4rem / 13);
+}
+
+/* Klickbarer Wert: Hover invertiert (wie Textmarkierung) */
+.value {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bright);
+  text-align: left;
+  word-break: break-all;
+  cursor: pointer;
+}
+.value:hover,
+.value:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+.host {
+  color: var(--bright);
+}
+
+/* ---------- Bedienelemente als Text ---------------------------------------- */
+
+/* [ Button ] */
+.tbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bright);
+  white-space: pre;
+  cursor: pointer;
+}
+.tbtn::before {
+  content: "[ ";
+  color: var(--dim);
+}
+.tbtn::after {
+  content: " ]";
+  color: var(--dim);
+}
+.tbtn:hover:not(:disabled),
+.tbtn:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+.tbtn:hover:not(:disabled)::before,
+.tbtn:hover:not(:disabled)::after,
+.tbtn:focus-visible::before,
+.tbtn:focus-visible::after {
+  color: var(--bg);
+}
+.tbtn:disabled,
+.tbtn.locked {
+  color: var(--dim);
+}
+.tbtn:disabled {
+  cursor: default;
+}
+
+/* [x] Checkbox / (*) Radio */
+.tcheck {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  white-space: pre;
+  cursor: pointer;
+}
+.tcheck .mark {
+  color: var(--bright);
+}
+.tcheck:hover,
+.tcheck:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+.tcheck:hover .mark,
+.tcheck:focus-visible .mark {
+  color: var(--bg);
+}
+.tradio {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 3ch;
+}
+
+/* Eingabefeld: nur eine Unterlinie, Cursor in Cyan */
+.input-wrap {
+  display: inline-flex;
+  white-space: pre;
+  max-width: 100%;
+}
+.tinput {
+  width: 42ch;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--bright);
+  caret-color: var(--accent);
+}
+.tinput:focus {
+  border-bottom-color: var(--accent);
+}
+.tinput::placeholder {
+  color: var(--dim);
+}
+
+/* Auswahlliste, flach und eckig */
+.select-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.select-wrap::after {
+  content: "▾";
+  position: absolute;
+  right: 1ch;
+  top: 0;
+  color: var(--dim);
+  pointer-events: none;
+}
+.tselect {
+  appearance: none;
+  max-width: 100%;
+  min-width: 30ch;
+  padding: 0 3ch 0 1ch;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--bright);
+  cursor: pointer;
+}
+.tselect:hover,
+.tselect:focus {
+  border-color: var(--accent);
+}
+.tselect option {
+  background: var(--bg);
+  color: var(--bright);
+}
+
+/* ---------- Übersicht: ASCII-Titel und Schnellüberblick ------------------ */
+
+/* Die Übersicht ist ein Container: Titel und oberes Raster reagieren auf
+   die Breite des Hauptbereichs, nicht auf die Fensterbreite. */
+.overview {
+  container: overview / inline-size;
+}
+.title-block {
+  margin-bottom: calc(12rem / 13);
+}
+.title-block > p {
+  margin-top: calc(4rem / 13);
+}
+.ascii-title {
+  margin: 0;
+  font: inherit; /* <pre> würde sonst eine eigene Schrift(grösse) nehmen */
+  line-height: 1.15; /* etwas dichter, damit die Buchstaben zusammenhängen */
+  color: var(--bright);
+  white-space: pre; /* nie umbrechen – sonst zerfällt die ASCII-Art */
+  overflow: hidden;
+}
+.title-compact {
+  display: none;
+}
+/* Zu schmal für die 50 Zeichen breite ASCII-Art → einzeilige Variante */
+@container overview (max-width: 56ch) {
+  .ascii-title {
+    display: none;
+  }
+  .title-compact {
+    display: block;
+  }
+}
+/* SYSTEM (breiter) und ÖFFENTLICHE IP nebeneinander, schmal untereinander */
+.top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: calc(12rem / 13) 2ch;
+  margin-bottom: calc(20rem / 13);
+}
+@container overview (max-width: 84ch) {
+  .top-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Kurze Labels ("IPv4") – schmalere Label-Spalte */
+.kv-compact .kv-row {
+  grid-template-columns: 7ch 3ch minmax(0, 1fr);
+}
+
+/* ---------- Aktionen ------------------------------------------------------- */
+
+.note {
+  margin: calc(8rem / 13) 0 calc(4rem / 13);
+}
+/* Tabellenzeilen: [ Button ] | Status/Tags | Befehl/Ablauf | Beschreibung.
+   --btn-w setzt actions.ts (längster Titel), damit alle Spalten untereinander stehen. */
+.action-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8rem / 13);
+  container-type: inline-size;
+}
+.action-row {
+  display: grid;
+  grid-template-columns: var(--btn-w, 28ch) 13ch minmax(0, 1fr);
+  column-gap: 2ch;
+  align-items: start;
+}
+.action-row > .tbtn {
+  text-align: left;
+}
+.action-flags {
+  white-space: pre;
+}
+.action-cmd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.seq-step {
+  white-space: nowrap;
+}
+.action-hint {
+  margin-bottom: calc(8rem / 13);
+}
+/* Normal: Beschreibung steht unter dem Befehl (gleiche Spalte).
+   Breites Fenster: Beschreibung als eigene vierte Spalte. */
+.action-desc {
+  grid-column: 3;
+}
+@container (min-width: 128ch) {
+  .action-row {
+    grid-template-columns: var(--btn-w, 28ch) 13ch 36ch minmax(0, 1fr);
+  }
+  .action-desc {
+    grid-column: 4;
+  }
+}
+.quick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+}
+
+/* ---------- Phase 2: Reiter, Tabellen, Kleinteile ------------------------- */
+
+.menu-sep {
+  margin: calc(6rem / 13) 1ch;
+  border-top: 1px solid var(--line);
+}
+
+/* Reiter: "[Ping] │ Traceroute │ DNS" */
+.ttabs {
+  margin-bottom: calc(12rem / 13);
+  white-space: pre;
+}
+.ttab {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  white-space: pre;
+  cursor: pointer;
+}
+.ttab.active {
+  color: var(--accent);
+}
+.ttab:hover,
+.ttab:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* Text-Tabelle: Spaltenbreiten setzt table() per gridTemplateColumns */
+.ttable {
+  display: flex;
+  flex-direction: column;
+}
+.trow {
+  display: grid;
+  column-gap: 2ch;
+}
+.thead {
+  color: var(--dim);
+}
+.cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cell.right {
+  text-align: right;
+}
+.tempty {
+  padding-top: calc(2rem / 13);
+}
+
+.accent-text {
+  color: var(--accent);
+}
+.spacer-line {
+  height: calc(8rem / 13);
+}
+.wrap {
+  white-space: normal;
+}
+.tinput-short {
+  width: 28ch;
+}
+
+/* Farbvorschau bei den Akzentfarben: Beschriftung in der jeweiligen Farbe */
+.tcheck.swatch,
+.tcheck.swatch .mark {
+  color: var(--swatch);
+}
+.tcheck.swatch:hover,
+.tcheck.swatch:focus-visible {
+  background: var(--swatch);
+}
+.tcheck.swatch:hover .mark,
+.tcheck.swatch:focus-visible .mark {
+  color: var(--bg);
+}
+.tcheck.swatch:hover {
+  color: var(--bg);
+}
+
+/* ---------- Ping: Anzahl-Auswahl und Latenz-Graph ------------------------- */
+
+/* [2] [4] [8] [16] [32] [∞] – gewählte Option invertiert */
+.tchoices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+}
+.tchoice {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  white-space: pre;
+  cursor: pointer;
+}
+.tchoice::before {
+  content: "[";
+}
+.tchoice::after {
+  content: "]";
+}
+.tchoice.selected,
+.tchoice:hover,
+.tchoice:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* Graph: Canvas (3 Textzeilen hoch) + Skala rechts daneben */
+.lgraph {
+  position: relative;
+  display: flex;
+  gap: 2ch;
+  align-self: stretch; /* volle Breite in der Werte-Spalte von kvRow */
+  min-width: 0;
+}
+.lgraph-canvas {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--lh) * 3);
+}
+.lgraph-axis {
+  flex: none;
+  white-space: pre;
+  color: var(--text);
+}
+.lgraph-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* ---------- Konsole -------------------------------------------------------- */
+
+.console {
+  grid-area: console;
+  /* oben Platz für den Titel in der Linie – sonst ragt er in den Hauptbereich */
+  margin: calc(var(--lh) / 2 + calc(4rem / 13)) 2ch calc(8rem / 13);
+  padding-bottom: calc(4rem / 13);
+}
+.console-body {
+  /* Höhe in Zeilen, einstellbar unter "Einstellungen" (--console-lines) */
+  height: calc(var(--lh) * var(--console-lines, 8));
+  overflow: auto;
+  color: var(--text);
+  user-select: text;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.console.collapsed {
+  padding: calc(6rem / 13) 1ch 0;
+}
+.console.collapsed .console-body {
+  display: none;
+}
+.line-cmd,
+.line-step {
+  color: var(--bright);
+}
+.line-cmd:not(:first-child) {
+  margin-top: var(--lh);
+}
+
+/* ---------- Dialog ---------------------------------------------------------- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--backdrop);
+}
+.dialog {
+  width: min(64ch, calc(100vw - 4ch));
+  padding: calc(14rem / 13) 2ch calc(10rem / 13);
+  background: var(--bg);
+  border-color: var(--text);
+}
+.dialog p {
+  margin-bottom: var(--lh);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2ch;
+}
+
+/* ---------- Scrollbalken: flach ------------------------------------------- */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--dim);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Kleine Fenster (Mindestgrösse 900×600): Konsole flacher */
+@media (max-height: 680px) {
+  .console-body {
+    height: calc(var(--lh) * min(var(--console-lines, 8), 5));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+}
+
+/* ---------- Phase 4a: Health, Monitor, LAN ---------------------------------- */
+
+/* Mini-Verlauf im Monitor: 1 Textzeile hoch */
+.lgraph-mini {
+  gap: 1ch;
+}
+.lgraph-mini .lgraph-canvas {
+  height: var(--lh);
+}
+.sb-monitor {
+  flex: none;
+}
+
+/* Health-Check: Status-Spalte fest breit, damit die Werte untereinander stehen */
+.health-line {
+  display: flex;
+  min-width: 0;
+}
+.health-tag {
+  flex: none;
+  width: 16ch;
+  white-space: pre;
+}
+.health-hint {
+  padding-left: 16ch;
+}
+
+/* Monitor */
+.monitor-table .trow {
+  align-items: center;
+}
+.monitor-target {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.monitor-log {
+  max-height: calc(var(--lh) * 10);
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+/* Health: Stufen-Titel sind länger ("6 Internet (ohne DNS)") */
+.health .kv-row {
+  grid-template-columns: 23ch 3ch minmax(0, 1fr);
+}
+.sb-msg {
+  padding-left: 2ch;
+}
+
+/* Buttons am Ende einer Tabellenzeile: nie umbrechen */
+.row-actions {
+  display: inline-flex;
+  gap: 1ch;
+  white-space: nowrap;
+}
+/* Zelle mit ... statt Umbruch mitten im Wort */
+.clip {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+.clip > * {
+  flex: none;
+}
+.clip > .value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Zelle mit zwei Zeilen (z. B. MAC und darunter IP) */
+.cell-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.trow + .trow:has(.cell-lines) {
+  margin-top: calc(4rem / 13);
+}
+
+/* ---------- Phase 4b: WLAN, Traffic, Verbindungen -------------------------- */
+
+/* Sortierbarer Tabellenkopf: Text-Button, gleiche Farbe wie der Kopf */
+.thsort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  white-space: pre;
+  cursor: pointer;
+}
+.thsort.active {
+  color: var(--text);
+}
+.thsort:hover,
+.thsort:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+.hbar {
+  white-space: pre;
+}
+/* Zellen ohne Umbruch, zu Langes mit … (ganzer Text im Tooltip) */
+.ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Klickbare SSID in der Netzliste: wie ein Wert, Hover invertiert */
+.pick {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bright);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pick:hover,
+.pick:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+.pick.hidden-ssid {
+  color: var(--dim);
+}
+/* Tabellen mit vielen Zeilen: Zeilen mittig ausrichten */
+.wifi-table .trow,
+.conn-table .trow,
+.chan-table .trow {
+  align-items: center;
+}
+.band-head {
+  color: var(--dim);
+  margin-top: calc(4rem / 13);
+}
+.band-head:first-child {
+  margin-top: 0;
+}
+/* Kanal-Belegung: Netze als eine Zeile mit … */
+.chan-table .trow {
+  column-gap: 1ch;
+}
+/* Verbindungen: kompakter Spaltenabstand, damit 900 px reichen */
+.conn-table .trow {
+  column-gap: 1ch;
+}
+.resolved {
+  color: var(--dim);
+}
+/* Zwei Graphen (Download/Upload) nebeneinander, schmal untereinander */
+.traffic {
+  container: traffic / inline-size;
+}
+.traffic-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: calc(12rem / 13) 2ch;
+}
+/* Nebeneinander nur bei sehr breitem Fenster – sonst wären die Graphen zu kurz */
+@container traffic (max-width: 170ch) {
+  .traffic-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.traffic-grid .kv-row {
+  grid-template-columns: 12ch 3ch minmax(0, 1fr);
+}
+/* Schreibgeschütztes Feld (SSID eines sichtbaren Netzes): ohne Unterlinie */
+.tinput[readonly] {
+  border-bottom-color: transparent;
+  color: var(--text);
+}
+/* Zweite Zeile (z. B. aufgelöster Name) nie breiter als die Spalte */
+.cell-lines > .ellipsis {
+  max-width: 100%;
+}
+
+/* ---------- Phase 4c: Werkzeuge, Befehlspalette, Kompaktmodus -------------- */
+
+/* Binärdarstellung: nie umbrechen (32 Bit + Punkte) */
+.bin {
+  white-space: pre;
+}
+.tinput-tiny {
+  width: 8ch;
+}
+/* Buttonreihe darf umbrechen (schmale Fenster) */
+.wrap-actions {
+  flex-wrap: wrap;
+  white-space: normal;
+  row-gap: calc(4rem / 13);
+}
+.panel-actions.row-actions {
+  display: flex;
+  gap: 1ch 2ch;
+}
+.tinput:disabled {
+  color: var(--dim);
+  border-bottom-style: dotted;
+}
+/* Dialogtexte dürfen Zeilenumbrüche enthalten (Zusammenfassung alt → neu) */
+.dialog p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Theme-Auswahl: (*) Name | Vorschauzeile in den Farben des Themes | Beschreibung */
+.theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4rem / 13);
+}
+.theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 2ch;
+}
+.theme-preview {
+  white-space: pre;
+  border: 1px solid;
+}
+.statusbar .sb-link {
+  color: var(--accent);
+  word-break: normal;
+}
+.sb-update {
+  flex: none;
+}
+
+/* Befehlspalette (Strg+K): Panel oben mittig, Trefferliste darunter */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--backdrop);
+}
+.palette {
+  position: absolute;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(84ch, calc(100vw - 4ch));
+  margin-top: 0;
+  padding: calc(14rem / 13) 2ch calc(8rem / 13);
+  background: var(--bg);
+  border-color: var(--text);
+}
+.palette-line {
+  display: flex;
+  white-space: pre;
+  margin-bottom: calc(8rem / 13);
+}
+.palette-input {
+  flex: 1;
+  width: auto;
+}
+.palette-list {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--lh) * 12);
+  overflow-y: auto;
+}
+.pal-item {
+  display: grid;
+  grid-template-columns: 14ch minmax(0, 1fr) auto;
+  column-gap: 1ch;
+  padding: 0 1ch;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.pal-cat {
+  color: var(--dim);
+  white-space: pre;
+}
+.pal-label {
+  color: var(--bright);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pal-hint {
+  color: var(--dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 40ch;
+}
+.pal-item.selected,
+.pal-item.selected .pal-cat,
+.pal-item.selected .pal-label,
+.pal-item.selected .pal-hint {
+  background: var(--accent);
+  color: var(--bg);
+}
+.palette-msg {
+  margin-top: calc(8rem / 13);
+  overflow-wrap: anywhere;
+}
+.palette-empty {
+  padding: 0 1ch;
+}
+.pal-hint.tag-err {
+  color: var(--err);
+}
+
+/* Kompaktmodus: nur Kopfzeile, Kompakt-Ansicht und Statusleiste */
+.compact-view {
+  display: none;
+}
+body.compact #app {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top"
+    "main"
+    "status";
+}
+body.compact .sidebar,
+body.compact .console,
+body.compact .hide-compact,
+body.compact .sb-left,
+body.compact .sb-monitor {
+  display: none;
+}
+body.compact .main {
+  padding: calc(2rem / 13) 1ch calc(4rem / 13);
+}
+body.compact .main > .view:not(.compact-view) {
+  display: none !important;
+}
+body.compact .compact-view {
+  display: block;
+}
+/* Mock im Browser: Fenstergrösse des Kompaktmodus als Kasten */
+body.compact-sim #app {
+  width: 380px;
+  height: 260px;
+  border: 1px solid var(--line);
+}
+.compact-view .panel {
+  padding-bottom: calc(4rem / 13);
+}
+.compact-ping {
+  display: grid;
+  grid-template-columns: 8ch 6ch minmax(0, 1fr);
+  column-gap: 1ch;
+  align-items: center;
+}
+.compact-ms {
+  text-align: right;
+  white-space: pre;
+}
+.compact-actions {
+  margin-top: calc(4rem / 13);
+}
