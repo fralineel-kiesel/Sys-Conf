@@ -12,7 +12,9 @@ import {
   sortPrograms,
   SOFTWARE_MAX_ROWS,
   speedText,
+  deviceName,
   usageKind,
+  usagePercent,
   USAGE_CRIT,
   USAGE_WARN,
   valText,
@@ -69,6 +71,11 @@ eq(usageKind(0.66), "ok", "66 % ok");
 eq(usageKind(0.9), "warn", "90 % gelb");
 eq(usageKind(0.949), "warn", "94.9 % gelb");
 eq(usageKind(0.95), "err", "95 % rot");
+eq(usagePercent(0.9495), 94, "94.95 % wird als 94 % gezeigt (passt zu gelb)");
+eq(usagePercent(0.95), 95, "95 % bleibt 95 %");
+eq(deviceName("HP", "HP EliteDesk 805 G6"), "HP EliteDesk 805 G6", "Hersteller nicht doppelt");
+eq(deviceName("LENOVO", "ThinkPad E14 Gen 5"), "LENOVO ThinkPad E14 Gen 5", "Hersteller davor");
+eq(deviceName(undefined, "EQ12"), "EQ12", "ohne Hersteller");
 eq([BATTERY_GOOD, BATTERY_WORN], [80, 60], "Schwellen Akku");
 eq(batteryRating(87).label, "Gut", "87 % gut");
 eq(batteryRating(80).label, "Gut", "80 % gut (Grenze)");

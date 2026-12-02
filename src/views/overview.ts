@@ -1,17 +1,30 @@
 // Modul „Übersicht“: Dashboard wie in docs/design/uebersicht-mockup.html.
-// Kopf: Hostname, Windows-Version, Admin-Status. Darunter Karten im Raster.
-// Echt befüllt sind in Etappe 0 nur die Netzwerk-Karte und der Admin-Status –
-// die übrigen Karten sind Platzhalter mit dem Hinweis, in welcher Etappe sie kommen.
+// Kopf: Hostname, Windows-Version, Admin-Status, darunter Modell und Seriennummer.
+// Karten im Raster: System, Temperaturen (Etappe 2), Netzwerk, Speicher, Akku (nur mit
+// Akku), Letzte Checks (Etappe 3).
+//
+// Die Übersicht öffnet sofort; jede Karte füllt sich einzeln, sobald ihre Daten da sind
+// (gemeinsamer Zwischenspeicher infostore.ts – dieselben Daten wie im Modul Infos).
+// Der Gesundheitsstatus der Laufwerke braucht PowerShell und wird hier darum nur auf
+// Klick geprüft (oder angezeigt, wenn der Reiter Laufwerke ihn schon geholt hat).
+import { fmtBytes, fmtNumber, fmtUptime, fmtWh } from "../format";
+import { info, type InfoKind } from "../infostore";
+import { activationLabel, batteryRating, deviceName, healthLabel, memoryTypeOf, ok, slotsText, usageKind, usagePercent, valText, windowsLabel } from "../infoutil";
+import type { Volume } from "../infotypes";
 import { MODULES } from "../modules";
 import { nav } from "../nav";
 import { ipv4Dns, ipv4Gateway, maskToPrefix } from "../netutil";
 import { onStateChange, primaryAdapter, state, wifiFor } from "../state";
-import { windowsLabel } from "../infoutil";
 import { askRestartAsAdmin } from "../ui/admin";
 import { h, replaceChildren } from "../ui/dom";
-import { adminBadge, copyable, kvRow, linkButton, pageHead, panel, statusText, tbutton } from "../ui/widgets";
+import { icon } from "../ui/icons";
+import { adminBadge, copyable, kvRow, linkButton, notSetBadge, pageHead, panel, progress, statusText, tbutton, valView } from "../ui/widgets";
+import { usageOf, volumeUsedText } from "./infos/drives";
 
 export { windowsLabel } from "../infoutil";
+
+/** Höchstens so viele weitere Laufwerke in der Speicher-Karte */
+const MAX_OTHER_VOLUMES = 3;
 
 /** Platzhalter-Karte im Raster: Titel + „Kommt in Etappe X“. */
 function placeholderCard(title: string, lines: string[], stage: number): HTMLElement {
@@ -20,16 +33,38 @@ function placeholderCard(title: string, lines: string[], stage: number): HTMLEle
   return p.el;
 }
 
-export function createOverview(): HTMLElement {
+/** Kartenzeile „lädt …“ bzw. Fehler, solange die Daten fehlen. */
+function pending(kind: InfoKind): HTMLElement {
+  const err = info.error(kind);
+  return err ? h("span", { class: "dim", title: err }, "nicht verfügbar") : h("span", { class: "dim" }, "lädt …");
+}
+
+export interface OverviewView {
+  el: HTMLElement;
+  activate(): void;
+  deactivate(): void;
+  /** „Aktualisieren“ (F5): Daten der Karten neu lesen */
+  refresh(): void;
+}
+
+/** `onReport`: Bericht-Dialog öffnen (fehlt er, ist der Button gesperrt). */
+export function createOverview(onReport?: () => void): OverviewView {
   const host = h("span", {}, "…");
   const sub = h("div", { class: "page-sub" });
-  const reportBtn = tbutton("Bericht exportieren …", { title: "Bericht-Export kommt in Etappe 1 (Modul Infos)" });
-  reportBtn.disabled = true;
+  const deviceLine = h("div", { class: "page-sub" });
+  const reportBtn = tbutton("Bericht exportieren …", { onclick: onReport, title: "Bericht über dieses Gerät als HTML oder Text" });
+  reportBtn.disabled = !onReport;
   const head = pageHead("laptop", host, [sub], [reportBtn]);
   // pageHead legt selbst ein .page-sub an – unseres ersetzt es (wird bei jeder Änderung neu befüllt)
-  head.querySelector(".page-sub")?.replaceWith(sub);
+  head.querySelector(".page-sub")?.replaceWith(sub, deviceLine);
+  const headIcon = head.querySelector(".page-icon") as HTMLElement;
 
-  // --- Netzwerk (echt) ---------------------------------------------------------------
+  const details = (tab: "system" | "hardware" | "drives" | "battery") => linkButton("Details →", () => nav.showInfo(tab), "Im Modul Infos öffnen");
+
+  // --- Karten -------------------------------------------------------------------------
+  const systemCard = panel("SYSTEM", { cls: "kv-split" });
+  const storageCard = panel("SPEICHER", { cls: "kv-split" });
+  const batteryCard = panel("AKKU", { cls: "kv-split" });
   const netCard = panel("NETZWERK", { cls: "kv-split" });
   const healthLink = linkButton("Netz-Health prüfen →", () => nav.startHealth(), "Health-Check im Modul Netz starten");
   const openNet = linkButton("Netz öffnen", () => nav.show("adapters"));
@@ -38,20 +73,22 @@ export function createOverview(): HTMLElement {
   const grid = h(
     "div",
     { class: "dash-grid" },
-    placeholderCard("SYSTEM", ["Prozessor, Arbeitsspeicher, RAM-Slots, Laufzeit und Aktivierung."], stageOf("infos")),
+    systemCard.el,
     placeholderCard("TEMPERATUREN", ["CPU-Paket und SSD mit Verlauf (Quelle: PawnIO, optional)."], stageOf("temps")),
     netCard.el,
-    placeholderCard("SPEICHER", ["Belegung der Laufwerke, SMART-Status und geschriebene Datenmenge."], stageOf("infos")),
-    placeholderCard("AKKU", ["Zustand in Prozent, Kapazität und Ladezyklen (nur Laptops)."], stageOf("infos")),
+    storageCard.el,
+    batteryCard.el,
     placeholderCard("LETZTE CHECKS", ["Ergebnis der letzten Diagnose mit Ampel und „Was tun“."], stageOf("checks")),
   );
+  // Ohne Akku entfällt die Karte – das Raster ordnet sich neu
+  batteryCard.el.hidden = true;
 
   const view = h("section", { class: "view overview", "data-view": "overview" }, head, grid);
 
-  const render = () => {
+  // --- Kopf -------------------------------------------------------------------------------
+  const renderHead = () => {
     host.textContent = state.hostname || "…";
     host.title = "Computername";
-    // Kopfzeile: Windows-Version und Admin-Status
     replaceChildren(
       sub,
       h("span", {}, windowsLabel(state.windows)),
@@ -66,16 +103,137 @@ export function createOverview(): HTMLElement {
             linkButton("Als Admin neu starten", () => void askRestartAsAdmin(), "Sys-Conf mit Administratorrechten neu starten"),
           ),
     );
+    const sys = info.get("system");
+    if (!sys) {
+      replaceChildren(deviceLine, h("span", { class: "dim" }, info.error("system") ? "Gerät: nicht verfügbar" : "Gerät wird ermittelt …"));
+      return;
+    }
+    const d = sys.device;
+    headIcon.replaceChildren(icon(d.portable ? "laptop" : "desktop", "dark"));
+    const model = deviceName(ok(d.manufacturer), ok(d.model));
+    replaceChildren(
+      deviceLine,
+      model ? copyable(model) : notSetBadge(d.model.s === "empty" ? d.model.raw : ""),
+      h("span", { class: "dim" }, "·"),
+      h("span", {}, "Seriennr."),
+      valView(d.serial),
+    );
+  };
 
-    // Netzwerk-Karte: primärer Adapter, IPv4, Gateway, DNS, Status
+  // --- System -------------------------------------------------------------------------------
+  const renderSystem = () => {
+    const hw = info.get("hardware");
+    const sys = info.get("system");
+    replaceChildren(systemCard.right, details("system"));
+    const rows: HTMLElement[] = [];
+    if (hw) {
+      const c = hw.cpu;
+      rows.push(kvRow("Prozessor", c.shortName ? h("span", { title: valText(c.name) }, c.shortName) : valView(c.name, { copy: false })));
+      const mods = ok(hw.memory.modules);
+      const kind = memoryTypeOf(mods);
+      const installed = ok(hw.memory.installed);
+      const used = ok(hw.memory.used);
+      const usable = ok(hw.memory.usable);
+      const ram = installed ? `${fmtBytes(installed)}${kind ? ` ${kind}` : ""}` : valText(hw.memory.installed);
+      const usedText = used !== undefined && usable ? ` · ${fmtNumber((used / usable) * 100)} % belegt` : "";
+      rows.push(kvRow("Arbeitsspeicher", h("span", {}, ram, h("span", { class: "dim" }, usedText))));
+      rows.push(kvRow("RAM-Slots", h("span", {}, slotsText(mods) ?? valText(hw.memory.modules))));
+    } else {
+      rows.push(kvRow("Prozessor", pending("hardware")), kvRow("Arbeitsspeicher", pending("hardware")));
+    }
+    if (sys) {
+      const w = sys.windows;
+      const up = h("span", {}, valText(w.uptimeSec, fmtUptime));
+      if (w.fastStartup) up.title = "Schnellstart ist an: Herunterfahren zählt nicht als Neustart.";
+      rows.push(kvRow("Laufzeit", up));
+      const act = w.activation.s === "ok" ? activationLabel(w.activation.v) : null;
+      rows.push(kvRow("Aktivierung", act ? statusText(act.kind, act.text) : valView(w.activation)));
+    } else {
+      rows.push(kvRow("Laufzeit", pending("system")), kvRow("Aktivierung", pending("system")));
+    }
+    replaceChildren(systemCard.body, ...rows);
+  };
+
+  // --- Speicher -------------------------------------------------------------------------------
+  const smallBar = (v: Volume) => {
+    const u = usageOf(v);
+    if (u === null) return null;
+    const k = usageKind(u);
+    return progress(u, { kind: k === "ok" ? undefined : k, label: `Belegung ${v.letter}` });
+  };
+  const renderStorage = () => {
+    replaceChildren(storageCard.right, details("drives"));
+    const st = info.get("storage");
+    if (!st) return replaceChildren(storageCard.body, kvRow("Systemlaufwerk", pending("storage")));
+    const vols = ok(st.volumes) ?? [];
+    const sys = vols.find((v) => v.system) ?? vols[0];
+    const rows: HTMLElement[] = [];
+    if (sys) {
+      const u = usageOf(sys);
+      rows.push(kvRow(`${sys.letter} (System)`, h("span", { class: u !== null && usageKind(u) !== "ok" ? `tag-${usageKind(u)}` : "" }, volumeUsedText(sys))));
+      const bar = smallBar(sys);
+      if (bar) rows.push(bar);
+      // Gesundheit: nur anzeigen, wenn bekannt – sonst auf Klick prüfen (PowerShell, nie automatisch)
+      const health = info.get("health");
+      let healthEl: HTMLElement;
+      if (health) {
+        const l = healthLabel(health.find((x) => x.index === sys.diskIndex)?.health);
+        healthEl = statusText(l.kind, l.text);
+      } else if (info.loading("health")) {
+        healthEl = h("span", { class: "dim" }, "wird geprüft …");
+      } else {
+        healthEl = linkButton(info.error("health") ? "erneut prüfen" : "prüfen", () => void info.load("health").catch(() => {}), "Gesundheitsstatus laut Windows abfragen (dauert einige Sekunden)");
+      }
+      rows.push(kvRow("Gesundheit", healthEl));
+    } else {
+      rows.push(kvRow("Systemlaufwerk", valView(st.volumes)));
+    }
+    const others = vols.filter((v) => v !== sys && v.kind !== "network" && v.kind !== "cdrom" && usageOf(v) !== null).slice(0, MAX_OTHER_VOLUMES);
+    for (const v of others) {
+      const label = ok(v.label);
+      const u = usageOf(v)!;
+      rows.push(
+        kvRow(
+          label ? `${v.letter} ${label}` : v.letter,
+          h("span", { class: usageKind(u) !== "ok" ? `tag-${usageKind(u)}` : "" }, `${volumeUsedText(v)} (${usagePercent(u)} %)`),
+        ),
+      );
+    }
+    replaceChildren(storageCard.body, ...rows);
+  };
+
+  // --- Akku -------------------------------------------------------------------------------------
+  const renderBattery = () => {
+    const present = info.get("batteryPresent");
+    batteryCard.el.hidden = present !== true;
+    if (!present) return;
+    replaceChildren(batteryCard.right, details("battery"));
+    const bi = info.get("battery");
+    const b = bi && ok(bi.batteries)?.[0];
+    if (!bi || !b) return replaceChildren(batteryCard.body, kvRow("Zustand", bi ? valView(bi.batteries) : pending("battery")));
+    const hl = ok(b.health);
+    const rows: HTMLElement[] = [];
+    if (hl) {
+      const r = batteryRating(hl.percent);
+      rows.push(kvRow("Zustand", h("span", { class: "big-value", title: `${r.label}: ${r.sentence}` }, `${fmtNumber(hl.percent)} %`)));
+      rows.push(progress(hl.percent / 100, { kind: r.kind === "ok" ? undefined : r.kind, label: "Akkuzustand" }));
+      rows.push(kvRow("Einordnung", statusText(r.kind, r.label)));
+    } else {
+      rows.push(kvRow("Zustand", valView(b.health)));
+    }
+    const full = ok(b.fullMwh);
+    const design = ok(b.designMwh);
+    rows.push(kvRow("Kapazität", h("span", {}, full && design ? `${fmtNumber(full / 1000, 1)} von ${fmtWh(design)}` : valText(b.fullMwh, fmtWh))));
+    rows.push(kvRow("Ladezyklen", h("span", { class: b.cycles.s === "ok" ? "" : "dim" }, b.cycles.s === "ok" ? fmtNumber(b.cycles.v) : "nicht gemeldet")));
+    replaceChildren(batteryCard.body, ...rows);
+  };
+
+  // --- Netzwerk (Etappe 0) ---------------------------------------------------------------------
+  const renderNet = () => {
     const a = primaryAdapter();
     replaceChildren(
       netCard.right,
-      state.loading && !state.adapters.length
-        ? statusText("off", "lädt …")
-        : a
-          ? statusText("ok", "Verbunden")
-          : statusText("err", "Kein Netz"),
+      state.loading && !state.adapters.length ? statusText("off", "lädt …") : a ? statusText("ok", "Verbunden") : statusText("err", "Kein Netz"),
     );
     const dash = () => h("span", { class: "dim" }, "–");
     if (!a) {
@@ -104,7 +262,45 @@ export function createOverview(): HTMLElement {
       h("div", { class: "card-foot row-actions" }, healthLink, openNet),
     );
   };
-  onStateChange(render);
-  render();
-  return view;
+
+  onStateChange(() => {
+    renderHead();
+    renderNet();
+  });
+  // Jede Karte zeichnet sich neu, sobald ihre Daten ankommen (einzeln, nicht alle auf einmal)
+  info.onChange((k) => {
+    if (k === "system") {
+      renderHead();
+      renderSystem();
+    } else if (k === "hardware") renderSystem();
+    else if (k === "storage" || k === "health") renderStorage();
+    else if (k === "battery" || k === "batteryPresent") renderBattery();
+  });
+  renderHead();
+  renderNet();
+  renderSystem();
+  renderStorage();
+  renderBattery();
+
+  /** Daten der Karten laden (oder aus dem Speicher). force = neu lesen. */
+  const load = (force: boolean) => {
+    const quiet = () => {};
+    info.load("system", force).catch(quiet);
+    info.load("hardware", force).catch(quiet);
+    info.load("storage", force).catch(quiet);
+    info
+      .load("batteryPresent", force)
+      .then((has) => (has ? info.load("battery", force) : undefined))
+      .catch(quiet);
+    // Gesundheit (PowerShell) nur neu holen, wenn sie schon einmal geholt wurde
+    if (force && info.get("health")) info.load("health", true).catch(quiet);
+  };
+
+  return {
+    el: view,
+    // Erst wenn die Übersicht sichtbar wird – und im nächsten Frame, damit das Fenster zuerst steht
+    activate: () => requestAnimationFrame(() => load(false)),
+    deactivate: () => {},
+    refresh: () => load(true),
+  };
 }

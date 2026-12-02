@@ -15,6 +15,8 @@ export const nav = {
   applyProfile: (_name: string): void => {},
   showToolsTab: (_tab: "subnet" | "profiles"): void => {},
   startHealth: (): void => {},
+  // Etappe 1: Modul Infos direkt auf einem Reiter öffnen (Übersicht „Details →“)
+  showInfo: (_tab: "system" | "hardware" | "drives" | "battery" | "software"): void => {},
 };
 
 /** Zum Ping-Test springen und dort `target` anpingen (z. B. aus dem LAN-Scanner). */

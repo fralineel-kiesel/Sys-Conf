@@ -40,6 +40,8 @@ pub struct Volume {
     pub kind: String,
     /// Netzlaufwerk: gespeicherter Pfad (\\server\freigabe), ohne Netzzugriff gelesen
     pub remote_path: Option<String>,
+    /// Nummer des physischen Laufwerks (für die Gesundheit des Systemlaufwerks in der Übersicht)
+    pub disk_index: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -125,6 +127,15 @@ pub fn clean_serial(raw: &str) -> String {
     val::clean(raw).trim_end_matches('.').trim().to_string()
 }
 
+/// Erstes physisches Laufwerk aus VOLUME_DISK_EXTENTS (NumberOfDiskExtents @0, erstes DiskNumber @8).
+pub fn first_disk_of_extents(buf: &[u8]) -> Option<u32> {
+    let n = u32::from_le_bytes(buf.get(0..4)?.try_into().ok()?);
+    if n == 0 {
+        return None;
+    }
+    Some(u32::from_le_bytes(buf.get(8..12)?.try_into().ok()?))
+}
+
 /// Ausgabe des Health-Skripts: Zeilen "DeviceId|HealthStatus".
 pub fn parse_health(text: &str) -> Vec<DiskHealth> {
     text.lines()
@@ -159,16 +170,17 @@ pub async fn info_disk_health() -> Result<Vec<DiskHealth>, String> {
 
 #[cfg(windows)]
 mod imp {
-    use super::{clean_serial, disk_kind, model_label, parse_device_descriptor, PhysicalDisk, Volume};
+    use super::{clean_serial, disk_kind, first_disk_of_extents, model_label, parse_device_descriptor, PhysicalDisk, Volume};
     use crate::val::{self, Val};
     use crate::winreg::{read_string, Root};
     use crate::winutil::{from_wide, wide, NoErrorDialogs, OwnedHandle};
     use std::ffi::c_void;
-    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, OPEN_EXISTING,
+    };
     use windows_sys::Win32::System::IO::DeviceIoControl;
     use windows_sys::Win32::System::Ioctl::{
-        IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, StorageDeviceProperty,
-        StorageDeviceSeekPenaltyProperty, STORAGE_PROPERTY_QUERY,
+        IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, StorageDeviceProperty, StorageDeviceSeekPenaltyProperty, STORAGE_PROPERTY_QUERY,
     };
 
     /// IOCTL mit Ausgabepuffer; gibt die gelesenen Bytes zurück.
@@ -235,6 +247,17 @@ mod imp {
         Ok(out)
     }
 
+    /// Auf welchem physischen Laufwerk liegt das Volume? (\\.\C: ohne Zugriffsrechte öffnen)
+    fn disk_of_volume(letter: &str) -> Option<u32> {
+        let path = wide(&format!(r"\\.\{letter}"));
+        // SAFETY: path ist nullterminiert; Handle wird über OwnedHandle geschlossen.
+        let h = unsafe {
+            CreateFileW(path.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, 0, std::ptr::null_mut())
+        };
+        let h = OwnedHandle::new(h)?;
+        first_disk_of_extents(&ioctl(&h, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, &[], 256)?)
+    }
+
     // Laufwerkstypen von GetDriveTypeW (winbase.h)
     const DRIVE_REMOVABLE: u32 = 2;
     const DRIVE_FIXED: u32 = 3;
@@ -278,6 +301,7 @@ mod imp {
                     free: Val::na(why),
                     kind: kind.into(),
                     remote_path,
+                    disk_index: None,
                     letter,
                 });
                 continue;
@@ -316,6 +340,7 @@ mod imp {
                 free: if space_ok { Val::ok(free) } else { Val::na(not_ready) },
                 kind: kind.into(),
                 remote_path: None,
+                disk_index: disk_of_volume(&letter),
                 letter,
             });
         }
@@ -396,6 +421,16 @@ mod tests {
         assert_eq!(model_label(None, None), None);
         assert_eq!(clean_serial("0025_3881_1234_5678."), "0025_3881_1234_5678");
         assert_eq!(clean_serial("  WD-WCC4E1234567  "), "WD-WCC4E1234567");
+    }
+
+    #[test]
+    fn volume_auf_laufwerk() {
+        let mut b = vec![0u8; 32];
+        b[0..4].copy_from_slice(&1u32.to_le_bytes());
+        b[8..12].copy_from_slice(&2u32.to_le_bytes());
+        assert_eq!(first_disk_of_extents(&b), Some(2));
+        assert_eq!(first_disk_of_extents(&[0u8; 32]), None, "keine Extents");
+        assert_eq!(first_disk_of_extents(&b[..10]), None, "abgeschnitten");
     }
 
     #[test]

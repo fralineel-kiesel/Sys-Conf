@@ -1,9 +1,9 @@
 // Infos → Laufwerke: physische Laufwerke (mit Gesundheit nach Windows) und Volumes.
 // Die Gesundheit kommt über einen eigenen, langsameren Befehl (PowerShell) und füllt
 // sich nach. Netzlaufwerke werden nie abgefragt (ein getrenntes kann minutenlang blockieren).
-import { fmtBytes, fmtNumber } from "../../format";
+import { fmtBytes } from "../../format";
 import { info } from "../../infostore";
-import { diskKindLabel, healthLabel, ok, usageKind, valText } from "../../infoutil";
+import { diskKindLabel, healthLabel, ok, usageKind, usagePercent, valText } from "../../infoutil";
 import type { PhysicalDisk, StorageInfo, Volume } from "../../infotypes";
 import { h, replaceChildren } from "../../ui/dom";
 import { badge, copyable, panel, progress, statusText, table, valView } from "../../ui/widgets";
@@ -37,7 +37,7 @@ export function volumeMeter(v: Volume): HTMLElement {
     "span",
     { class: "meter" },
     progress(u, { kind: kind === "ok" ? undefined : kind, label: `Belegung ${v.letter}` }),
-    h("span", { class: `meter-text${kind === "ok" ? "" : ` tag-${kind}`}` }, `${fmtNumber(u * 100)} %`),
+    h("span", { class: `meter-text${kind === "ok" ? "" : ` tag-${kind}`}` }, `${usagePercent(u)} %`),
   );
 }
 

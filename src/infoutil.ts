@@ -55,6 +55,18 @@ export function valTip<T>(v: Val<T> | null | undefined): string {
 export const USAGE_WARN = 0.9;
 export const USAGE_CRIT = 0.95;
 
+/** Belegung in ganzen Prozent – abgerundet, damit Zahl und Farbe zusammenpassen (94.9 % = „94 %“, gelb). */
+export function usagePercent(fraction: number): number {
+  return Math.floor(fraction * 100 + 1e-9);
+}
+
+/** "HP" + "HP EliteDesk 805" → "HP EliteDesk 805" (Hersteller nicht doppelt) */
+export function deviceName(manufacturer: string | undefined, model: string | undefined): string {
+  if (!model) return manufacturer ?? "";
+  if (!manufacturer || model.toLowerCase().startsWith(manufacturer.toLowerCase())) return model;
+  return `${manufacturer} ${model}`;
+}
+
 export function usageKind(fraction: number): "ok" | "warn" | "err" {
   if (fraction >= USAGE_CRIT) return "err";
   if (fraction >= USAGE_WARN) return "warn";

@@ -45,8 +45,9 @@ function main(): void {
   const net = createNet(() => noteLocation());
   netRef = net;
   const infos = createInfos();
+  const overview = createOverview();
   const views: Record<ModuleId, HTMLElement> = {
-    overview: createOverview(),
+    overview: overview.el,
     infos: infos.el,
     temps: createPlaceholder(MODULES[2]),
     net: net.el,
@@ -57,7 +58,8 @@ function main(): void {
   };
   // Module mit Timern: nur aktiv, solange sichtbar (das Netz-Modul reicht es an seine Bereiche weiter)
   // (Infos hat keine Timer – activate() lädt nur beim ersten Öffnen die Daten des Reiters)
-  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos };
+  // Übersicht: lädt die Daten ihrer Karten erst, wenn sie sichtbar wird
+  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview };
 
   /** „Aktualisieren“ (Toolbar, F5): im Modul Infos den offenen Reiter neu lesen, sonst Adapter usw. */
   async function reload(): Promise<void> {
@@ -65,6 +67,7 @@ function main(): void {
       infos.refresh();
       return;
     }
+    if (currentModule === "overview") overview.refresh();
     await refreshAll();
     status(state.error ? "Neu laden fehlgeschlagen" : "neu geladen", state.error ? "error" : "info");
   }
@@ -164,6 +167,10 @@ function main(): void {
     noteLocation();
   }
   nav.show = show;
+  nav.showInfo = (tab) => {
+    show("infos");
+    infos.show(tab);
+  };
 
   // --- Fenster-Chrome ----------------------------------------------------------------------
   const chrome = createChrome({

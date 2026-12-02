@@ -264,6 +264,8 @@ export async function infoStorage(): Promise<StorageInfo> {
     system,
     kind: "fixed" as const,
     remotePath: null,
+    // im Mock: C: auf Laufwerk 0, alles andere auf Laufwerk 1
+    diskIndex: system ? 0 : 1,
   });
   const netDrive = (letter: string, path: string) => ({
     letter,
@@ -274,6 +276,7 @@ export async function infoStorage(): Promise<StorageInfo> {
     system: false,
     kind: "network" as const,
     remotePath: path,
+    diskIndex: null,
   });
   const volumes = (() => {
     switch (scenario) {

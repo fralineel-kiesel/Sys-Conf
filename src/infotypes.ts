@@ -150,6 +150,8 @@ export interface Volume {
   system: boolean;
   kind: "fixed" | "removable" | "network" | "cdrom" | "ram";
   remotePath: string | null;
+  /** physisches Laufwerk (für die Gesundheit des Systemlaufwerks) */
+  diskIndex: number | null;
 }
 
 export interface StorageInfo {
