@@ -29,10 +29,16 @@
 //! * `smbios`   – SMBIOS-Rohtabelle selbst parsen (Gerät, BIOS, Mainboard, Gehäuse, RAM-Riegel)
 //! * `sysinfo`  – Reiter System (Gerät, Firmware, TPM, Windows, Aktivierung, Benutzer, Region)
 //! * `hwinfo`   – Reiter Hardware (Prozessor, Arbeitsspeicher, Grafik, Bildschirme)
+//! * `storage`  – Reiter Laufwerke (physische Laufwerke, Volumes; Netzlaufwerke nie abfragen)
+//! * `battery`  – Reiter Akku (Kapazitäten, Zyklen, Zustand)
+//! * `software` – Reiter Software (Uninstall-Schlüssel, Filter, Zusammenführen)
+//! * `ps`       – PowerShell als letzter Ausweg (nur feste Skripte, Zeitlimit)
 //! * `winutil`  – kleine Helfer für die Windows-API (UTF-16, Handles)
 
 mod actions;
 mod adapters;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod battery;
 mod config;
 mod connections;
 mod desktop;
@@ -46,13 +52,18 @@ mod lan;
 mod monitor;
 mod paths;
 mod porttest;
+mod ps;
 mod runner;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod software;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod smbios;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sysinfo;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod storage;
 mod system;
 mod tables;
 mod traffic;
@@ -310,6 +321,11 @@ pub fn run() {
             sysinfo::info_system,
             hwinfo::info_hardware,
             hwinfo::info_hardware_summary,
+            storage::info_storage,
+            storage::info_disk_health,
+            battery::info_battery,
+            battery::info_battery_present,
+            software::info_software,
         ])
         .build(tauri::generate_context!())
         .expect("Sys-Conf konnte nicht gestartet werden");
