@@ -1,19 +1,19 @@
 // Tests → Ping: Live-Statistik und ruhiger Latenz-Graph (fester Nullpunkt, Skala mit Hysterese).
-import { errorText } from "../../api";
-import { startCommand, type RunHandle } from "../../commands";
-import { explainFailure } from "../../messages";
-import { PingStats } from "../../ping";
-import { LatencyScale } from "../../pingscale";
-import { onStateChange, primaryAdapter } from "../../state";
-import { h, replaceChildren } from "../../ui/dom";
-import { createLatencyGraph } from "../../ui/latencygraph";
-import { status } from "../../ui/statusbar";
-import { choice, kvRow, panel, prompt, tag, tbutton } from "../../ui/widgets";
-import { nav } from "../../nav";
-import { registerCommand } from "../../registry";
-import { onSettingsChange, settings } from "../../settings";
-import { PING_COUNTS } from "../../types";
-import { validateTarget } from "../../validate";
+import { errorText } from "../../../api";
+import { startCommand, type RunHandle } from "../../../commands";
+import { explainFailure } from "../../../messages";
+import { PingStats } from "../../../ping";
+import { LatencyScale } from "../../../pingscale";
+import { onStateChange, primaryAdapter } from "../../../state";
+import { h, replaceChildren } from "../../../ui/dom";
+import { createLatencyGraph } from "../../../ui/latencygraph";
+import { status } from "../../../ui/statusbar";
+import { choice, kvRow, panel, prompt, tag, tbutton } from "../../../ui/widgets";
+import { nav } from "../../../nav";
+import { registerCommand } from "../../../registry";
+import { onSettingsChange, settings } from "../../../settings";
+import { PING_COUNTS } from "../../../types";
+import { validateTarget } from "../../../validate";
 
 /** "inf" = unbegrenzt (ping -t, bis Stop) */
 type Count = (typeof PING_COUNTS)[number] | "inf";
@@ -47,7 +47,7 @@ export function createPing(): HTMLElement {
     },
   );
 
-  const startBtn = tbutton("Start", { cls: "tbtn-wide" });
+  const startBtn = tbutton("Start", { primary: true });
   const quick = h("span", { class: "quick" });
 
   // Statistik als Textzeilen
@@ -60,7 +60,7 @@ export function createPing(): HTMLElement {
   const pingPanel = panel(
     "PING",
     {},
-    kvRow("Ziel", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), input)),
+    kvRow("Ziel", h("span", { class: "input-wrap" }, input)),
     kvRow("Anzahl", countChoice.el),
     kvRow("Schnellwahl", quick),
     h("div", { class: "panel-actions" }, startBtn),
@@ -228,7 +228,7 @@ export function createPing(): HTMLElement {
       updateHeading();
     }
     lastDefault = settings.pingTarget;
-    renderGraph(); // Akzentfarbe könnte sich geändert haben
+    renderGraph(); // Schriftgrösse könnte sich geändert haben
   });
 
   // Andere Ansichten (LAN-Scanner) können hierher springen und ein Ziel anpingen

@@ -4,10 +4,10 @@
 // Die Live-Messung läuft, solange die Seite offen ist (egal welcher Reiter),
 // und stoppt beim Verlassen. Die Auto-Aktualisierung der Verbindungen läuft
 // nur, solange deren Reiter sichtbar ist.
-import { nav } from "../nav";
-import { registerCommands } from "../registry";
-import { h, prefs } from "../ui/dom";
-import { tabs } from "../ui/widgets";
+import { nav } from "../../nav";
+import { registerCommands } from "../../registry";
+import { h, prefs } from "../../ui/dom";
+import { tabs } from "../../ui/widgets";
 import { createConnections } from "./traffic/connections";
 import { createLive } from "./traffic/live";
 
@@ -41,7 +41,7 @@ export function createTraffic(): TrafficView {
     if (pageActive && id === "conns") conns.activate();
     else conns.deactivate();
   };
-  const bar = tabs(TABS, tab, show);
+  const bar = tabs(TABS, tab, show, { small: true });
   registerCommands(
     TABS.map((t) => ({
       id: `tab.traffic.${t.value}`,

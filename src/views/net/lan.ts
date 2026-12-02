@@ -4,19 +4,19 @@
 // Sicherheit: Es gibt kein freies Feld für IP-Bereiche. Gewählt wird nur ein
 // eigener Adapter + eigene Adresse; das Subnetz bestimmt und prüft das Backend
 // (privat/Link-Local, max. /22).
-import { backend, errorText } from "../api";
-import { logToConsole } from "../commands";
-import { config, onConfigChange, updateConfig } from "../config";
-import { events } from "../events";
-import { nav, pingHost } from "../nav";
-import { registerCommand, registerCommands } from "../registry";
-import { compareIp, hostCount, ipv4Gateway, isIpv4, isRandomMac, maskToPrefix, networkOf, normalizeMac, scanBlockReason } from "../netutil";
-import { onStateChange, primaryAdapter, state } from "../state";
-import type { LanHost, WolDevice } from "../types";
-import { h, prefs, replaceChildren } from "../ui/dom";
-import { confirmDialog } from "../ui/modal";
-import { status } from "../ui/statusbar";
-import { bar, choice, copyable, kvRow, panel, prompt, table, tabs, tag, tbutton } from "../ui/widgets";
+import { backend, errorText } from "../../api";
+import { logToConsole } from "../../commands";
+import { config, onConfigChange, updateConfig } from "../../config";
+import { events } from "../../events";
+import { nav, pingHost } from "../../nav";
+import { registerCommand, registerCommands } from "../../registry";
+import { compareIp, hostCount, ipv4Gateway, isIpv4, isRandomMac, maskToPrefix, networkOf, normalizeMac, scanBlockReason } from "../../netutil";
+import { onStateChange, primaryAdapter, state } from "../../state";
+import type { LanHost, WolDevice } from "../../types";
+import { h, prefs, replaceChildren } from "../../ui/dom";
+import { confirmDialog } from "../../ui/modal";
+import { status } from "../../ui/statusbar";
+import { bar, choice, copyable, kvRow, panel, prompt, table, tabs, tag, tbutton } from "../../ui/widgets";
 
 type TabId = "scan" | "wol";
 type SortKey = "ip" | "name" | "latency";
@@ -117,7 +117,7 @@ export function createLan(): LanView {
   });
 
   // --- Scanner ---------------------------------------------------------------
-  const scanBtn = tbutton("Scan starten", { cls: "tbtn-wide" });
+  const scanBtn = tbutton("Scan starten", { primary: true });
   const progressText = h("span", { class: "dim" }, "–");
   const progressBar = h("span", {});
   const scanPanel = panel(
@@ -158,7 +158,7 @@ export function createLan(): LanView {
   const hostsPanel = panel(
     "GERÄTE",
     { right: [hostsCount] },
-    kvRow("Filter", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), filterInput)),
+    kvRow("Filter", h("span", { class: "input-wrap" }, filterInput)),
     kvRow("Sortierung", sortChoice.el),
     h("div", { class: "spacer-line" }),
     hostsBody,
@@ -349,14 +349,14 @@ export function createLan(): LanView {
   const fIp = h("input", { class: "tinput tinput-short", type: "text", spellcheck: "false", placeholder: "optional, für den Ping-Check", "aria-label": "IP-Adresse" });
   const fNote = h("input", { class: "tinput", type: "text", maxlength: "120", spellcheck: "false", placeholder: "optional", "aria-label": "Notiz" });
   const fMsg = h("span", { class: "dim" });
-  const saveBtn = tbutton("Speichern");
+  const saveBtn = tbutton("Speichern", { primary: true });
   const formPanel = panel(
     "GERÄT",
     {},
-    kvRow("Name", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), fName)),
-    kvRow("MAC-Adresse", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), fMac)),
-    kvRow("IP-Adresse", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), fIp)),
-    kvRow("Notiz", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), fNote)),
+    kvRow("Name", h("span", { class: "input-wrap" }, fName)),
+    kvRow("MAC-Adresse", h("span", { class: "input-wrap" }, fMac)),
+    kvRow("IP-Adresse", h("span", { class: "input-wrap" }, fIp)),
+    kvRow("Notiz", h("span", { class: "input-wrap" }, fNote)),
     h("p", { class: "dim note" }, "MAC-Formate: AA-BB-CC-DD-EE-FF, AA:BB:CC:DD:EE:FF oder AABBCCDDEEFF"),
     h("div", { class: "panel-actions quick" }, saveBtn, tbutton("Abbrechen", { onclick: () => closeForm() }), fMsg),
   );
@@ -414,7 +414,7 @@ export function createLan(): LanView {
           },
         ],
         devices,
-        "noch keine Geräte – [ Neues Gerät ] oder im Scanner bei einem Gerät [ WoL ] klicken",
+        "noch keine Geräte – „Neues Gerät“ oder im Scanner bei einem Gerät „WoL“ klicken",
       ),
     );
   }
@@ -567,7 +567,7 @@ export function createLan(): LanView {
     { value: "scan", label: "Scanner" },
     { value: "wol", label: "Wake-on-LAN" },
   ];
-  const tabBar = tabs(TABS, tab, show);
+  const tabBar = tabs(TABS, tab, show, { small: true });
   registerCommands(
     TABS.map((t) => ({
       id: `tab.lan.${t.value}`,

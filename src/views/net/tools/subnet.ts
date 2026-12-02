@@ -1,11 +1,11 @@
 // Werkzeuge → Subnetz: Subnetz-Rechner, Subnetting und „Liegt IP X im Netz Y?“.
 // Rechnet komplett im Frontend (offline), Logik in src/subnet.ts (getestet).
-import { ipToInt, maskToPrefix } from "../../netutil";
-import { onStateChange, sortedAdapters, state } from "../../state";
-import { calc, inNet, ip, parseInput, splitByCount, splitByHosts, toBinary, type SplitResult } from "../../subnet";
-import { h, replaceChildren, type Child } from "../../ui/dom";
-import { status } from "../../ui/statusbar";
-import { choice, copyable, kvRow, panel, prompt, table, tag, tbutton } from "../../ui/widgets";
+import { ipToInt, maskToPrefix } from "../../../netutil";
+import { onStateChange, sortedAdapters, state } from "../../../state";
+import { calc, inNet, ip, parseInput, splitByCount, splitByHosts, toBinary, type SplitResult } from "../../../subnet";
+import { h, replaceChildren, type Child } from "../../../ui/dom";
+import { status } from "../../../ui/statusbar";
+import { choice, copyable, kvRow, panel, prompt, table, tag, tbutton } from "../../../ui/widgets";
 
 const COUNTS = [2, 4, 8, 16, 32, 64, 128, 256];
 const fmt = (n: number) => n.toLocaleString("de-CH");
@@ -55,7 +55,7 @@ export function createSubnet(): SubnetView {
       autocomplete: "off",
       "aria-label": label,
     });
-  const field = (el: HTMLInputElement) => h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), el);
+  const field = (el: HTMLInputElement) => h("span", { class: "input-wrap" }, el);
 
   const addrIn = input("192.168.10.55/24", "z. B. 192.168.10.55/24", "IPv4-Adresse mit Präfix");
   const maskIn = input("", "optional, z. B. /24", "Subnetzmaske (255.255.255.0 oder /24)", true);

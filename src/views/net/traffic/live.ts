@@ -5,15 +5,15 @@
 // (start/stop aus views/traffic.ts). Die Raten rechnet das Backend aus den
 // Byte-Zählern von Windows (GetIfTable2); Zähler-Resets liefern dort `null`
 // und erzeugen hier eine Lücke statt einer Riesenspitze.
-import { backend, errorText } from "../../api";
-import { TrafficScale } from "../../pingscale";
-import { primaryAdapter } from "../../state";
-import { fmtBytes, fmtDuration, fmtLink, fmtMByteRate, fmtMbit } from "../../traffic";
-import type { IfTraffic, TrafficSample } from "../../types";
-import { h, prefs, replaceChildren } from "../../ui/dom";
-import { createLatencyGraph, type LatencyGraph } from "../../ui/latencygraph";
-import { status } from "../../ui/statusbar";
-import { checkbox, kvRow, panel, prompt, tag, tbutton } from "../../ui/widgets";
+import { backend, errorText } from "../../../api";
+import { TrafficScale } from "../../../pingscale";
+import { primaryAdapter } from "../../../state";
+import { fmtBytes, fmtDuration, fmtLink, fmtMByteRate, fmtMbit } from "../../../traffic";
+import type { IfTraffic, TrafficSample } from "../../../types";
+import { h, prefs, replaceChildren } from "../../../ui/dom";
+import { createLatencyGraph, type LatencyGraph } from "../../../ui/latencygraph";
+import { status } from "../../../ui/statusbar";
+import { checkbox, kvRow, panel, prompt, tag, tbutton } from "../../../ui/widgets";
 
 const INTERVAL_MS = 1000;
 /** So viele Messungen merken (mehr als jeder Graph breit ist) */

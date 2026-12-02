@@ -4,7 +4,7 @@ import type { WifiBss, WifiNetwork, WifiSecurity } from "./types";
 
 /** Hinweis, wenn die Netzliste leer ist oder SSIDs fehlen (gleicher Text wie wifi.rs) */
 export const NAMES_HIDDEN_HINT =
-  "Windows blendet WLAN-Namen aus, wenn die Standortdienste aus sind: Einstellungen > Datenschutz & Sicherheit > Standort.";
+  "Windows blendet WLAN-Namen aus, wenn die Standortdienste aus sind: Windows 11: Einstellungen → Datenschutz und Sicherheit → Standort, Windows 10: Einstellungen → Datenschutz → Position.";
 
 /** Textbalken für das Signal: [#####-----] */
 export function hashBarText(fraction: number, width = 10): string {

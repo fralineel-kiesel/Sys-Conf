@@ -1,8 +1,8 @@
 // Ansicht "Tests": Reiter für Ping, Traceroute, DNS, Port-Test, Health-Check und Monitor.
-import { nav } from "../nav";
-import { registerCommands } from "../registry";
-import { h, prefs } from "../ui/dom";
-import { tabs } from "../ui/widgets";
+import { nav } from "../../nav";
+import { registerCommands } from "../../registry";
+import { h, prefs } from "../../ui/dom";
+import { tabs } from "../../ui/widgets";
 import { createDns } from "./tests/dns";
 import { createHealth } from "./tests/health";
 import { createMonitor } from "./tests/monitor";
@@ -47,7 +47,7 @@ export function createTests(): TestsView {
     bar.set(id);
     prefs.set("testsTab", id);
   };
-  const bar = tabs(TABS, current, show);
+  const bar = tabs(TABS, current, show, { small: true });
 
   const el = h("section", { class: "view", "data-view": "tests" }, bar.el, ...Object.values(views));
   show(current);

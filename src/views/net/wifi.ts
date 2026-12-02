@@ -11,15 +11,15 @@
 // * Das Feld zeigt das Passwort beim Tippen absichtlich an (type="text") –
 //   so sieht man Tippfehler. spellcheck/autocomplete sind aus, damit der
 //   Browser-Teil des WebViews nichts davon speichert oder prüft.
-import { backend, errorText } from "../api";
-import { logToConsole } from "../commands";
-import { refreshAll, state } from "../state";
-import type { WifiConnectRequest, WifiInfo, WifiNetwork, WifiProfile, WifiScanResult, WifiSecurity } from "../types";
-import { h, prefs, replaceChildren } from "../ui/dom";
-import { createLatencyGraph } from "../ui/latencygraph";
-import { confirmDialog } from "../ui/modal";
-import { status } from "../ui/statusbar";
-import { copyable, hashBar, kvRow, panel, prompt, radio, table, tag, tbutton } from "../ui/widgets";
+import { backend, errorText } from "../../api";
+import { logToConsole } from "../../commands";
+import { refreshAll, state } from "../../state";
+import type { WifiConnectRequest, WifiInfo, WifiNetwork, WifiProfile, WifiScanResult, WifiSecurity } from "../../types";
+import { h, prefs, replaceChildren } from "../../ui/dom";
+import { createLatencyGraph } from "../../ui/latencygraph";
+import { confirmDialog } from "../../ui/modal";
+import { status } from "../../ui/statusbar";
+import { copyable, hashBar, kvRow, panel, prompt, radio, table, tag, tbutton } from "../../ui/widgets";
 import {
   channelUsage,
   connectBlocked,
@@ -28,7 +28,7 @@ import {
   securityLabel,
   ssidLabel,
   ssidProblem,
-} from "../wifiutil";
+} from "../../wifiutil";
 
 /** Aktualisierung der Verbindung */
 const POLL_MS = 2000;
@@ -136,12 +136,12 @@ export function createWifi(): WifiView {
       renderForm();
     },
   );
-  const ssidRow = kvRow("SSID", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), fSsid));
+  const ssidRow = kvRow("SSID", h("span", { class: "input-wrap" }, fSsid));
   const secRow = kvRow("Sicherheit", secCell);
-  const passRow = kvRow("Passwort", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), fPass));
+  const passRow = kvRow("Passwort", h("span", { class: "input-wrap" }, fPass));
   const formNote = h("div", {});
   const fMsg = h("span", { class: "dim" });
-  const connectBtn = tbutton("Verbinden", { onclick: () => void submit() });
+  const connectBtn = tbutton("Verbinden", { primary: true, onclick: () => void submit() });
   const savedBtn = tbutton("Mit gespeichertem Profil verbinden", {
     onclick: () => target && void connectProfile(target.ssid, true),
   });
@@ -283,7 +283,7 @@ export function createWifi(): WifiView {
           { class: "wrap note" },
           loadError
             ? h("span", { class: "tag-err" }, loadError)
-            : h("span", {}, "Kein WLAN-Adapter gefunden – oder der Dienst „WLAN-AutoKonfiguration“ läuft nicht. ", h("span", { class: "dim" }, "Kabelverbindungen stehen in der Übersicht (F1).")),
+            : h("span", {}, "Kein WLAN-Adapter gefunden – oder der Dienst „WLAN-AutoKonfiguration“ läuft nicht. ", h("span", { class: "dim" }, "Kabelverbindungen stehen unter Netz → Adapter (F1).")),
         ),
       );
       return;
@@ -402,7 +402,7 @@ export function createWifi(): WifiView {
     const own = current?.connected ? { channel: current.channel, band: current.band } : null;
     const bss = scan?.bss ?? [];
     if (bss.length === 0) {
-      replaceChildren(chanBody, h("span", { class: "dim" }, scan ? "keine Access Points bekannt – [ Scannen ]" : "lade …"));
+      replaceChildren(chanBody, h("span", { class: "dim" }, scan ? "keine Access Points bekannt – „Scannen“" : "lade …"));
       return;
     }
     const usage = channelUsage(bss, own);

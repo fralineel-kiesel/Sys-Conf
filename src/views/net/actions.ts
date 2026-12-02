@@ -1,24 +1,21 @@
 // Ansicht "Aktionen" (F2): Netzwerk-Befehle und Abläufe, gruppiert in Panels.
 //
 // Jede Aktion ist eine Tabellenzeile in festen Spalten:
-//   [ Button ] | Status/Tags | Befehl bzw. Ablauf | Beschreibung
+//   Button | Status/Tags | Befehl bzw. Ablauf | Beschreibung
 // Ausgeführt wird im Backend nur, was zur Aktions-ID gehört (actions.rs).
-import { ACTIONS, GROUPS, type ActionDef, type ActionStep } from "../actions";
-import { errorText } from "../api";
-import { startAction, type RunHandle } from "../commands";
-import { explainActionFailure } from "../messages";
-import { nav } from "../nav";
-import { registerCommands } from "../registry";
-import { onStateChange, refreshAll, setState, state } from "../state";
-import { askRestartAsAdmin } from "../ui/admin";
-import { h, replaceChildren, type Child } from "../ui/dom";
-import { confirmDialog } from "../ui/modal";
-import { status } from "../ui/statusbar";
-import { kvRow, panel, prompt, tag, tbutton } from "../ui/widgets";
+import { ACTIONS, GROUPS, type ActionDef, type ActionStep } from "../../actions";
+import { errorText } from "../../api";
+import { startAction, type RunHandle } from "../../commands";
+import { explainActionFailure } from "../../messages";
+import { nav } from "../../nav";
+import { registerCommands } from "../../registry";
+import { onStateChange, refreshAll, setState, state } from "../../state";
+import { askRestartAsAdmin } from "../../ui/admin";
+import { h, replaceChildren, type Child } from "../../ui/dom";
+import { confirmDialog } from "../../ui/modal";
+import { status } from "../../ui/statusbar";
+import { adminBadge, dangerBadge, kvRow, panel, prompt, statusText, tag, tbutton } from "../../ui/widgets";
 
-// Alle Buttons gleich breit (über alle Panels), damit die Spalten exakt
-// untereinander stehen – Text wird mit Leerzeichen aufgefüllt.
-const LABEL_WIDTH = Math.max(...ACTIONS.map((a) => a.title.length), "Abbrechen".length);
 
 interface Row {
   def: ActionDef;
@@ -48,11 +45,9 @@ export function createActions(): HTMLElement {
   const adminNote = h(
     "div",
     { class: "note" },
-    tag("[!]", "err"),
-    " Sys-Conf läuft als ",
-    h("span", { class: "plain" }, "[USER]"),
-    ". Aktionen mit [ADMIN] sind gesperrt (Admin nötig).  ",
-    tbutton("Als Administrator neu starten", { onclick: () => void askRestartAsAdmin() }),
+    statusText("warn", "Sys-Conf läuft ohne Administratorrechte."),
+    h("span", { class: "row-actions" }, "Aktionen mit", adminBadge(), "sind gesperrt."),
+    tbutton("Als Administrator neu starten", { small: true, icon: "shield", onclick: () => void askRestartAsAdmin() }),
   );
 
   const targetPanel = panel(
@@ -62,8 +57,8 @@ export function createActions(): HTMLElement {
     kvRow("Gilt für", h("span", { class: "dim" }, "IP / DHCP und Adapter – alles andere wirkt systemweit")),
     kvRow(
       "Legende",
-      h("span", {}, "[ADMIN] ", h("span", { class: "dim" }, "Administratorrechte nötig   "), tag("[!]", "err"),
-        h("span", { class: "dim" }, " unterbricht/ändert das Netz, mit Bestätigung")),
+      h("span", { class: "row-actions wrap-actions" }, adminBadge(), h("span", { class: "dim" }, "Administratorrechte nötig"), dangerBadge(),
+        h("span", { class: "dim" }, "unterbricht/ändert das Netz, mit Bestätigung")),
     ),
     adminNote,
   );
@@ -72,21 +67,21 @@ export function createActions(): HTMLElement {
   const adapterHint = h("p", { class: "dim action-hint" }, "Wähle oben einen konkreten Adapter (nicht „Alle Adapter“).");
   const repairWarn = h(
     "p",
-    { class: "action-hint" },
-    tag("[!]", "err"),
+    { class: "action-hint note" },
+    dangerBadge(),
     " Ändert Netzwerkeinstellungen. Nur verwenden, wenn sonst nichts hilft – danach ist ein Neustart von Windows nötig.",
   );
   const rebootNote = h(
     "p",
-    { class: "action-hint" },
-    tag("[NEUSTART ERFORDERLICH]", "err"),
+    { class: "action-hint note" },
+    tag("[NEUSTART ERFORDERLICH]", "warn"),
     " Windows neu starten, damit die Änderung wirkt.",
   );
   rebootNote.hidden = true;
 
   // --- Zeilen aufbauen ----------------------------------------------------
   const rows: Row[] = ACTIONS.map((def) => {
-    const btn = tbutton(def.title.padEnd(LABEL_WIDTH), { onclick: () => void onButton(def) });
+    const btn = tbutton(def.title, { onclick: () => void onButton(def) });
     const flags = h("span", { class: "action-flags" });
     const cmd = h("span", { class: "action-cmd" });
     return { def, btn, flags, cmd };
@@ -112,7 +107,6 @@ export function createActions(): HTMLElement {
     prompt("ipconfig | arp | nbtstat | netsh").el,
     h("div", { class: "stack" }, targetPanel.el, ...panels),
   );
-  view.style.setProperty("--btn-w", `${LABEL_WIDTH + 4}ch`); // + "[ " und " ]"
 
   // --- Darstellung --------------------------------------------------------
   const renderSelect = () => {
@@ -156,7 +150,7 @@ export function createActions(): HTMLElement {
     const locked = def.admin && !state.isAdmin;
     const noAdapter = def.adapter === "required" && !select.value;
 
-    btn.textContent = (isRunning ? "Abbrechen" : def.title).padEnd(LABEL_WIDTH);
+    btn.textContent = isRunning ? "Abbrechen" : def.title;
     // Gesperrt (kein Admin): klickbar, bietet Neustart an. Belegt/kein Adapter: gedimmt mit [x].
     btn.disabled = !isRunning && (state.busy || noAdapter);
     btn.classList.toggle("locked", locked && !isRunning);
@@ -165,11 +159,11 @@ export function createActions(): HTMLElement {
       const progress = running.total > 1 ? ` ${Math.max(running.step, 1)}/${running.total}` : " …";
       replaceChildren(flags, tag(`läuft${progress}`, "ok"));
     } else if (locked) {
-      replaceChildren(flags, h("span", { class: "dim" }, "(Admin nötig)"));
+      replaceChildren(flags, h("span", { class: "dim" }, "Admin nötig"));
     } else if (btn.disabled) {
-      replaceChildren(flags, h("span", { class: "dim" }, "[x]"));
+      replaceChildren(flags, h("span", { class: "dim" }, "gesperrt"));
     } else {
-      replaceChildren(flags, def.admin ? tag("[ADMIN]") : null, def.admin && def.danger ? " " : null, def.danger ? tag("[!]", "err") : null);
+      replaceChildren(flags, def.admin ? adminBadge() : null, def.danger ? dangerBadge() : null);
     }
 
     btn.title = isRunning
@@ -207,7 +201,7 @@ export function createActions(): HTMLElement {
       id: `action.${def.id}`,
       title: def.title,
       category: "AKTION" as const,
-      hint: [def.admin ? "[ADMIN]" : "", def.danger ? "[!]" : ""].filter(Boolean).join(" "),
+      hint: [def.admin ? "Admin" : "", def.danger ? "ändert das Netz" : ""].filter(Boolean).join(" "),
       keywords: `${def.description} ${def.steps.map((s) => s.cmd ?? s.short).join(" ")}`,
       run: () => {
         nav.show("actions");

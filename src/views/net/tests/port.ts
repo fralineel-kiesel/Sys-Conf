@@ -1,11 +1,11 @@
 // Tests → Port: TCP-Ports auf einem Host prüfen (offen / geschlossen / gefiltert).
-import { backend, errorText } from "../../api";
-import { logToConsole } from "../../commands";
-import type { PortResult, PortTestResponse } from "../../types";
-import { h, replaceChildren } from "../../ui/dom";
-import { status } from "../../ui/statusbar";
-import { copyable, kvRow, panel, prompt, radio, table, tag, tbutton } from "../../ui/widgets";
-import { validateTarget } from "../../validate";
+import { backend, errorText } from "../../../api";
+import { logToConsole } from "../../../commands";
+import type { PortResult, PortTestResponse } from "../../../types";
+import { h, replaceChildren } from "../../../ui/dom";
+import { status } from "../../../ui/statusbar";
+import { copyable, kvRow, panel, prompt, radio, table, tag, tbutton } from "../../../ui/widgets";
+import { validateTarget } from "../../../validate";
 
 const MAX_PORTS = 32;
 
@@ -90,14 +90,14 @@ export function createPort(): HTMLElement {
       }),
     ),
   );
-  const testBtn = tbutton("Testen");
+  const testBtn = tbutton("Testen", { primary: true });
   const resultBody = h("div", {}, h("span", { class: "dim" }, "noch kein Test"));
 
   const formPanel = panel(
     "PORT-TEST",
     {},
-    kvRow("Host", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), hostInput)),
-    kvRow("Ports", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), portsInput)),
+    kvRow("Host", h("span", { class: "input-wrap" }, hostInput)),
+    kvRow("Ports", h("span", { class: "input-wrap" }, portsInput)),
     kvRow("Schnellwahl", presets),
     kvRow("Wartezeit", timeoutRadio),
     h("div", { class: "panel-actions" }, testBtn),

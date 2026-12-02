@@ -1,11 +1,11 @@
 // Tests → Monitor: mehrere Ziele dauerhaft anpingen (läuft im Backend weiter,
 // auch wenn man die Seite wechselt). Ziele + Intervall stehen in config.json.
-import { backend, errorText } from "../../api";
-import { config, onConfigChange, updateConfig } from "../../config";
-import { events } from "../../events";
-import { ipv4Dns, ipv4Gateway } from "../../netutil";
-import { LatencyScale } from "../../pingscale";
-import { onStateChange, primaryAdapter } from "../../state";
+import { backend, errorText } from "../../../api";
+import { config, onConfigChange, updateConfig } from "../../../config";
+import { events } from "../../../events";
+import { ipv4Dns, ipv4Gateway } from "../../../netutil";
+import { LatencyScale } from "../../../pingscale";
+import { onStateChange, primaryAdapter } from "../../../state";
 import {
   MAX_MONITOR_TARGETS,
   MONITOR_INTERVALS,
@@ -13,12 +13,12 @@ import {
   type MonitorTarget,
   type MonitorTargetView,
   type MonitorUpdate,
-} from "../../types";
-import { copyText, h, replaceChildren } from "../../ui/dom";
-import { createLatencyGraph, type LatencyGraph } from "../../ui/latencygraph";
-import { setMonitorSummary, status } from "../../ui/statusbar";
-import { choice, kvRow, panel, prompt, tag, tbutton } from "../../ui/widgets";
-import { validateTarget } from "../../validate";
+} from "../../../types";
+import { copyText, h, replaceChildren } from "../../../ui/dom";
+import { createLatencyGraph, type LatencyGraph } from "../../../ui/latencygraph";
+import { setMonitorSummary, status } from "../../../ui/statusbar";
+import { choice, kvRow, panel, prompt, tag, tbutton } from "../../../ui/widgets";
+import { validateTarget } from "../../../validate";
 
 const MAX_LOG = 500;
 /** Spalten der Statustabelle (wie table(), aber Zeilen werden aktualisiert statt neu gebaut) */
@@ -76,15 +76,15 @@ export function createMonitor(): HTMLElement {
     config().monitorIntervalSec,
     (v) => void saveTargets(config().monitorTargets, v),
   );
-  const startBtn = tbutton("Start", { cls: "tbtn-wide" });
+  const startBtn = tbutton("Start", { primary: true });
   const count = h("span", { class: "dim" });
   const runTag = h("span", {});
 
   const targetsPanel = panel(
     "ZIELE",
     { right: [count] },
-    kvRow("Name", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), nameInput)),
-    kvRow("Host", h("span", { class: "input-wrap" }, h("span", { class: "dim" }, "> "), hostInput)),
+    kvRow("Name", h("span", { class: "input-wrap" }, nameInput)),
+    kvRow("Host", h("span", { class: "input-wrap" }, hostInput)),
     kvRow("Schnellwahl", quick),
     kvRow("Intervall", intervalChoice.el),
     h("div", { class: "panel-actions quick" }, addBtn, startBtn),
@@ -93,7 +93,7 @@ export function createMonitor(): HTMLElement {
   const tableBody = h("div", {});
   const head = h("div", { class: "trow thead" });
   head.style.gridTemplateColumns = COLUMNS;
-  for (const [title, right] of [["ZIEL", false], ["STATUS", false], ["LETZTE", true], ["Ø", true], ["VERLUST", true], ["VERLAUF", false], ["SEIT", false], ["", false]] as const) {
+  for (const [title, right] of [["Ziel", false], ["Status", false], ["Letzte", true], ["Ø", true], ["Verlust", true], ["Verlauf", false], ["Seit", false], ["", false]] as const) {
     head.append(h("span", { class: right ? "cell right" : "cell" }, title));
   }
   const statusPanel = panel(
