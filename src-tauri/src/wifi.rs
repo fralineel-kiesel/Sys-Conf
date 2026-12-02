@@ -5,7 +5,9 @@
 //! (für Frequenz und Signalstärke in dBm) → alles mit WlanFreeMemory freigeben.
 //!
 //! Wichtig ab Windows 11 24H2: Für SSID/BSSID verlangt Windows, dass Desktop-Apps
-//! Standortzugriff haben (Einstellungen → Datenschutz → Standort). Sonst kommt
+//! Standortzugriff haben (Einstellungen → Datenschutz → Standort). Windows 10 22H2
+//! verlangt das (Stand heute) nicht – die Hinweistexte sind trotzdem so formuliert,
+//! dass sie für beide Versionen stimmen (Menünamen unterscheiden sich). Sonst kommt
 //! "Zugriff verweigert" – wir zeigen dann eine verständliche Meldung.
 //!
 //! Seite "WLAN" (F7, Phase 4b) zusätzlich:
@@ -152,12 +154,13 @@ pub fn band_from_channel(ch: u32) -> Option<String> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-pub const LOCATION_HINT: &str = "Windows gibt die WLAN-Details nur mit Standortzugriff frei: \
-Einstellungen → Datenschutz und Sicherheit → Standort → „Desktop-Apps den Zugriff auf Ihren Standort erlauben“ einschalten.";
+pub const LOCATION_HINT: &str = "Windows gibt die WLAN-Details nur mit Standortzugriff frei. \
+Windows 11: Einstellungen → Datenschutz und Sicherheit → Standort → „Desktop-Apps den Zugriff auf Ihren Standort erlauben“. \
+Windows 10: Einstellungen → Datenschutz → Position → „Desktop-Apps den Zugriff auf Ihre Position erlauben“.";
 
 /// Hinweis, wenn die Netzliste leer ist oder Namen fehlen (Standortdienste).
 pub const NAMES_HIDDEN_HINT: &str = "Windows blendet WLAN-Namen aus, wenn die Standortdienste aus sind: \
-Einstellungen > Datenschutz & Sicherheit > Standort.";
+Windows 11: Einstellungen → Datenschutz und Sicherheit → Standort, Windows 10: Einstellungen → Datenschutz → Position.";
 
 // ---------------------------------------------------------------------------
 // Phase 4b: Netze in der Umgebung, Profile, Verbinden

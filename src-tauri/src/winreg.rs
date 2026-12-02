@@ -4,12 +4,14 @@
 //! * IP-Profile: lesen, ob DNS fest eingetragen ist (HKLM, nur lesen)
 //! * Autostart: Wert unter HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 //!   (HKCU = nur der aktuelle Benutzer, braucht keine Adminrechte)
+//! * Windows-Version: DisplayVersion, EditionID, UBR (HKLM, nur lesen)
+//! * WebView2-Prüfung beim Start: Versionsnummer "pv" der Runtime (nur lesen)
 
 use std::ffi::c_void;
 use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-    HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RRF_RT_REG_SZ,
+    HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -87,6 +89,33 @@ pub fn read_string(root: Root, path: &str, value: &str) -> Result<Option<String>
     let text = &buf[..len];
     let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
     Ok(Some(String::from_utf16_lossy(&text[..end])))
+}
+
+/// Zahl (REG_DWORD) lesen. Ok(None) = Wert existiert nicht.
+pub fn read_dword(root: Root, path: &str, value: &str) -> Result<Option<u32>, String> {
+    let key = open(root, path, KEY_QUERY_VALUE)?;
+    let name = wide(value);
+    let mut data: u32 = 0;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    // SAFETY: `data` ist genau 4 Bytes gross, `size` sagt das RegGetValueW.
+    let r = unsafe {
+        RegGetValueW(
+            key.0,
+            std::ptr::null(),
+            name.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            &mut data as *mut u32 as *mut c_void,
+            &mut size,
+        )
+    };
+    if r == ERROR_FILE_NOT_FOUND {
+        return Ok(None);
+    }
+    if r != ERROR_SUCCESS {
+        return Err(format!("Registry-Wert nicht lesbar (Fehler {r})."));
+    }
+    Ok(Some(data))
 }
 
 /// Zeichenkette (REG_SZ) schreiben. Der Schlüssel muss existieren (Run tut das immer).
