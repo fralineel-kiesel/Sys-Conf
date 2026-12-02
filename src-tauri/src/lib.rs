@@ -23,6 +23,13 @@
 //! * `ipprofile` – IP-Profile (netsh) mit Sicherheitsnetz (30 s „Behalten“)
 //! * `winreg`   – kleine Registry-Helfer (nur Windows)
 //! * `desktop`  – Tray-Icon, Kompaktmodus, Autostart, Release-Seite öffnen
+//!
+//! Modul Infos (Etappe 1, nur lesen):
+//! * `val`      – Wert mit Zustand (ok / nicht verfügbar / nicht hinterlegt / nur Admin), Platzhalter-Erkennung
+//! * `smbios`   – SMBIOS-Rohtabelle selbst parsen (Gerät, BIOS, Mainboard, Gehäuse, RAM-Riegel)
+//! * `sysinfo`  – Reiter System (Gerät, Firmware, TPM, Windows, Aktivierung, Benutzer, Region)
+//! * `hwinfo`   – Reiter Hardware (Prozessor, Arbeitsspeicher, Grafik, Bildschirme)
+//! * `winutil`  – kleine Helfer für die Windows-API (UTF-16, Handles)
 
 mod actions;
 mod adapters;
@@ -30,6 +37,9 @@ mod config;
 mod connections;
 mod desktop;
 mod dns;
+// Teile werden nur unter Windows benutzt (unter Linux nur Tests)
+#[cfg_attr(not(windows), allow(dead_code))]
+mod hwinfo;
 mod icmp;
 mod ipprofile;
 mod lan;
@@ -37,9 +47,18 @@ mod monitor;
 mod paths;
 mod porttest;
 mod runner;
+// Teile werden nur unter Windows benutzt (unter Linux nur Tests)
+#[cfg_attr(not(windows), allow(dead_code))]
+mod smbios;
+// Teile werden nur unter Windows benutzt (unter Linux nur Tests)
+#[cfg_attr(not(windows), allow(dead_code))]
+mod sysinfo;
 mod system;
 mod tables;
 mod traffic;
+// Teile werden nur unter Windows benutzt (unter Linux nur Tests)
+#[cfg_attr(not(windows), allow(dead_code))]
+mod val;
 mod wifi;
 mod webview2;
 mod wifiprofile;
@@ -47,6 +66,8 @@ mod winver;
 mod wol;
 #[cfg(windows)]
 mod winreg;
+#[cfg(windows)]
+mod winutil;
 
 use tauri::{Manager, RunEvent, WindowEvent};
 
@@ -60,7 +81,7 @@ async fn get_adapters() -> Result<Vec<adapters::AdapterInfo>, String> {
 /// Führt eine blockierende Funktion in einem eigenen Thread-Pool aus, damit
 /// lange Wartezeiten (z. B. DNS-Timeout) weder das Fenster noch andere
 /// Befehle aufhalten.
-async fn blocking<T, F>(f: F) -> Result<T, String>
+pub(crate) async fn blocking<T, F>(f: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, String> + Send + 'static,
@@ -286,6 +307,9 @@ pub fn run() {
             desktop::open_data_folder,
             paths::get_data_location,
             winver::get_windows_version,
+            sysinfo::info_system,
+            hwinfo::info_hardware,
+            hwinfo::info_hardware_summary,
         ])
         .build(tauri::generate_context!())
         .expect("Sys-Conf konnte nicht gestartet werden");
