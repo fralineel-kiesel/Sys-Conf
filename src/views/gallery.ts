@@ -15,6 +15,8 @@ import {
   dangerBadge,
   kvRow,
   linkButton,
+  needsAdmin,
+  notSetBadge,
   pageHead,
   panel,
   progress,
@@ -28,6 +30,8 @@ import {
   tag,
   tbutton,
   texButton,
+  unavailable,
+  valView,
   win11Badge,
   winOnly11,
 } from "../ui/widgets";
@@ -148,6 +152,16 @@ export function createGallery(): HTMLElement {
             ).el,
           ),
         ),
+      ),
+      // Modul Infos: Werte mit Zustand (ok · nicht verfügbar · nicht hinterlegt · nur Admin)
+      section(
+        "WERTE MIT ZUSTAND (MODUL INFOS)",
+        kvRow("Vorhanden", valView({ s: "ok", v: "PF4K2M9X" })),
+        kvRow("Nicht verfügbar", unavailable("Grund im Tooltip, z. B. „Die Firmware liefert diesen Wert nicht.“")),
+        kvRow("Nicht hinterlegt", notSetBadge("To Be Filled By O.E.M.")),
+        kvRow("Nur Admin", needsAdmin()),
+        kvRow("Warn-Badge", row(badge("Kein Hersteller-Treiber", "warn"), badge("verlötet"), badge("System"), badge("Netzlaufwerk"))),
+        kvRow("Belegung", row(h("span", { class: "meter" }, progress(0.66), h("span", { class: "meter-text" }, "66 %")))),
       ),
       section(
         "EINGABEFELDER",

@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { events } from "./events";
 import * as mock from "./mock";
 import { fetchLatestRelease, type ReleaseCheck } from "./update";
+import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo } from "./infotypes";
 import type {
   ActionId,
   AdapterInfo,
@@ -232,6 +233,23 @@ export const backend = {
 
   /** Neueste Version bei GitHub (api.github.com, per fetch aus dem WebView – wie ipify) */
   latestRelease: (): Promise<ReleaseCheck> => (isTauri ? fetchLatestRelease() : mock.latestRelease()),
+
+  // ---- Etappe 1: Modul Infos (nur lesen; das Backend liest erst, wenn ein Reiter es braucht) ----
+  infoSystem: (): Promise<SystemInfo> => (isTauri ? invoke<SystemInfo>("info_system") : mock.infoSystem()),
+
+  infoHardware: (): Promise<HardwareInfo> => (isTauri ? invoke<HardwareInfo>("info_hardware") : mock.infoHardware()),
+
+  infoStorage: (): Promise<StorageInfo> => (isTauri ? invoke<StorageInfo>("info_storage") : mock.infoStorage()),
+
+  /** Langsam (PowerShell Get-PhysicalDisk) – getrennt, damit der Reiter nicht wartet */
+  infoDiskHealth: (): Promise<DiskHealth[]> => (isTauri ? invoke<DiskHealth[]>("info_disk_health") : mock.infoDiskHealth()),
+
+  infoBattery: (): Promise<BatteryInfo> => (isTauri ? invoke<BatteryInfo>("info_battery") : mock.infoBattery()),
+
+  /** Schnell: Hat das Gerät einen Akku? (Reiter „Akku“ und Übersichtskarte) */
+  infoBatteryPresent: (): Promise<boolean> => (isTauri ? invoke<boolean>("info_battery_present") : mock.infoBatteryPresent()),
+
+  infoSoftware: (): Promise<Program[]> => (isTauri ? invoke<Program[]>("info_software") : mock.infoSoftware()),
 
   /** Öffentliche IP über ipify.org – nur auf ausdrücklichen Klick aufrufen! */
   getPublicIp: (): Promise<PublicIp> => (isTauri ? fetchPublicIp() : mock.getPublicIp()),

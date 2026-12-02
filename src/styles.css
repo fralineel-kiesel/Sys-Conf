@@ -155,6 +155,10 @@
   --badge-danger-bg: linear-gradient(180deg, #ffe1db 0%, #f6a497 100%);
   --badge-danger-border: #b4392a;
   --badge-danger-text: #5e0e05;
+  /* gelbes Warn-Badge (z. B. „Kein Hersteller-Treiber“) */
+  --badge-warn-bg: linear-gradient(180deg, #fff6d6 0%, #f7dd8c 100%);
+  --badge-warn-border: #c9a227;
+  --badge-warn-text: #5a4300;
 
   /* Graphen (Ping, Traffic, WLAN-Signal) – liest latencygraph.ts */
   --graph-bar: #3f86e0;
@@ -1299,6 +1303,11 @@ body.inactive .winbtns:not(:hover) .wb {
   color: var(--badge-danger-text);
   font-weight: bold;
 }
+.badge-warn {
+  border-color: var(--badge-warn-border);
+  background: var(--badge-warn-bg);
+  color: var(--badge-warn-text);
+}
 /* Funktion gibt es nur unter Windows 11 → ausgegraut (Baustein winOnly11) */
 .win11-wrap {
   display: inline-flex;
@@ -1788,6 +1797,83 @@ body.inactive .winbtns:not(:hover) .wb {
   .top-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---- Modul Infos -------------------------------------------------------------- */
+
+/* Karte über die ganze Breite des Rasters (Tabellen) */
+.span-all {
+  grid-column: 1 / -1;
+}
+/* Seriennummer gross (Klick kopiert) */
+.serial-big {
+  font-size: var(--fs-big);
+  line-height: 1.15;
+}
+.serial-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+/* Unterabschnitt in einer Karte (z. B. je Grafikadapter) */
+.sub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-2);
+  font-weight: bold;
+}
+.sub-head:first-child {
+  margin-top: 0;
+}
+/* Ladezustand erst nach ca. 300 ms (sonst flackert es bei schnellen Abfragen) */
+.loading-note {
+  padding: var(--sp-3) 0;
+  color: var(--text-dim);
+}
+/* Zeile mit Balken + Prozent (Arbeitsspeicher, Volumes, Akku) */
+.meter {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  width: 100%;
+}
+.meter .progress {
+  flex: 1;
+  min-width: calc(60rem / 12);
+}
+.meter-text {
+  flex: none;
+  white-space: nowrap;
+}
+.kv-row .meter {
+  max-width: calc(320rem / 12);
+}
+.info-note {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+}
+.cell .badge {
+  margin-left: var(--sp-1);
+}
+/* „nur mit Adminrechten“ + Neustart-Link: darf umbrechen (sonst läuft es aus der Karte) */
+.status.val-admin {
+  flex-wrap: wrap;
+  white-space: normal;
+  row-gap: calc(2rem / 12);
+}
+.search-wide {
+  width: calc(260rem / 12);
+  max-width: 100%;
+}
+.battery-big {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
 }
 
 /* ---- Netz → Aktionen ------------------------------------------------------- */

@@ -6,17 +6,12 @@ import { MODULES } from "../modules";
 import { nav } from "../nav";
 import { ipv4Dns, ipv4Gateway, maskToPrefix } from "../netutil";
 import { onStateChange, primaryAdapter, state, wifiFor } from "../state";
-import type { WindowsVersion } from "../types";
+import { windowsLabel } from "../infoutil";
 import { askRestartAsAdmin } from "../ui/admin";
 import { h, replaceChildren } from "../ui/dom";
 import { adminBadge, copyable, kvRow, linkButton, pageHead, panel, statusText, tbutton } from "../ui/widgets";
 
-/** "Windows 11 Pro 24H2 · Build 26100.2605" */
-export function windowsLabel(w: WindowsVersion | null): string {
-  if (!w) return "Windows-Version wird ermittelt …";
-  const build = w.ubr ? `${w.build}.${w.ubr}` : String(w.build);
-  return [w.name + (w.displayVersion ? ` ${w.displayVersion}` : ""), `Build ${build}`].join(" · ");
-}
+export { windowsLabel } from "../infoutil";
 
 /** Platzhalter-Karte im Raster: Titel + „Kommt in Etappe X“. */
 function placeholderCard(title: string, lines: string[], stage: number): HTMLElement {

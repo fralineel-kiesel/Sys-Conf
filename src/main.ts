@@ -20,17 +20,13 @@ import { createStatusbar, status } from "./ui/statusbar";
 import { initUpdates } from "./ui/updates";
 import { createCompact } from "./views/compact";
 import { createGallery } from "./views/gallery";
+import { createInfos } from "./views/infos";
 import { createNet } from "./views/net";
 import { createOverview } from "./views/overview";
 import { createPlaceholder } from "./views/placeholder";
 import { createSettings } from "./views/settings";
 
 const params = new URLSearchParams(location.search);
-
-async function reload(): Promise<void> {
-  await refreshAll();
-  status(state.error ? "Neu laden fehlgeschlagen" : "neu geladen", state.error ? "error" : "info");
-}
 
 function main(): void {
   applySettings(); // Schriftgrösse usw. vor dem ersten Zeichnen setzen
@@ -48,9 +44,10 @@ function main(): void {
   const currentLocation = (): ViewId | null => (currentModule === "net" && netRef ? netRef.current() : currentModule);
   const net = createNet(() => noteLocation());
   netRef = net;
+  const infos = createInfos();
   const views: Record<ModuleId, HTMLElement> = {
     overview: createOverview(),
-    infos: createPlaceholder(MODULES[1]),
+    infos: infos.el,
     temps: createPlaceholder(MODULES[2]),
     net: net.el,
     checks: createPlaceholder(MODULES[4]),
@@ -59,7 +56,18 @@ function main(): void {
     settings: createSettings(),
   };
   // Module mit Timern: nur aktiv, solange sichtbar (das Netz-Modul reicht es an seine Bereiche weiter)
-  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net };
+  // (Infos hat keine Timer – activate() lädt nur beim ersten Öffnen die Daten des Reiters)
+  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos };
+
+  /** „Aktualisieren“ (Toolbar, F5): im Modul Infos den offenen Reiter neu lesen, sonst Adapter usw. */
+  async function reload(): Promise<void> {
+    if (currentModule === "infos") {
+      infos.refresh();
+      return;
+    }
+    await refreshAll();
+    status(state.error ? "Neu laden fehlgeschlagen" : "neu geladen", state.error ? "error" : "info");
+  }
   // Galerie aller Bausteine (nur im Mock-Modus: ?gallery=1)
   const gallery = !isTauri && params.get("gallery") === "1" ? createGallery() : null;
   let galleryOn = false;
@@ -260,7 +268,8 @@ function main(): void {
 
   // --- Tastenkürzel ------------------------------------------------------------------------
   // Strg+K Befehlspalette · Strg+1…7 Module · Strg+, Einstellungen · F5 neu laden ·
-  // Alt+←/→ Verlauf · F1–F9 nur im Netz-Modul (Netz-Bereiche, wie in Net-Conf).
+  // Alt+←/→ Verlauf · F1–F9 gehören dem offenen Modul (Netz-Bereiche wie in Net-Conf,
+  // Infos: F1 System · F2 Hardware · F3 Laufwerke · F4 Akku · F6 Software).
   // preventDefault bei F1–F10, damit WebView2 nicht Hilfe (F1), Suche (F3), Neu laden (F5)
   // oder Caret-Browsing (F7) auslöst.
   document.addEventListener(
@@ -292,6 +301,7 @@ function main(): void {
       if (blocked) return;
       if (e.key === "F5") void reload();
       else if (currentModule === "net" && !compactOn) net.handleKey(e.key);
+      else if (currentModule === "infos" && !compactOn) infos.handleKey(e.key);
     },
     true,
   );

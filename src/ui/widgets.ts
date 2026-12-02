@@ -14,7 +14,11 @@
 //   progress()      Fortschrittsbalken  ·  bar()/hashBar() kleiner Balken in einer Zeile
 //   badge()         kleines Etikett, adminBadge(), dangerBadge(), win11Badge()
 //   winOnly11()     Funktion als „Nur Windows 11“ ausgrauen
+//   valView()       Wert mit Zustand (Modul Infos): Wert · „nicht verfügbar“ · Badge
+//                   „nicht hinterlegt“ · „nur mit Adminrechten“ + Neustart-Angebot
 import { breakParts, isShortValue } from "../format";
+import { ADMIN_TEXT, EMPTY_TEXT, NA_TEXT, valTip } from "../infoutil";
+import type { Val } from "../infotypes";
 import { copyText, h, type Child } from "./dom";
 import { icon, type IconColor, type IconName } from "./icons";
 
@@ -211,7 +215,7 @@ export function statusText(kind: "ok" | "warn" | "err" | "off", text: string): H
 }
 
 /** Kleines Etikett. */
-export function badge(text: string, kind: "plain" | "admin" | "win11" | "danger" = "plain", title?: string): HTMLSpanElement {
+export function badge(text: string, kind: "plain" | "admin" | "win11" | "danger" | "warn" = "plain", title?: string): HTMLSpanElement {
   return h("span", { class: `badge${kind === "plain" ? "" : ` badge-${kind}`}`, title }, text);
 }
 
@@ -328,13 +332,14 @@ export function niceTitle(t: string): string {
  * Kurze Werte (IPv4, MAC, Seriennummer …) brechen nie um (Klasse `nowrap`), lange
  * (IPv6, Pfade) nur an sinnvollen Stellen (<wbr> nach „:“, „\“, „/“, „.“).
  */
-export function copyable(value: string, text: string = value): HTMLElement {
-  const parts = breakParts(text);
+export function copyable(value: string, text: string = value, opts: { breakable?: boolean } = {}): HTMLElement {
+  // breakable: darf auch als kurzer Wert nach „.“, „:“ … umbrechen (Versionsnummern in Tabellen)
+  const parts = breakParts(text, opts.breakable);
   const content: Child[] = parts.flatMap((part, i) => (i === 0 ? [part] : [h("wbr", {}), part]));
   return h(
     "button",
     {
-      class: isShortValue(text) ? "value nowrap" : "value",
+      class: isShortValue(text) && !opts.breakable ? "value nowrap" : "value",
       type: "button",
       title: "Klicken zum Kopieren",
       onclick: async () => {
@@ -390,4 +395,41 @@ export function searchField(placeholder: string, label = "Suchen"): { el: HTMLEl
   const input = h("input", { type: "text", placeholder, spellcheck: "false", autocomplete: "off", "aria-label": label });
   const el = h("label", { class: "search" }, icon("search"), input);
   return { el, input };
+}
+
+/** „nicht verfügbar“ (gedimmt), Grund im Tooltip. */
+export function unavailable(why?: string): HTMLElement {
+  return h("span", { class: "dim val-na", title: why || undefined }, NA_TEXT);
+}
+
+/** Badge „nicht hinterlegt“: Der Hersteller hat einen Platzhalter eingetragen. */
+export function notSetBadge(raw?: string): HTMLElement {
+  return badge(EMPTY_TEXT, "plain", valTip({ s: "empty", raw: raw ?? "" }));
+}
+
+/** „nur mit Adminrechten“ + Link „Als Administrator neu starten“. */
+export function needsAdmin(): HTMLElement {
+  const restart = linkButton("Als Administrator neu starten", () => {
+    // dynamischer Import vermeidet eine Import-Schleife widgets ↔ admin/modal
+    void import("./admin").then((m) => m.askRestartAsAdmin("Dieser Wert lässt sich nur mit Administratorrechten auslesen."));
+  });
+  return h("span", { class: "status val-admin" }, adminBadge(), h("span", { class: "dim" }, ADMIN_TEXT), restart);
+}
+
+/**
+ * Wert mit Zustand anzeigen (Modul Infos). `copy` = Klick kopiert den Wert (Standard),
+ * `fmt` formatiert ihn. Fehlende Werte nie leer: „nicht verfügbar“ usw.
+ */
+export function valView<T>(
+  v: Val<T> | null | undefined,
+  opts: { fmt?: (x: T) => string; copy?: boolean; cls?: string; breakable?: boolean } = {},
+): HTMLElement {
+  if (!v || v.s === "na") return unavailable(v?.why);
+  if (v.s === "empty") return notSetBadge(v.raw);
+  if (v.s === "admin") return needsAdmin();
+  const text = opts.fmt ? opts.fmt(v.v) : String(v.v);
+  if (!text.trim()) return unavailable();
+  const el = opts.copy === false ? h("span", {}, text) : copyable(text, text, { breakable: opts.breakable });
+  if (opts.cls) el.classList.add(...opts.cls.split(" "));
+  return el;
 }

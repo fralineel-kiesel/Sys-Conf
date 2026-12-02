@@ -320,7 +320,6 @@ pub fn run() {
             winver::get_windows_version,
             sysinfo::info_system,
             hwinfo::info_hardware,
-            hwinfo::info_hardware_summary,
             storage::info_storage,
             storage::info_disk_health,
             battery::info_battery,

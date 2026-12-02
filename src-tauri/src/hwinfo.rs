@@ -360,19 +360,6 @@ pub async fn info_hardware() -> Result<HardwareInfo, String> {
     crate::blocking(|| Ok(read())).await
 }
 
-/// Nur Prozessor und Arbeitsspeicher – für die Übersicht (schneller als alles).
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HardwareSummary {
-    pub cpu: Cpu,
-    pub memory: Memory,
-}
-
-#[tauri::command]
-pub async fn info_hardware_summary() -> Result<HardwareSummary, String> {
-    crate::blocking(|| Ok(HardwareSummary { cpu: cpu(), memory: memory() })).await
-}
-
 // ---------------------------------------------------------------------------
 // Windows
 // ---------------------------------------------------------------------------
