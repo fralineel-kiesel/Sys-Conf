@@ -17,6 +17,7 @@ import { icon } from "./ui/icons";
 import { dialogOpen } from "./ui/modal";
 import { openPalette, paletteOpen, togglePalette } from "./ui/palette";
 import { createStatusbar, status } from "./ui/statusbar";
+import { openReportDialog } from "./ui/reportdialog";
 import { initUpdates } from "./ui/updates";
 import { createCompact } from "./views/compact";
 import { createGallery } from "./views/gallery";
@@ -45,7 +46,7 @@ function main(): void {
   const net = createNet(() => noteLocation());
   netRef = net;
   const infos = createInfos();
-  const overview = createOverview();
+  const overview = createOverview(() => void openReportDialog());
   const views: Record<ModuleId, HTMLElement> = {
     overview: overview.el,
     infos: infos.el,
@@ -177,6 +178,9 @@ function main(): void {
     back,
     forward,
     refresh: () => void reload(),
+    report: () => {
+      if (!dialogOpen() && !paletteOpen()) void openReportDialog();
+    },
     restartAsAdmin: () => void askRestartAsAdmin(),
     toggleCompact: () => void setCompact(!compactOn),
     openPalette: (text) => {
@@ -248,6 +252,13 @@ function main(): void {
       run: () => setCompact(false),
     },
   ]);
+  registerCommand({
+    id: "app.report",
+    title: "Bericht exportieren …",
+    category: "AKTION",
+    keywords: "export html text speichern drucken ticket zwischenablage",
+    run: () => openReportDialog(),
+  });
   registerCommand({
     id: "app.reload",
     title: "Neu laden",

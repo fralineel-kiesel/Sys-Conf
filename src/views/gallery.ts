@@ -5,6 +5,7 @@ import { icon, type IconName } from "../ui/icons";
 import { createLatencyGraph } from "../ui/latencygraph";
 import { confirmDialog } from "../ui/modal";
 import { openPalette } from "../ui/palette";
+import { openReportDialog } from "../ui/reportdialog";
 import { status } from "../ui/statusbar";
 import {
   adminBadge,
@@ -107,6 +108,7 @@ export function createGallery(): HTMLElement {
           tbutton("Dialog zeigen", { onclick: () => void confirmDialog({ title: "Einstellungen zurücksetzen?", message: "Schriftgrösse, Ping-Ziel und Start-Ansicht werden auf die Standardwerte zurückgesetzt.", confirmText: "Zurücksetzen" }) }),
           tbutton("Gefährlicher Dialog", { onclick: () => void confirmDialog({ title: "Adapter neu starten?", message: "Die Verbindung wird kurz unterbrochen.\n\nnetsh interface set interface \"WLAN\" admin=disabled", confirmText: "Neu starten", danger: true }) }),
           tbutton("Befehlspalette", { onclick: () => openPalette() }),
+          tbutton("Bericht-Dialog (Sheet mit Checkboxen)", { onclick: () => void openReportDialog() }),
         ),
       ),
       section(

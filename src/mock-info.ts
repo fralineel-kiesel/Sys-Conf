@@ -371,3 +371,28 @@ export async function infoSoftware(): Promise<Program[]> {
   }));
   return [...structuredClone(BASE_PROGRAMS), ...many];
 }
+
+// ---- Bericht speichern (im Browser: als Download, damit man die Datei prüfen kann) ----
+
+let lastReport: string | null = null;
+
+export async function reportSave(format: "html" | "txt", fileName: string, content: string): Promise<{ path: string } | null> {
+  await delay(200);
+  if (params.get("report") === "cancel") return null;
+  if (params.get("report") === "full") throw "Der Bericht konnte nicht gespeichert werden: Der Datenträger ist voll.";
+  const blob = new Blob([content], { type: format === "html" ? "text/html;charset=utf-8" : "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const dir = params.get("portable") === "1" ? "E:\\Tools\\Sys-Conf-Daten\\Berichte" : "C:\\Users\\Lino\\Documents";
+  lastReport = `${dir}\\${fileName}`;
+  return { path: lastReport };
+}
+
+export async function reportOpen(folder: boolean): Promise<void> {
+  if (!lastReport) throw "Es wurde noch kein Bericht gespeichert.";
+  const { status } = await import("./ui/statusbar");
+  status(`Mock: ${folder ? "Ordner" : "Datei"} würde geöffnet: ${lastReport}`, "ok");
+}

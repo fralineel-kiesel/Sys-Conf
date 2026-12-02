@@ -32,6 +32,7 @@
 //! * `storage`  – Reiter Laufwerke (physische Laufwerke, Volumes; Netzlaufwerke nie abfragen)
 //! * `battery`  – Reiter Akku (Kapazitäten, Zyklen, Zustand)
 //! * `software` – Reiter Software (Uninstall-Schlüssel, Filter, Zusammenführen)
+//! * `report`   – Bericht speichern (GetSaveFileNameW, atomar schreiben, öffnen)
 //! * `ps`       – PowerShell als letzter Ausweg (nur feste Skripte, Zeitlimit)
 //! * `winutil`  – kleine Helfer für die Windows-API (UTF-16, Handles)
 
@@ -53,6 +54,7 @@ mod monitor;
 mod paths;
 mod porttest;
 mod ps;
+mod report;
 mod runner;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod software;
@@ -242,6 +244,7 @@ pub fn run() {
         .manage(traffic::Traffic::default())
         .manage(ipprofile::IpGuard::default())
         .manage(desktop::Desktop::default())
+        .manage(report::ReportState::default())
         .setup(|app| {
             create_main_window(app)?;
             let handle = app.handle().clone();
@@ -325,6 +328,8 @@ pub fn run() {
             battery::info_battery,
             battery::info_battery_present,
             software::info_software,
+            report::report_save,
+            report::report_open,
         ])
         .build(tauri::generate_context!())
         .expect("Sys-Conf konnte nicht gestartet werden");

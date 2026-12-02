@@ -9,6 +9,9 @@
 import { info } from "../infostore";
 import { nav } from "../nav";
 import { registerCommands } from "../registry";
+import { registerReportSection } from "../reportregistry";
+import { batterySection, drivesSection, hardwareSection, softwareSection, systemSection } from "../reportsections";
+import { state } from "../state";
 import { h, prefs } from "../ui/dom";
 import { tabs } from "../ui/widgets";
 import { createBattery } from "./infos/battery";
@@ -126,6 +129,29 @@ export function createInfos(): InfosModule {
       },
     },
   ]);
+
+  // Berichtsabschnitte des Moduls (Daten kommen aus demselben Zwischenspeicher)
+  registerReportSection({ id: "system", title: "System", order: 10, defaultOn: true, build: async () => systemSection(await info.load("system"), state.windows) });
+  registerReportSection({ id: "hardware", title: "Hardware", order: 20, defaultOn: true, build: async () => hardwareSection(await info.load("hardware")) });
+  registerReportSection({
+    id: "drives",
+    title: "Laufwerke",
+    order: 30,
+    defaultOn: true,
+    build: async () => {
+      const [st, health] = await Promise.all([info.load("storage"), info.load("health").catch(() => null)]);
+      return drivesSection(st, health);
+    },
+  });
+  registerReportSection({
+    id: "battery",
+    title: "Akku",
+    order: 40,
+    defaultOn: true,
+    available: () => info.load("batteryPresent").catch(() => false),
+    build: async () => batterySection(await info.load("battery")),
+  });
+  registerReportSection({ id: "software", title: "Software", order: 60, defaultOn: false, build: async () => softwareSection(await info.load("software")) });
 
   show(current);
 

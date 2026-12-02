@@ -1576,6 +1576,29 @@ body.inactive .winbtns:not(:hover) .wb {
   overflow-wrap: break-word;
   font-size: var(--fs-small);
 }
+/* breiteres Sheet (Bericht exportieren) */
+.sheet.sheet-wide {
+  width: min(calc(520rem / 12), calc(100vw - 2rem));
+}
+.report-label {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-small);
+  font-weight: bold;
+  color: var(--text-muted);
+}
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-1) var(--sp-3);
+}
+.report-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.sheet p.tag-err {
+  color: var(--err-text);
+}
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

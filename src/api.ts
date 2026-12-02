@@ -251,6 +251,14 @@ export const backend = {
 
   infoSoftware: (): Promise<Program[]> => (isTauri ? invoke<Program[]>("info_software") : mock.infoSoftware()),
 
+  /** Bericht speichern: nativer Speichern-Dialog, Backend schreibt atomar (.html/.txt).
+   *  null = abgebrochen. */
+  reportSave: (format: "html" | "txt", fileName: string, content: string): Promise<{ path: string } | null> =>
+    isTauri ? invoke<{ path: string } | null>("report_save", { format, fileName, content }) : mock.reportSave(format, fileName, content),
+
+  /** Zuletzt gespeicherten Bericht bzw. seinen Ordner öffnen (Pfad kennt nur das Backend) */
+  reportOpen: (folder: boolean): Promise<void> => (isTauri ? invoke<void>("report_open", { folder }) : mock.reportOpen(folder)),
+
   /** Öffentliche IP über ipify.org – nur auf ausdrücklichen Klick aufrufen! */
   getPublicIp: (): Promise<PublicIp> => (isTauri ? fetchPublicIp() : mock.getPublicIp()),
 };
