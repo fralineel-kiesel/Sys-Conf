@@ -48,8 +48,6 @@ pub const PLAUSIBLE_MAX_C: f32 = 150.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SensorKind {
-    // CPU-Temperatur kommt mit PawnIO (Stufe B)
-    #[cfg_attr(windows, allow(dead_code))]
     Cpu,
     Gpu,
     Ssd,
@@ -303,6 +301,8 @@ struct Session {
     gpus: Option<crate::gpu::GpuReader>,
     drives: Option<Result<Vec<crate::storage::PhysicalDisk>, String>>,
     cpu_name: Option<Val<String>>,
+    /// PawnIO-Modul (ein Geräte-Handle pro Sitzung, beim Freigeben geschlossen)
+    cpu_temp: Option<crate::cpu_temp::Reader>,
 }
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
@@ -336,16 +336,13 @@ impl Session {
             Ok(c) => c.clock_mhz(),
             Err(e) => Val::na(e.clone()),
         };
-        CpuBlock {
-            name,
-            vendor,
-            load,
-            clock_mhz,
-            temp: Val::na("Die CPU-Temperatur stellt Windows nicht von sich aus bereit."),
-            temp_label: None,
-            temp_note: None,
-            needs_driver: true,
-        }
+        // Temperatur: PawnIO (nur feste Register, siehe cpu_temp.rs)
+        let name_text = match &name {
+            Val::Ok { v } => v.clone(),
+            _ => String::new(),
+        };
+        let t = self.cpu_temp.get_or_insert_with(|| crate::cpu_temp::Reader::open(&name_text)).read();
+        CpuBlock { name, vendor, load, clock_mhz, temp: t.temp, temp_label: t.label, temp_note: t.note, needs_driver: t.needs_driver }
     }
 
     fn drives(&mut self) -> Val<Vec<DriveTemp>> {

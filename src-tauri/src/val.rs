@@ -20,9 +20,7 @@ pub enum Val<T> {
     Ok { v: T },
     Na { why: String },
     Empty { raw: String },
-    /// Zurzeit liefert jede Quelle in Etappe 1 ihre Werte ohne Adminrechte – der Zustand
-    /// bleibt für spätere Werte (Frontend und Mock `?info=partial` zeigen ihn schon).
-    #[allow(dead_code)]
+    /// Braucht Adminrechte (z. B. CPU-Temperatur über PawnIO, Etappe 2)
     Admin,
 }
 

@@ -42,6 +42,8 @@ mod adapters;
 mod battery;
 mod config;
 mod connections;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod cpu_temp;
 mod desktop;
 mod dns;
 // Modul Temps (Etappe 2): Teile nur unter Windows benutzt
