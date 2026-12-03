@@ -269,11 +269,14 @@ pub const ATA_ATTRS: &[(u8, &str)] = &[
     (241, "Geschriebene LBAs"),
 ];
 
-/// Markierungs-Regeln (klar und benannt, keine Bewertung mit „Was tun“ – das ist Etappe 3):
-/// gelb ab 1, rot ab dieser Anzahl.
-pub const REALLOCATED_CRIT: u64 = 100; // ID 5
-pub const PENDING_CRIT: u64 = 10; // ID 197
-pub const UNCORRECTABLE_CRIT: u64 = 10; // ID 198
+/// SMART-Bewertung – **eine Quelle** für die SMART-Details (Infos) und die Checks (Etappe 3).
+/// SATA: neu zugewiesene Sektoren (ID 5) ab 1 → gelb; ausstehende (197) oder nicht
+/// korrigierbare Sektoren (198) ab 1 → rot (das Laufwerk kann Daten schon jetzt nicht lesen).
+pub const ATA_ID_REALLOCATED: u8 = 5;
+pub const ATA_ID_PENDING: u8 = 197;
+pub const ATA_ID_UNCORRECTABLE: u8 = 198;
+/// NVMe: ab diesem Verschleiss (% der vorgesehenen Lebensdauer, „Percentage Used“) gelb.
+pub const NVME_WEAR_WARN_PCT: u8 = 90;
 
 fn ata_value(id: u8, raw: u64) -> (Option<u64>, &'static str) {
     let low32 = raw & 0xFFFF_FFFF;
@@ -295,18 +298,13 @@ fn ata_value(id: u8, raw: u64) -> (Option<u64>, &'static str) {
 
 fn ata_mark(id: u8, value: Option<u64>) -> Option<&'static str> {
     let v = value?;
-    let crit = match id {
-        5 => REALLOCATED_CRIT,
-        197 => PENDING_CRIT,
-        198 => UNCORRECTABLE_CRIT,
-        _ => return None,
-    };
-    if v >= crit {
-        Some("err")
-    } else if v > 0 {
-        Some("warn")
-    } else {
-        None
+    if v == 0 {
+        return None;
+    }
+    match id {
+        ATA_ID_REALLOCATED => Some("warn"),
+        ATA_ID_PENDING | ATA_ID_UNCORRECTABLE => Some("err"),
+        _ => None,
     }
 }
 
@@ -361,10 +359,33 @@ pub fn nvme_marks(h: &NvmeHealth) -> Vec<SmartMark> {
     if h.critical_warning != 0 {
         out.push(SmartMark { level: "err", text: format!("Das Laufwerk meldet eine kritische Warnung: {}.", h.critical_warnings.join(", ")) });
     }
+    // Reserve unter der Schwelle – meist schon über Bit 0 der kritischen Warnung gemeldet,
+    // hier zusätzlich direkt verglichen (manche Firmware setzt das Bit nicht)
+    if let (Some(spare), Some(thr)) = (h.available_spare, h.spare_threshold) {
+        if spare < thr && h.critical_warning & 1 == 0 {
+            out.push(SmartMark { level: "err", text: format!("Die Reserve ({spare} %) liegt unter der Schwelle des Herstellers ({thr} %).") });
+        }
+    }
     if h.percentage_used >= 100 {
         out.push(SmartMark { level: "warn", text: "Laut Hersteller ist die vorgesehene Lebensdauer erreicht.".into() });
+    } else if h.percentage_used >= NVME_WEAR_WARN_PCT {
+        out.push(SmartMark { level: "warn", text: format!("{} % der vorgesehenen Lebensdauer sind verbraucht.", h.percentage_used) });
+    }
+    if let Some(n) = h.media_errors.filter(|&n| n > 0) {
+        out.push(SmartMark { level: "warn", text: format!("Das Laufwerk hat {n} Medienfehler (Daten nicht lesbar) gezählt.") });
     }
     out
+}
+
+/// Gesamturteil aus den Markierungen: "err" vor "warn"; None = unauffällig.
+pub fn worst_mark(marks: &[SmartMark]) -> Option<&'static str> {
+    if marks.iter().any(|m| m.level == "err") {
+        Some("err")
+    } else if marks.is_empty() {
+        None
+    } else {
+        Some("warn")
+    }
 }
 
 pub fn ata_marks(attrs: &[AtaAttr]) -> Vec<SmartMark> {
@@ -413,7 +434,7 @@ pub fn drive_reading(kind: &str, t: DeviceTemp) -> Val<TempReading> {
 // ---------------------------------------------------------------------------
 
 #[cfg(windows)]
-mod imp {
+pub(crate) mod imp {
     use super::*;
     use crate::winutil::{wide, NoErrorDialogs, OwnedHandle};
     use std::ffi::c_void;
@@ -572,7 +593,7 @@ mod imp {
 }
 
 #[cfg(not(windows))]
-mod imp {
+pub(crate) mod imp {
     use super::{SmartDetails, TempReading};
     use crate::val::Val;
     pub fn drive_temperature(_index: u32, _kind: &str) -> Val<TempReading> {
@@ -681,6 +702,33 @@ mod tests {
     }
 
     #[test]
+    fn nvme_schwellen_grenzen() {
+        let mark_of = |f: &dyn Fn(&mut Vec<u8>)| {
+            let mut p = nvme_page();
+            f(&mut p);
+            nvme_marks(&parse_nvme_health(&p).unwrap())
+        };
+        // Verschleiss: 89 % unauffällig, 90 % gelb
+        assert!(mark_of(&|p| p[5] = 89).is_empty());
+        let m = mark_of(&|p| p[5] = NVME_WEAR_WARN_PCT);
+        assert_eq!((m.len(), m[0].level), (1, "warn"));
+        // Medienfehler: 0 unauffällig, 1 gelb
+        let m = mark_of(&|p| p[160..176].copy_from_slice(&1u128.to_le_bytes()));
+        assert_eq!((m.len(), m[0].level), (1, "warn"));
+        // Reserve: gleich Schwelle unauffällig, darunter rot (auch ohne gesetztes Bit)
+        assert!(mark_of(&|p| p[3] = 10).is_empty());
+        let m = mark_of(&|p| p[3] = 9);
+        assert_eq!((m.len(), m[0].level), (1, "err"));
+        // mit Bit 0 nicht doppelt
+        let m = mark_of(&|p| {
+            p[3] = 9;
+            p[0] = 1;
+        });
+        assert_eq!(m.len(), 1);
+        assert_eq!(worst_mark(&m), Some("err"));
+    }
+
+    #[test]
     fn nvme_abfrage_und_antwort() {
         let q = nvme_health_query();
         assert_eq!(q.len(), 8 + 40 + 512);
@@ -770,14 +818,19 @@ mod tests {
     fn ata_markierung() {
         let attrs = parse_ata_attributes(&ata_page(&[(5, 100, 8), (197, 100, 12), (198, 100, 1)])).unwrap();
         let get = |id| attrs.iter().find(|a| a.id == id).unwrap();
-        assert_eq!(get(5).mark, Some("warn"));
-        assert_eq!(get(197).mark, Some("err"), "ab 10 ausstehenden Sektoren rot");
-        assert_eq!(get(198).mark, Some("warn"));
+        assert_eq!(get(5).mark, Some("warn"), "neu zugewiesene Sektoren: nur gelb");
+        assert_eq!(get(197).mark, Some("err"), "ausstehende Sektoren ab 1 rot");
+        assert_eq!(get(198).mark, Some("err"), "nicht korrigierbare Sektoren ab 1 rot");
         let marks = ata_marks(&attrs);
         assert_eq!(marks.len(), 3);
         assert!(marks[0].text.starts_with("8 Sektoren"));
+        assert_eq!(worst_mark(&marks), Some("err"));
         let big = parse_ata_attributes(&ata_page(&[(5, 1, 150)])).unwrap();
-        assert_eq!(big[0].mark, Some("err"), "ab 100 neu zugewiesenen Sektoren rot");
+        assert_eq!(big[0].mark, Some("warn"), "auch viele neu zugewiesene Sektoren bleiben gelb");
+        assert_eq!(worst_mark(&ata_marks(&big)), Some("warn"));
+        let ok = parse_ata_attributes(&ata_page(&[(5, 100, 0), (197, 100, 0), (198, 100, 0)])).unwrap();
+        assert!(ok.iter().all(|a| a.mark.is_none()));
+        assert_eq!(worst_mark(&ata_marks(&ok)), None);
     }
 
     #[test]
