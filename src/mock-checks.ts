@@ -115,7 +115,7 @@ function findingsFor(id: string): Finding[] {
             open: "windowsupdate",
           }),
         ];
-      return [f("win-support", "windows", "Windows-Version unterstützt", "good", "Windows 11 24H2 – unterstützt bis 13.10.2026", "Laut Tabelle (Stand Dezember 2026) bekommt diese Version noch Sicherheitsupdates.")];
+      return [f("win-support", "windows", "Windows-Version unterstützt", "good", "Windows 11 25H2 – unterstützt bis 12.10.2027", "Laut Tabelle (Stand Dezember 2026) bekommt diese Version noch Sicherheitsupdates.")];
     case "win-update":
       // Unter Windows 10 (mixed) passt das zur Meldung „letzte Sicherheitsupdates vor 23 Tagen“
       if (mixed && isWin10) return [f("win-update", "windows", "Letztes Windows-Update", "good", "vor 23 Tagen (10.11.2026)", "Windows ist auf einem aktuellen Stand. Gezählt werden nur kumulative Updates.", { open: "updatehistory" })];
