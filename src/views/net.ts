@@ -7,6 +7,9 @@
 // Unter-Reiter (z. B. F3: Ping → Traceroute → …), wie in Net-Conf.
 import { nav } from "../nav";
 import { registerCommands } from "../registry";
+import { registerReportSection } from "../reportregistry";
+import { networkSection } from "../reportsections";
+import { state } from "../state";
 import type { NetSection } from "../settings";
 import { h, prefs } from "../ui/dom";
 import { tabs } from "../ui/widgets";
@@ -108,6 +111,9 @@ export function createNet(onSectionChange: (id: NetSection) => void): NetModule 
       run: () => nav.show(n.id),
     })),
   );
+
+  // Bericht: vorhandene Adapterdaten (keine neue Abfrage, keine öffentliche IP)
+  registerReportSection({ id: "network", title: "Netzwerk", order: 50, defaultOn: true, build: async () => networkSection(state.adapters) });
 
   show(current);
 

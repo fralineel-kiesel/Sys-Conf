@@ -19,6 +19,8 @@ export interface ChromeHandlers {
   back(): void;
   forward(): void;
   refresh(): void;
+  /** Bericht-Dialog öffnen */
+  report(): void;
   restartAsAdmin(): void;
   toggleCompact(): void;
   /** Suchfeld: öffnet die Befehlspalette mit dem getippten Text */
@@ -78,8 +80,7 @@ export function createChrome(handlers: ChromeHandlers): Chrome {
   const backBtn = texButton("Zurück", "back", { iconOnly: true, onclick: handlers.back, title: "Zurück (Alt+←)" });
   const fwdBtn = texButton("Vorwärts", "forward", { iconOnly: true, onclick: handlers.forward, title: "Vorwärts (Alt+→)" });
   const refreshBtn = texButton("Aktualisieren", "refresh", { onclick: handlers.refresh, title: "Daten neu laden (F5)" });
-  const reportBtn = texButton("Bericht", "report", { title: "Bericht-Export kommt in Etappe 1 (Modul Infos)" });
-  reportBtn.disabled = true;
+  const reportBtn = texButton("Bericht", "report", { onclick: handlers.report, title: "Bericht exportieren (HTML oder Text)" });
   const adminBtn = texButton("Als Admin", "shield", { onclick: handlers.restartAsAdmin });
   const compactBtn = texButton("Kompakt", "compact", {
     onclick: handlers.toggleCompact,

@@ -691,7 +691,7 @@ pub(crate) fn validate_adapter_chars(name: &str) -> Result<(), String> {
 /// `MultiByteToWideChar(CP_OEMCP, …)` nutzt genau die Codepage, die
 /// `GetOEMCP()` liefert – egal ob 850, 437 oder (Beta-Option) 65001/UTF-8.
 #[cfg(windows)]
-fn decode_console_bytes(bytes: &[u8]) -> String {
+pub(crate) fn decode_console_bytes(bytes: &[u8]) -> String {
     use windows_sys::Win32::Globalization::{MultiByteToWideChar, CP_OEMCP};
 
     if bytes.is_empty() {
@@ -719,7 +719,7 @@ fn decode_console_bytes(bytes: &[u8]) -> String {
 }
 
 #[cfg(not(windows))]
-fn decode_console_bytes(bytes: &[u8]) -> String {
+pub(crate) fn decode_console_bytes(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 

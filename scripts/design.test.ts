@@ -66,6 +66,7 @@ atLeast("--sel-text", "--sel-border-bottom", 4.5);
 atLeast("--aqua-text", "--sheet-info-fill", 4.5);
 atLeast("--badge-admin-text", "--window-bg", 4.5);
 atLeast("--badge-win11-text", "--window-bg", 4.5);
+atLeast("--badge-warn-text", "--window-bg", 4.5);
 
 // Schriftgrösse
 eq(clampFont(5), FONT_MIN, "Schrift: Minimum");

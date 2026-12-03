@@ -531,3 +531,4 @@ export * from "./mock-diag";
 // ---- Phase 4b: WLAN-Status (auch Übersicht), WLAN-Seite, Traffic, Verbindungen ----
 export * from "./mock-wifi";
 export * from "./mock-tools";
+export * from "./mock-info";

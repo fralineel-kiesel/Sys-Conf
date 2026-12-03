@@ -284,7 +284,7 @@ pub fn open_data_folder() -> Result<(), String> {
 
 /// Datei/Ordner/URL mit dem Standardprogramm öffnen (ShellExecuteW "open").
 #[cfg(windows)]
-fn shell_open(target: &str) -> Result<(), ()> {
+pub(crate) fn shell_open(target: &str) -> Result<(), ()> {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
@@ -302,7 +302,7 @@ fn shell_open(target: &str) -> Result<(), ()> {
 }
 
 #[cfg(not(windows))]
-fn shell_open(_target: &str) -> Result<(), ()> {
+pub(crate) fn shell_open(_target: &str) -> Result<(), ()> {
     Err(())
 }
 

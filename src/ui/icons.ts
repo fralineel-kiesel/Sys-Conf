@@ -34,6 +34,8 @@ const ICONS = {
 
   // Grosse Seiten-Icons (28er-Raster)
   laptop: `<svg ${P28}><rect x="5" y="6" width="18" height="12" rx="1.5"/><path d="M2.5 21.5h23l-1.5-2.5h-20z"/></svg>`,
+  // Desktop/Mini-PC (Übersicht, wenn das Gerät nicht tragbar ist)
+  desktop: `<svg ${P28}><rect x="4" y="5" width="20" height="13" rx="1.5"/><path d="M11 22.5h6M14 18v4.5"/></svg>`,
   warning: `<svg viewBox="0 0 40 40" fill="none" stroke-linejoin="round"><path class="warn-fill" d="M20 4.5L37 34.5H3z" stroke-width="2"/><path d="M20 15v9M20 28.5v.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`,
   question: `<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round"><circle class="info-fill" cx="20" cy="20" r="16" stroke-width="2"/><path d="M15.5 15.5a4.5 4.5 0 1 1 6.3 4.1c-1.2.6-1.8 1.4-1.8 2.7v1M20 28.5v.5" stroke="currentColor" stroke-width="3"/></svg>`,
 

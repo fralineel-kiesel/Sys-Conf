@@ -5,6 +5,7 @@ import { icon, type IconName } from "../ui/icons";
 import { createLatencyGraph } from "../ui/latencygraph";
 import { confirmDialog } from "../ui/modal";
 import { openPalette } from "../ui/palette";
+import { openReportDialog } from "../ui/reportdialog";
 import { status } from "../ui/statusbar";
 import {
   adminBadge,
@@ -15,6 +16,8 @@ import {
   dangerBadge,
   kvRow,
   linkButton,
+  needsAdmin,
+  notSetBadge,
   pageHead,
   panel,
   progress,
@@ -28,6 +31,8 @@ import {
   tag,
   tbutton,
   texButton,
+  unavailable,
+  valView,
   win11Badge,
   winOnly11,
 } from "../ui/widgets";
@@ -103,6 +108,7 @@ export function createGallery(): HTMLElement {
           tbutton("Dialog zeigen", { onclick: () => void confirmDialog({ title: "Einstellungen zurücksetzen?", message: "Schriftgrösse, Ping-Ziel und Start-Ansicht werden auf die Standardwerte zurückgesetzt.", confirmText: "Zurücksetzen" }) }),
           tbutton("Gefährlicher Dialog", { onclick: () => void confirmDialog({ title: "Adapter neu starten?", message: "Die Verbindung wird kurz unterbrochen.\n\nnetsh interface set interface \"WLAN\" admin=disabled", confirmText: "Neu starten", danger: true }) }),
           tbutton("Befehlspalette", { onclick: () => openPalette() }),
+          tbutton("Bericht-Dialog (Sheet mit Checkboxen)", { onclick: () => void openReportDialog() }),
         ),
       ),
       section(
@@ -128,6 +134,36 @@ export function createGallery(): HTMLElement {
           kvRow("IPv4-Adresse", copyable("192.168.1.42")),
           kvRow("DNS-Server", copyable("192.168.1.1"), copyable("1.1.1.1")),
         ).el,
+      ),
+      // Testfall Umbruch: kurze Werte (IPv4, MAC) dürfen nie umbrechen, IPv6 nur nach „:“
+      section(
+        "WERTE: SCHMAL UND BREIT",
+        h("p", { class: "dim small" }, "IPv4, MAC und Seriennummer brechen nie um; IPv6 und lange Texte nur, wenn der Platz fehlt (IPv6 nach „:“)."),
+        h(
+          "div",
+          { class: "gallery-row gallery-top" },
+          ...["gallery-narrow", "gallery-wide"].map((cls) =>
+            panel(
+              cls === "gallery-narrow" ? "SCHMAL" : "BREIT",
+              { cls: `${cls} kv-compact` },
+              kvRow("IPv4", copyable("185.148.124.50")),
+              kvRow("MAC", copyable("A4-C3-F0-12-34-56")),
+              kvRow("IPv6", copyable("2a02:1210:5e0c:a100:1c2d:3e4f:5a6b:7c8d")),
+              kvRow("Serie", copyable("PF4K2M9X")),
+              kvRow("Text", h("span", {}, "Ein langer Text mit Leerzeichen bricht ganz normal zwischen den Wörtern um, wenn die Karte schmal ist.")),
+            ).el,
+          ),
+        ),
+      ),
+      // Modul Infos: Werte mit Zustand (ok · nicht verfügbar · nicht hinterlegt · nur Admin)
+      section(
+        "WERTE MIT ZUSTAND (MODUL INFOS)",
+        kvRow("Vorhanden", valView({ s: "ok", v: "PF4K2M9X" })),
+        kvRow("Nicht verfügbar", unavailable("Grund im Tooltip, z. B. „Die Firmware liefert diesen Wert nicht.“")),
+        kvRow("Nicht hinterlegt", notSetBadge("To Be Filled By O.E.M.")),
+        kvRow("Nur Admin", needsAdmin()),
+        kvRow("Warn-Badge", row(badge("Kein Hersteller-Treiber", "warn"), badge("verlötet"), badge("System"), badge("Netzlaufwerk"))),
+        kvRow("Belegung", row(h("span", { class: "meter" }, progress(0.66), h("span", { class: "meter-text" }, "66 %")))),
       ),
       section(
         "EINGABEFELDER",

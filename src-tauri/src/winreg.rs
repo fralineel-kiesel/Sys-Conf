@@ -6,12 +6,15 @@
 //!   (HKCU = nur der aktuelle Benutzer, braucht keine Adminrechte)
 //! * Windows-Version: DisplayVersion, EditionID, UBR (HKLM, nur lesen)
 //! * WebView2-Prüfung beim Start: Versionsnummer "pv" der Runtime (nur lesen)
+//! * Modul Infos (nur lesen): Uninstall-Schlüssel (Software), Grafiktreiber,
+//!   Secure Boot, Installationsdatum, Tastaturlayouts – über `RegKey`
 
 use std::ffi::c_void;
 use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegDeleteValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-    HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+    RegCloseKey, RegDeleteValueW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+    HKEY_LOCAL_MACHINE, KEY_ENUMERATE_SUB_KEYS, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_BINARY, REG_DWORD, REG_EXPAND_SZ,
+    REG_QWORD, REG_SZ, RRF_NOEXPAND, RRF_RT_ANY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -142,4 +145,111 @@ pub fn delete_value(root: Root, path: &str, value: &str) -> Result<(), String> {
         return Err(format!("Registry-Wert konnte nicht gelöscht werden (Fehler {r})."));
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Lesen mit offenem Schlüssel (Modul Infos)
+// ---------------------------------------------------------------------------
+
+/// Geöffneter Schlüssel zum Lesen (Werte und Unterschlüssel). Schliesst sich selbst.
+pub struct RegKey(Key);
+
+impl RegKey {
+    pub fn open(root: Root, path: &str) -> Result<RegKey, String> {
+        open(root, path, KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS).map(RegKey)
+    }
+
+    /// Unterschlüssel öffnen (relativ zu diesem Schlüssel).
+    pub fn sub(&self, name: &str) -> Result<RegKey, String> {
+        let name_w = wide(name);
+        let mut key: HKEY = std::ptr::null_mut();
+        // SAFETY: self.0 ist ein gültiger Handle, name_w nullterminiert.
+        let r = unsafe { RegOpenKeyExW(self.0 .0, name_w.as_ptr(), 0, KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS, &mut key) };
+        if r != ERROR_SUCCESS {
+            return Err(format!("Registry-Schlüssel nicht lesbar (Fehler {r})."));
+        }
+        Ok(RegKey(Key(key)))
+    }
+
+    /// Namen aller Unterschlüssel (höchstens 10 000 – Schutz vor Endlosschleifen).
+    pub fn subkeys(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut buf = [0u16; 256]; // Schlüsselnamen sind höchstens 255 Zeichen lang
+        for index in 0..10_000u32 {
+            let mut len = buf.len() as u32;
+            // SAFETY: buf hat `len` Zeichen Platz, die übrigen Zeiger dürfen null sein.
+            let r = unsafe {
+                RegEnumKeyExW(
+                    self.0 .0,
+                    index,
+                    buf.as_mut_ptr(),
+                    &mut len,
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            };
+            if r != ERROR_SUCCESS {
+                break; // ERROR_NO_MORE_ITEMS oder Fehler
+            }
+            out.push(String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]));
+        }
+        out
+    }
+
+    /// Rohwert: (Typ, Bytes). None = Wert fehlt oder nicht lesbar.
+    fn raw(&self, value: &str) -> Option<(u32, Vec<u8>)> {
+        let name = wide(value);
+        let mut kind = 0u32;
+        let mut size = 0u32;
+        // SAFETY: Erster Aufruf ohne Puffer fragt Typ und Grösse ab.
+        let r = unsafe {
+            RegGetValueW(self.0 .0, std::ptr::null(), name.as_ptr(), RRF_RT_ANY | RRF_NOEXPAND, &mut kind, std::ptr::null_mut(), &mut size)
+        };
+        if r != ERROR_SUCCESS || size > 1 << 20 {
+            return None;
+        }
+        let mut buf = vec![0u8; size as usize + 2];
+        let mut bytes = buf.len() as u32;
+        // SAFETY: buf ist `bytes` Bytes gross.
+        let r = unsafe {
+            RegGetValueW(
+                self.0 .0,
+                std::ptr::null(),
+                name.as_ptr(),
+                RRF_RT_ANY | RRF_NOEXPAND,
+                &mut kind,
+                buf.as_mut_ptr() as *mut c_void,
+                &mut bytes,
+            )
+        };
+        if r != ERROR_SUCCESS {
+            return None;
+        }
+        buf.truncate((bytes as usize).min(buf.len()));
+        Some((kind, buf))
+    }
+
+    /// Zeichenkette (REG_SZ oder REG_EXPAND_SZ, nicht aufgelöst).
+    pub fn string(&self, value: &str) -> Option<String> {
+        let (kind, bytes) = self.raw(value)?;
+        if kind != REG_SZ && kind != REG_EXPAND_SZ {
+            return None;
+        }
+        let wide: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let end = wide.iter().position(|&c| c == 0).unwrap_or(wide.len());
+        Some(String::from_utf16_lossy(&wide[..end]))
+    }
+
+    /// Zahl: REG_DWORD, REG_QWORD oder REG_BINARY mit 4/8 Bytes (Grafiktreiber
+    /// speichern die Speichergrösse je nach Hersteller unterschiedlich).
+    pub fn number(&self, value: &str) -> Option<u64> {
+        let (kind, b) = self.raw(value)?;
+        match (kind, b.len()) {
+            (REG_DWORD, 4..) | (REG_BINARY, 4..=7) => Some(u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))),
+            (REG_QWORD, 8..) | (REG_BINARY, 8..) => Some(u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]])),
+            _ => None,
+        }
+    }
 }
