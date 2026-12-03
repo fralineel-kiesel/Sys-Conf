@@ -20,6 +20,11 @@ import {
   levelLabel,
   levelOf,
   nvmeRows,
+  PAWNIO_COMPANY_HINT,
+  PAWNIO_SHARED_HINT,
+  pawnioCardRelevant,
+  pawnioPhaseText,
+  pawnioStateText,
   sparkPath,
   SSD_HOT_C,
   SSD_WARM_C,
@@ -229,3 +234,22 @@ has(ata.note ?? "", "24 Sektoren", "Markierung als Hinweis");
 
 eq(warmestZone([{ value: 30 }, { value: 48 }, { value: 41 }]), { value: 48 }, "wärmste Zone");
 eq(warmestZone([]), null, "keine Zone");
+
+// ---- PawnIO ----
+eq(pawnioCardRelevant("missing"), false, "PawnIO-Karte: nicht installiert → Prozessor-Karte erklärt es");
+eq(pawnioCardRelevant("ready"), false, "PawnIO-Karte: bereit → keine Karte");
+eq(["busy", "reboot", "error"].map((s) => pawnioCardRelevant(s as "busy")), [true, true, true], "PawnIO-Karte bei Problemen");
+eq(pawnioCardRelevant("admin"), false, "PawnIO-Karte: Adminrechte zeigt schon die Prozessor-Karte");
+eq(pawnioStateText("ready"), { kind: "ok", text: "Bereit" }, "Zustand bereit");
+eq(pawnioStateText("missing").kind, "off", "Zustand nicht installiert");
+eq(pawnioStateText("error").kind, "err", "Zustand Fehler");
+eq(pawnioPhaseText({ phase: "download", done: 1_700_000, total: 3_400_000 }), { text: "Wird heruntergeladen … 1.7 von 3.4 MB", fraction: 0.5 }, "Download mit Grösse");
+eq(pawnioPhaseText({ phase: "download", done: 500_000, total: null }).fraction, null, "Download ohne Grösse");
+eq(pawnioPhaseText({ phase: "download", done: 9, total: 3 }).fraction, 1, "Anteil höchstens 1");
+has(pawnioPhaseText({ phase: "verify", done: 0, total: null }).text, "Signatur", "Prüfen");
+has(pawnioPhaseText({ phase: "install", done: 0, total: null }).text, "Windows", "UAC-Hinweis");
+has(PAWNIO_SHARED_HINT, "FanControl", "Hinweis andere Programme (Vorgabe)");
+eq(PAWNIO_COMPANY_HINT, "Auf Firmen-PCs vorher mit der IT abklären.", "Firmen-PC-Hinweis (Vorgabe)");
+for (const t of [PAWNIO_SHARED_HINT, PAWNIO_COMPANY_HINT, pawnioPhaseText({ phase: "verify", done: 0, total: null }).text]) {
+  eq(t.includes("ß"), false, `Schweizer Rechtschreibung: ${t.slice(0, 20)}`);
+}

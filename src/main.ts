@@ -26,6 +26,7 @@ import { createTemps } from "./views/temps";
 import { createNet } from "./views/net";
 import { createOverview } from "./views/overview";
 import { createPlaceholder } from "./views/placeholder";
+import { refreshPawnio } from "./views/pawnio";
 import { createSettings } from "./views/settings";
 
 const params = new URLSearchParams(location.search);
@@ -63,7 +64,9 @@ function main(): void {
   // (Infos hat keine Timer – activate() lädt nur beim ersten Öffnen die Daten des Reiters)
   // Übersicht: lädt die Daten ihrer Karten erst, wenn sie sichtbar wird
   // Temps: misst nur, solange sichtbar (zusätzlich hält die Seite bei verdecktem Fenster selbst an)
-  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview, temps: tempsView };
+  // Einstellungen: Zustand von PawnIO erst beim Öffnen abfragen (nicht beim Start)
+  const settingsLife = { activate: () => void refreshPawnio(), deactivate: () => {} };
+  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview, temps: tempsView, settings: settingsLife };
 
   /** „Aktualisieren“ (Toolbar, F5): im Modul Infos den offenen Reiter neu lesen, sonst Adapter usw. */
   async function reload(): Promise<void> {

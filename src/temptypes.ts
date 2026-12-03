@@ -116,3 +116,33 @@ export interface SmartDetails {
   ata: AtaAttr[] | null;
   marks: SmartMark[];
 }
+
+// ---- PawnIO (optionale Komponente für die CPU-Temperatur) ---------------------------
+
+/** Zustand wie `pawnio::PawnioStatus` (Rust). */
+export type PawnioState = "missing" | "ready" | "admin" | "reboot" | "error" | "busy";
+
+export interface PawnioStatus {
+  state: PawnioState;
+  /** installierte Version laut Windows (Registry) */
+  version: string | null;
+  installedBySysconf: boolean;
+  /** konkrete Meldung (Fehler, Hinweis) */
+  message: string | null;
+  /** PawnIO_setup.exe liegt neben sys-conf.exe (Offline-Installation) */
+  localInstaller: boolean;
+  /** Version, die Sys-Conf installieren würde */
+  pinnedVersion: string;
+  uninstallAvailable: boolean;
+}
+
+export interface PawnioProgress {
+  phase: "download" | "verify" | "install" | "uninstall";
+  done: number;
+  total: number | null;
+}
+
+export interface PawnioResult {
+  outcome: "done" | "rebootRequired" | "cancelled" | "failed";
+  message: string;
+}

@@ -2199,6 +2199,57 @@ body.compact-sim #app {
 .gpu-extra:empty {
   display: none;
 }
+/* PawnIO: Karte (Temps/Einstellungen) und Installations-Sheet */
+.gallery-pawnio {
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.sheet.gallery-sheet {
+  position: static;
+  transform: none;
+  margin: 0;
+  max-height: none;
+}
+.pawnio-body .info-note {
+  margin: var(--sp-1) 0;
+}
+.pawnio-body .panel-actions {
+  margin-top: var(--sp-2);
+}
+.pawnio-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.pawnio-progress .progress {
+  width: calc(160rem / 12);
+}
+/* unbestimmter Fortschritt: volle, blasse Leiste (bewusst ohne Animation) */
+.progress.indeterminate .progress-fill {
+  width: 100% !important;
+  opacity: 0.35;
+}
+.sheet-list {
+  margin: 0;
+  padding-left: calc(18rem / 12);
+  font-size: var(--fs-small);
+}
+.sheet-list li {
+  margin: calc(2rem / 12) 0;
+}
+.sheet p.sheet-warn {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--warn-text);
+}
+.sheet-warn svg {
+  flex: none;
+  width: calc(14rem / 12);
+  height: calc(14rem / 12);
+}
 .gpu-extra {
   max-width: calc(420rem / 12);
 }

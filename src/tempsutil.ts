@@ -2,7 +2,7 @@
 // Views, Übersicht und Bericht benutzen dieselben Funktionen, damit Texte und Farben
 // überall gleich sind.
 import { fmtNumber } from "./format.ts";
-import type { NvmeHealth, TempLevel } from "./temptypes";
+import type { NvmeHealth, PawnioProgress, PawnioState, TempLevel } from "./temptypes";
 
 // ---------------------------------------------------------------------------
 // Schwellen – zentrale Quelle ist src-tauri/src/temps.rs (das Backend ordnet ein).
@@ -254,3 +254,53 @@ export function nvmeRows(n: NvmeHealth): SmartRow[] {
     },
   ];
 }
+
+// ---- PawnIO (rein, getestet) ---------------------------------------------------------
+
+/** Wann zeigt die Seite Temps die PawnIO-Karte? Nur wenn es etwas zu sagen gibt –
+ *  „nicht installiert“ und „nur mit Adminrechten“ erklärt schon die Prozessor-Karte,
+ *  „bereit“ braucht keine Karte. */
+export function pawnioCardRelevant(state: PawnioState): boolean {
+  return state === "busy" || state === "reboot" || state === "error";
+}
+
+/** Zustand → Punkt + Wort. */
+export function pawnioStateText(state: PawnioState): { kind: "ok" | "warn" | "err" | "off"; text: string } {
+  switch (state) {
+    case "ready":
+      return { kind: "ok", text: "Bereit" };
+    case "admin":
+      return { kind: "warn", text: "Installiert – nur mit Adminrechten nutzbar" };
+    case "reboot":
+      return { kind: "warn", text: "Neustart nötig" };
+    case "error":
+      return { kind: "err", text: "Installiert, aber nicht nutzbar" };
+    case "busy":
+      return { kind: "warn", text: "Läuft gerade …" };
+    default:
+      return { kind: "off", text: "Nicht installiert" };
+  }
+}
+
+const mb = (n: number) => fmtNumber(n / 1_000_000, 1);
+
+/** Fortschritt → Text und Anteil (null = unbestimmt). */
+export function pawnioPhaseText(p: PawnioProgress): { text: string; fraction: number | null } {
+  switch (p.phase) {
+    case "download":
+      return p.total && p.total > 0
+        ? { text: `Wird heruntergeladen … ${mb(p.done)} von ${mb(p.total)} MB`, fraction: Math.min(1, p.done / p.total) }
+        : { text: `Wird heruntergeladen … ${mb(p.done)} MB`, fraction: null };
+    case "verify":
+      return { text: "Datei wird geprüft (Prüfsumme und Signatur) …", fraction: null };
+    case "install":
+      return { text: "Installer läuft – bitte die Abfrage von Windows bestätigen …", fraction: null };
+    default:
+      return { text: "Wird deinstalliert – bitte die Abfrage von Windows bestätigen …", fraction: null };
+  }
+}
+
+/** Warnung vor dem Deinstallieren (Vorgabe). */
+export const PAWNIO_SHARED_HINT = "Andere Programme (z. B. FanControl, HWiNFO-Varianten, LibreHardwareMonitor) können PawnIO ebenfalls nutzen.";
+/** Hinweis im Installations-Dialog (Vorgabe). */
+export const PAWNIO_COMPANY_HINT = "Auf Firmen-PCs vorher mit der IT abklären.";

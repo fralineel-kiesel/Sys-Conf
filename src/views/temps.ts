@@ -20,6 +20,7 @@ import {
   CPU_DRIVER_TEXT,
   CPU_GPU_INTERVAL_MS,
   dueGroups,
+  pawnioCardRelevant,
   FAN_HINT,
   fmtTemp,
   sensorKey,
@@ -34,7 +35,8 @@ import { h, replaceChildren } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { confirmDialog } from "../ui/modal";
 import { status } from "../ui/statusbar";
-import { badge, kvRow, pageHead, panel, progress, tbutton, texButton, unavailable } from "../ui/widgets";
+import { badge, kvRow, needsAdmin, pageHead, panel, progress, tbutton, texButton, unavailable } from "../ui/widgets";
+import { installButton, onPawnioChange, pawnioCard, refreshPawnio } from "./pawnio";
 import { sensorView, type SensorView } from "./temps/sensor";
 import type { DiskKind } from "../infotypes";
 
@@ -59,9 +61,6 @@ export function explainCpuTemp(): Promise<boolean> {
   });
 }
 
-/** Weitere Knöpfe im Bereich „CPU-Temperatur fehlt“ (Stufe B hängt hier PawnIO an). */
-export const cpuDriverHooks: { actions: () => HTMLElement[] } = { actions: () => [] };
-
 export function createTemps(): TempsModule {
   // --- Gerüst ---------------------------------------------------------------------
   let paused = false;
@@ -72,8 +71,18 @@ export function createTemps(): TempsModule {
   const cpuCard = panel("PROZESSOR", { cls: "temps-card" });
   const gpuCard = panel("GRAFIK", { cls: "temps-card" });
   const driveCard = panel("LAUFWERKE", { cls: "temps-card" });
-  /** Stufe B: Karte „CPU-Temperatur (PawnIO)“, nur wenn relevant */
-  const extraHost = h("div", { class: "stack extra-host" });
+  /** Karte „PawnIO“ – nur wenn sie etwas zu sagen hat (läuft gerade, Neustart, Fehler) */
+  const driverCard = panel("CPU-TEMPERATUR: PAWNIO", { cls: "temps-card" });
+  driverCard.el.hidden = true;
+  const extraHost = h("div", { class: "stack extra-host" }, driverCard.el);
+  pawnioCard(driverCard.body);
+  let pawnioState = "";
+  onPawnioChange((p) => {
+    driverCard.el.hidden = !pawnioCardRelevant(p.state);
+    // Nach Installation/Deinstallation sofort neu messen (Backend hat die Sitzung verworfen)
+    if (pawnioState === "busy" && p.state !== "busy") kick();
+    pawnioState = p.state;
+  });
 
   // Weitere Sensoren: eingeklappt, mit Dreieck
   let zonesOpen = false;
@@ -131,7 +140,8 @@ export function createTemps(): TempsModule {
     } else {
       // Treiber da, aber kein Wert: konkreten Grund zeigen
       const r = row(sensorKey.cpu(), c.tempLabel ?? "CPU-Temperatur");
-      reshape(cpuTempHost, "temp-na", () => replaceChildren(cpuTempHost, r.el, h("p", { class: "info-note" }, c.temp.s === "na" ? c.temp.why : "nicht verfügbar")));
+      const why = c.temp.s === "admin" ? needsAdmin() : h("p", { class: "info-note" }, c.temp.s === "na" ? c.temp.why : "nicht verfügbar");
+      reshape(cpuTempHost, `temp-na:${c.temp.s}`, () => replaceChildren(cpuTempHost, r.el, why));
       r.update(c.temp, now);
     }
   };
@@ -141,7 +151,7 @@ export function createTemps(): TempsModule {
       "div",
       { class: "driver-hint" },
       h("p", {}, CPU_DRIVER_TEXT),
-      h("div", { class: "panel-actions" }, tbutton("Mehr erfahren", { onclick: () => void explainCpuTemp() }), ...cpuDriverHooks.actions()),
+      h("div", { class: "panel-actions" }, tbutton("Mehr erfahren", { onclick: () => void explainCpuTemp() }), installButton()),
       lastZones.length ? h("p", { class: "approx-line" }, approx) : null,
     );
   const updateApprox = () => {
@@ -354,6 +364,7 @@ export function createTemps(): TempsModule {
       if (active) return;
       active = true;
       temps.begin();
+      void refreshPawnio();
       rows.clear();
       shapes.clear();
       sync();

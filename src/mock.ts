@@ -533,3 +533,4 @@ export * from "./mock-wifi";
 export * from "./mock-tools";
 export * from "./mock-info";
 export * from "./mock-temps";
+export * from "./mock-pawnio";

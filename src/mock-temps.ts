@@ -7,10 +7,11 @@
 //   ?temps=partial  einzelne Werte „nicht verfügbar“ (USB-Platte, Grafik ohne Temperatur)
 //   ?temps=none     nichts messbar: Microsoft-Basistreiber, keine ACPI-Zone, Laufwerke ohne Wert
 //   ?smart=healthy (Standard) · ?smart=worn (Verschleiss, Sektorfehler) · ?smart=none (nicht unterstützt)
-//   ?pawnio=ready   CPU-Temperatur vorhanden (sonst „Treiber nötig“); weitere Zustände: mock-pawnio
+//   ?pawnio=ready   CPU-Temperatur vorhanden (sonst „Treiber nötig“); weitere Zustände: mock-pawnio.ts
 // Werte bekommen ein leichtes Rauschen, damit Verlauf und Min/Max etwas zeigen.
 import type { Val } from "./infotypes";
 import { infoStorage } from "./mock-info";
+import { mockPawnioState } from "./mock-pawnio";
 import { CPU_HOT_C, CPU_WARM_C, GPU_HOT_C, GPU_WARM_C, HDD_HOT_C, HDD_WARM_C, levelOf, SSD_HOT_C, SSD_WARM_C } from "./tempsutil";
 import type { AtaAttr, CpuBlock, DriveTemp, GpuBlock, Limits, SmartDetails, TempReading, TempsRequest, TempsSnapshot, ZoneTemp } from "./temptypes";
 
@@ -36,9 +37,20 @@ function noisy(key: string, base: number, spread = 3): number {
 const reading = (value: number, limits: Limits): Val<TempReading> => ok({ value, limits, level: levelOf(value, limits.warm, limits.hot) });
 const def = (warm: number, hot: number): Limits => ({ warm, hot, source: "default" });
 
-/** CPU-Temperatur da? (PawnIO bereit – Zustände simuliert mock-pawnio.ts) */
-export function mockCpuTempAvailable(): boolean {
-  return params.get("pawnio") === "ready" || (scenario === "hot" && params.get("pawnio") !== "missing");
+/** Temperatur-Teil der Prozessor-Karte – wie cpu_temp.rs je nach PawnIO-Zustand. */
+function cpuTemp(amd: boolean, base: number): Pick<CpuBlock, "temp" | "tempLabel" | "tempNote" | "needsDriver"> {
+  const st = mockPawnioState();
+  if (st === "ready")
+    return {
+      temp: reading(noisy("cpu", base, 4), def(CPU_WARM_C, CPU_HOT_C)),
+      tempLabel: amd ? "Tctl" : "CPU-Paket",
+      tempNote: amd ? "AMD-Steuerwert (Tctl). Bei einigen Modellen liegt er absichtlich etwas über der echten Temperatur." : null,
+      needsDriver: false,
+    };
+  if (st === "admin") return { temp: { s: "admin" }, tempLabel: null, tempNote: null, needsDriver: false };
+  if (st === "reboot" || st === "error")
+    return { temp: na("PawnIO ist installiert, der Treiber läuft aber nicht. Oft hilft ein Neustart von Windows."), tempLabel: null, tempNote: null, needsDriver: false };
+  return { temp: na("Die CPU-Temperatur stellt Windows nicht von sich aus bereit."), tempLabel: null, tempNote: null, needsDriver: true };
 }
 
 function cpu(): CpuBlock {
@@ -46,16 +58,12 @@ function cpu(): CpuBlock {
   const hot = scenario === "hot";
   const name = amd ? "AMD Ryzen 5 7530U with Radeon Graphics" : scenario === "nvidia" ? "13th Gen Intel(R) Core(TM) i7-13700H" : "13th Gen Intel(R) Core(TM) i5-1335U";
   const base = hot ? 92 : amd ? 58 : 54;
-  const driver = mockCpuTempAvailable();
   return {
     name: ok(name),
     vendor: amd ? "amd" : "intel",
     load: ok(noisy("load", hot ? 88 : 14, hot ? 6 : 10)),
     clockMhz: ok(Math.round(noisy("clock", hot ? 3400 : 1900, 500))),
-    temp: driver ? reading(noisy("cpu", base, 4), def(CPU_WARM_C, CPU_HOT_C)) : na("Die CPU-Temperatur stellt Windows nicht von sich aus bereit."),
-    tempLabel: driver ? (amd ? "Tctl/Tdie" : "CPU-Paket") : null,
-    tempNote: null,
-    needsDriver: !driver,
+    ...cpuTemp(amd, base),
   };
 }
 

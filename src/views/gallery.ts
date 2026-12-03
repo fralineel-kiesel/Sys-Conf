@@ -1,7 +1,8 @@
 // Galerie aller Bausteine – nur im Mock-Modus: npm run dev → http://localhost:1420/?gallery=1
 // Zum schnellen Prüfen des Stils im Browser. Nichts davon löst echte Aktionen aus.
 import { createHistory } from "../tempsutil";
-import type { TempReading } from "../temptypes";
+import type { PawnioState, PawnioStatus, TempReading } from "../temptypes";
+import { installSheetContent, pawnioCardBody } from "./pawnio";
 import type { Val } from "../infotypes";
 import { h } from "../ui/dom";
 import { sensorView } from "./temps/sensor";
@@ -55,6 +56,25 @@ const ICONS: IconName[] = [
 ];
 
 /** Temperatur-Zeile mit künstlichem Verlauf (Galerie). */
+/** PawnIO-Zustand für die Galerie (wie pawnio::PawnioStatus). */
+function demoPawnio(state: PawnioState): PawnioStatus {
+  const installed = state !== "missing" && state !== "busy";
+  const messages: Partial<Record<PawnioState, string>> = {
+    admin: "PawnIO ist installiert. Zum Auslesen braucht Sys-Conf Administratorrechte.",
+    reboot: "Windows braucht einen Neustart, bevor PawnIO genutzt werden kann.",
+    error: "PawnIO ist installiert, aber der Treiber läuft nicht. Oft hilft ein Neustart; sonst blockiert ihn eventuell die Speicher-Integrität (Kernisolierung) oder ein Virenschutz.",
+  };
+  return {
+    state,
+    version: installed ? "2.2.0" : null,
+    installedBySysconf: installed,
+    message: messages[state] ?? null,
+    localInstaller: false,
+    pinnedVersion: "2.2.0",
+    uninstallAvailable: installed,
+  };
+}
+
 function demoSensor(label: string, base: number, warm: number, hot: number, sub?: string): HTMLElement {
   const now = Date.now();
   const hist = createHistory();
@@ -267,6 +287,22 @@ export function createGallery(): HTMLElement {
         ]),
         smartContent({ s: "admin" }),
         smartContent({ s: "na", why: "Der Treiber reicht diese Abfrage nicht durch (häufig bei Intel RST/VMD, RAID-Controllern und USB-Gehäusen)." }),
+      ),
+      section(
+        "PAWNIO-KARTE (ALLE ZUSTÄNDE)",
+        ...(["missing", "ready", "admin", "reboot", "error", "busy"] as PawnioState[]).map((st) =>
+          h("div", { class: "gallery-pawnio" }, h("div", { class: "dim small" }, st), pawnioCardBody(demoPawnio(st), st === "busy" ? { phase: "download", done: 1_400_000, total: 3_410_960 } : null)),
+        ),
+        h("div", { class: "gallery-pawnio" }, h("div", { class: "dim small" }, "foreign (nicht von Sys-Conf installiert)"), pawnioCardBody({ ...demoPawnio("ready"), installedBySysconf: false })),
+      ),
+      section(
+        "PAWNIO: INSTALLATIONS-DIALOG",
+        h(
+          "div",
+          { class: "sheet sheet-wide gallery-sheet" },
+          h("div", { class: "sheet-icon ic-dark" }, icon("shield")),
+          installSheetContent({ ...demoPawnio("missing"), localInstaller: true }, () => status("Galerie: würde installieren"), () => status("Galerie: abgebrochen")),
+        ),
       ),
       section("ICONS (EIGENE STRICH-SVGS)", h("div", { class: "gallery-row gallery-icons" }, ...ICONS.map((n) => h("span", { title: n }, icon(n, "dark"))))),
     ),

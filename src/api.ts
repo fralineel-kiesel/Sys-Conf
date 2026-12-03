@@ -6,7 +6,7 @@ import { events } from "./events";
 import * as mock from "./mock";
 import { fetchLatestRelease, type ReleaseCheck } from "./update";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
-import type { SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
+import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type {
   ActionId,
   AdapterInfo,
@@ -67,6 +67,7 @@ export async function initBackend(): Promise<void> {
     listen<LanFinishedEvent>("lan-finished", (e) => events.lanFinished.emit(e.payload)),
     listen<IpProfileEvent>("ip-profile", (e) => events.ipProfile.emit(e.payload)),
     listen<boolean>("compact-changed", (e) => events.compact.emit(e.payload)),
+    listen<PawnioProgress>("pawnio-progress", (e) => events.pawnioProgress.emit(e.payload)),
   ]);
 }
 
@@ -269,6 +270,18 @@ export const backend = {
   /** SMART-Details eines physischen Laufwerks (Infos → Laufwerke, Bericht). */
   smartDetails: (index: number): Promise<Val<SmartDetails>> =>
     isTauri ? invoke<Val<SmartDetails>>("smart_details", { index }) : mock.smartDetails(index),
+
+  // --- PawnIO (optional, nur auf ausdrücklichen Klick) ---
+  /** Zustand: installiert? nutzbar? Neustart nötig? */
+  pawnioStatus: (): Promise<PawnioStatus> => (isTauri ? invoke<PawnioStatus>("pawnio_status") : mock.pawnioStatus()),
+  /** Offiziellen Installer herunterladen (local = PawnIO_setup.exe neben sys-conf.exe),
+   *  prüfen (SHA-256 + Signatur) und mit UAC starten. URL/Pfad kennt nur das Backend. */
+  pawnioInstall: (local: boolean): Promise<PawnioResult> =>
+    isTauri ? invoke<PawnioResult>("pawnio_install", { local }) : mock.pawnioInstall(local),
+  pawnioCancel: (): Promise<void> => (isTauri ? invoke<void>("pawnio_cancel") : mock.pawnioCancel()),
+  pawnioUninstall: (): Promise<PawnioResult> => (isTauri ? invoke<PawnioResult>("pawnio_uninstall") : mock.pawnioUninstall()),
+  /** Offizielle Seite (pawnio.eu) im Browser – feste Adresse im Backend */
+  pawnioOpenInfo: (): Promise<void> => (isTauri ? invoke<void>("pawnio_open_info") : mock.pawnioOpenInfo()),
 
   /** Öffentliche IP über ipify.org – nur auf ausdrücklichen Klick aufrufen! */
   getPublicIp: (): Promise<PublicIp> => (isTauri ? fetchPublicIp() : mock.getPublicIp()),
