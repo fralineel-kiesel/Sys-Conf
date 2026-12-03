@@ -20,15 +20,37 @@ pub fn is_admin() -> bool {
     imp::is_elevated()
 }
 
+/// Ansichten, auf denen die neu gestartete App landen darf (`--view=<id>`).
+/// Feste Liste: Das Frontend wählt nur eine ID, das Backend baut das Argument.
+pub const START_VIEWS: &[&str] = &["overview", "infos", "temps", "net", "checks", "settings"];
+
+/// Prüft eine gewünschte Start-Ansicht gegen die feste Liste.
+pub fn check_view(view: &str) -> Option<&'static str> {
+    START_VIEWS.iter().copied().find(|v| *v == view)
+}
+
+/// Start-Ansicht aus der Befehlszeile (`--view=temps`), nur Werte aus `START_VIEWS`.
+pub fn view_from_args<I: IntoIterator<Item = String>>(args: I) -> Option<&'static str> {
+    args.into_iter().find_map(|a| a.strip_prefix("--view=").and_then(check_view))
+}
+
+/// Mit welcher Ansicht soll das Frontend starten? (nach „Als Administrator neu starten“)
+#[tauri::command]
+pub fn get_start_view() -> Option<&'static str> {
+    view_from_args(std::env::args().skip(1))
+}
+
 /// Startet die App mit "Als Administrator ausführen" neu.
 /// Bei Erfolg wird die aktuelle Instanz beendet. Bricht der Benutzer den
 /// UAC-Dialog ab, kommt eine Fehlermeldung zurück und die App läuft weiter.
+/// `view` = Ansicht, auf der die neue Instanz landen soll (nur aus `START_VIEWS`).
 ///
 /// Hinweis: Absichtlich KEIN async-Command – so läuft der Aufruf im
 /// Hauptthread, in dem COM bereits initialisiert ist (ShellExecute braucht das).
 #[tauri::command]
-pub fn restart_as_admin(app: AppHandle) -> Result<(), String> {
-    imp::relaunch_elevated()?;
+pub fn restart_as_admin(app: AppHandle, view: Option<String>) -> Result<(), String> {
+    let arg = view.as_deref().and_then(check_view).map(|v| format!("--view={v}"));
+    imp::relaunch_elevated(arg.as_deref())?;
     // Laufende Prozesse (z. B. ping -t) sauber beenden, dann App schliessen.
     app.state::<crate::runner::Runner>().kill_all();
     app.exit(0);
@@ -70,17 +92,19 @@ mod imp {
         s.encode_wide().chain(std::iter::once(0)).collect()
     }
 
-    pub fn relaunch_elevated() -> Result<(), String> {
+    pub fn relaunch_elevated(arg: Option<&str>) -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|e| format!("Programmpfad unbekannt: {e}"))?;
         let exe_w = wide(exe.as_os_str());
         let verb = wide(std::ffi::OsStr::new("runas"));
+        // Argument stammt nur aus check_view (feste Liste, keine Leerzeichen/Anführungszeichen)
+        let params = arg.map(|a| wide(std::ffi::OsStr::new(a)));
         // SAFETY: Alle Strings sind nullterminiert und leben bis nach dem Aufruf.
         let result = unsafe {
             ShellExecuteW(
                 std::ptr::null_mut(),
                 verb.as_ptr(),
                 exe_w.as_ptr(),
-                std::ptr::null(),
+                params.as_ref().map_or(std::ptr::null(), |p| p.as_ptr()),
                 std::ptr::null(),
                 SW_SHOWNORMAL,
             )
@@ -101,7 +125,23 @@ mod imp {
         std::env::var("USER").map(|u| u == "root").unwrap_or(false)
     }
 
-    pub fn relaunch_elevated() -> Result<(), String> {
+    pub fn relaunch_elevated(_arg: Option<&str>) -> Result<(), String> {
         Err("Neustart als Administrator gibt es nur unter Windows.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn start_ansicht_nur_aus_der_liste() {
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(view_from_args(args(&["--view=temps"])), Some("temps"));
+        assert_eq!(view_from_args(args(&["--tray", "--view=checks"])), Some("checks"));
+        assert_eq!(view_from_args(args(&["--view=../../x"])), None);
+        assert_eq!(view_from_args(args(&["--view=temps --evil"])), None);
+        assert_eq!(view_from_args(args(&["--view"])), None);
+        assert_eq!(check_view("power"), None, "nicht gebaute Module nicht");
     }
 }

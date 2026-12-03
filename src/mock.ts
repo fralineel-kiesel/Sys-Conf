@@ -124,12 +124,20 @@ export async function isAdmin(): Promise<boolean> {
   return admin;
 }
 
-export async function restartAsAdmin(): Promise<void> {
-  // Im Browser: Seite mit ?admin=1 neu laden.
+export async function restartAsAdmin(view?: string): Promise<void> {
+  // Im Browser: Seite mit ?admin=1 (und ?view=…) neu laden.
   admin = true;
   const url = new URL(location.href);
   url.searchParams.set("admin", "1");
+  if (view) url.searchParams.set("view", view);
+  else url.searchParams.delete("view");
   location.href = url.toString();
+}
+
+/** Wie `--view=…` beim echten Neustart (nur bekannte Ansichten). */
+export async function getStartView(): Promise<string | null> {
+  const v = params.get("view");
+  return v && ["overview", "infos", "temps", "net", "checks", "settings"].includes(v) ? v : null;
 }
 
 // Laufende simulierte Befehle (für Abbruch). `cancels` zählt die Abbruch-Klicks
@@ -534,3 +542,4 @@ export * from "./mock-tools";
 export * from "./mock-info";
 export * from "./mock-temps";
 export * from "./mock-pawnio";
+export * from "./mock-checks";

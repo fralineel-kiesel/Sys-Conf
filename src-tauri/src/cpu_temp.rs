@@ -129,6 +129,22 @@ pub fn intel_sensors(leaf6_eax: u32) -> (bool, bool) {
     (leaf6_eax & 1 != 0, leaf6_eax & (1 << 6) != 0)
 }
 
+/// Eine Messung für den Kühlungs-Check (Etappe 3). Gelesen wird **dasselbe** Register wie
+/// für die Temperatur (kein neuer Whitelist-Eintrag): bei Intel liefert IA32_(PACKAGE_)THERM_STATUS
+/// in Bit 0 zusätzlich den aktuellen Drossel-Status („Thermal Status“, nur lesbar).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CoolingSample {
+    pub temp: f32,
+    /// nur Intel: Bit 0 gesetzt = die CPU drosselt gerade wegen Temperatur
+    pub throttling: Option<bool>,
+}
+
+/// Bit 0 von IA32_(PACKAGE_)THERM_STATUS: aktueller thermischer Status (Intel SDM Vol. 4).
+/// Bit 1 („Log“) wird bewusst ignoriert – es bleibt gesetzt, bis jemand es löscht.
+pub fn intel_throttle_bit(status_eax: u32) -> bool {
+    status_eax & 1 != 0
+}
+
 /// Ergebnis für die Prozessor-Karte.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CpuTemp {
@@ -252,6 +268,31 @@ mod imp {
             Reader(open_kind(cpu_name))
         }
 
+        /// Hersteller ("intel"/"amd") und TjMax (nur Intel, falls lesbar). None = nicht geöffnet.
+        pub fn info(&self) -> Option<(&'static str, Option<f32>)> {
+            match &self.0 {
+                Ok(Kind::Intel { tjmax, .. }) => Some(("intel", *tjmax)),
+                Ok(Kind::Amd { .. }) => Some(("amd", None)),
+                Err(_) => None,
+            }
+        }
+
+        /// Messung für den Kühlungs-Check: Temperatur (wie `read`) + Drossel-Bit bei Intel.
+        pub fn sample(&self) -> Result<CoolingSample, CpuTemp> {
+            match &self.0 {
+                Ok(Kind::Intel { module, tjmax, package }) => {
+                    let reg = if *package { Register::IntelPackageThermStatus } else { Register::IntelThermStatus };
+                    let v = module.read(reg).map_err(|c| CpuTemp::na(module_error(c, false)))?;
+                    let t = intel_temp(v, tjmax.unwrap_or(TJMAX_FALLBACK)).ok_or_else(|| CpuTemp::na("Der Sensor meldet gerade keinen gültigen Wert."))?;
+                    Ok(CoolingSample { temp: t, throttling: Some(intel_throttle_bit(v)) })
+                }
+                _ => match self.read().temp {
+                    Val::Ok { v } => Ok(CoolingSample { temp: v.value, throttling: None }),
+                    _ => Err(self.read()),
+                },
+            }
+        }
+
         pub fn read(&self) -> CpuTemp {
             match &self.0 {
                 Err(e) => e.clone(),
@@ -342,6 +383,12 @@ mod imp {
         pub fn read(&self) -> CpuTemp {
             CpuTemp { temp: Val::na(NO_DRIVER), label: None, note: None, needs_driver: true }
         }
+        pub fn info(&self) -> Option<(&'static str, Option<f32>)> {
+            None
+        }
+        pub fn sample(&self) -> Result<CoolingSample, CpuTemp> {
+            Err(self.read())
+        }
     }
 }
 
@@ -359,6 +406,15 @@ mod tests {
     fn eingebettete_module_unveraendert() {
         assert_eq!(crate::sha256::hex(&crate::sha256::digest(INTEL_MODULE)), INTEL_MODULE_SHA256);
         assert_eq!(crate::sha256::hex(&crate::sha256::digest(AMD_MODULE)), AMD_MODULE_SHA256);
+    }
+
+    #[test]
+    fn drossel_bit() {
+        // Bit 0 = aktuell drosselnd, Bit 1 = Log (ignoriert), Bit 31 = gültig
+        assert!(intel_throttle_bit(0x8000_0001));
+        assert!(!intel_throttle_bit(0x8000_0002), "nur das Log-Bit zählt nicht");
+        assert!(!intel_throttle_bit(0x884A_0000));
+        assert_eq!(intel_temp(0x8814_0001, 100.0), Some(80.0), "Temperatur unabhängig vom Drossel-Bit");
     }
 
     #[test]

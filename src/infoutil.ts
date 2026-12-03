@@ -194,13 +194,21 @@ export function baseClockText(cpu: Cpu): string {
   return valText(cpu.baseMhz, fmtMhz);
 }
 
-/** „1 von 2 belegt“ (+ „verlötet“), null = keine Riegel bekannt */
+/** Anzeige, wenn laut SMBIOS ALLER Speicher fest verbaut ist (keine Steckplätze). */
+export const MEMORY_SOLDERED_TEXT = "fest verbaut, nicht erweiterbar";
+
+/**
+ * „1 von 2 belegt“ (+ „1 verlötet“), null = keine Riegel bekannt.
+ * Ist laut SMBIOS jeder Eintrag belegt UND fest verbaut (z. B. LPDDR im Prozessorgehäuse wie bei
+ * Core Ultra 200V), gibt es keine Steckplätze – dann „fest verbaut, nicht erweiterbar“ ohne Zählung.
+ * Gemischte oder unklare Fälle behalten die Zählung.
+ */
 export function slotsText(modules: MemModule[] | undefined): string | null {
   if (!modules || modules.length === 0) return null;
   const used = modules.filter((m) => m.sizeMb > 0);
   const soldered = used.filter((m) => m.soldered).length;
   const base = `${used.length} von ${modules.length} belegt`;
-  if (soldered === used.length && used.length > 0 && used.length === modules.length) return `${base} (verlötet)`;
+  if (soldered === used.length && used.length > 0 && used.length === modules.length) return MEMORY_SOLDERED_TEXT;
   if (soldered > 0) return `${base} (${soldered} verlötet)`;
   return base;
 }

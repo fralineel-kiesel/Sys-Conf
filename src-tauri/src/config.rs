@@ -62,6 +62,8 @@ pub struct Config {
     /// PawnIO wurde über Sys-Conf installiert (setzt nur das Backend, siehe `set_pawnio_flag`).
     /// Steuert, wie zurückhaltend „Deinstallieren“ angeboten wird.
     pub pawnio_installed_by_sysconf: bool,
+    /// Letztes Ergebnis der Checks pro Gerät (setzt nur das Backend, siehe `checks::store`).
+    pub checks_last: Vec<crate::checks::store::MachineRecord>,
 }
 
 impl Default for Config {
@@ -74,6 +76,7 @@ impl Default for Config {
             ip_profiles: Vec::new(),
             close_to_tray: false,
             pawnio_installed_by_sysconf: false,
+            checks_last: Vec::new(),
         }
     }
 }
@@ -166,6 +169,7 @@ pub fn validate(cfg: &Config) -> Result<Config, String> {
         ip_profiles,
         close_to_tray: cfg.close_to_tray,
         pawnio_installed_by_sysconf: cfg.pawnio_installed_by_sysconf,
+        checks_last: crate::checks::store::sanitize(cfg.checks_last.clone()),
     })
 }
 
@@ -200,6 +204,7 @@ fn sanitize(cfg: Config) -> Config {
         },
         close_to_tray: cfg.close_to_tray,
         pawnio_installed_by_sysconf: cfg.pawnio_installed_by_sysconf,
+        checks_last: crate::checks::store::sanitize(cfg.checks_last),
     }
 }
 
@@ -291,7 +296,12 @@ pub fn load() -> LoadResult {
 pub fn save_from_frontend(cfg: &Config) -> Result<Config, String> {
     let dir = config_dir()?;
     let on_disk = load_from(&dir).config;
-    let merged = Config { pawnio_installed_by_sysconf: on_disk.pawnio_installed_by_sysconf, ..cfg.clone() };
+    // Felder, die nur das Backend setzt, kommen immer von der Platte
+    let merged = Config {
+        pawnio_installed_by_sysconf: on_disk.pawnio_installed_by_sysconf,
+        checks_last: on_disk.checks_last,
+        ..cfg.clone()
+    };
     save_to(&dir, &merged)
 }
 
@@ -305,6 +315,24 @@ pub fn set_pawnio_flag(value: bool) -> Result<(), String> {
         save_to(&dir, &cfg)?;
     }
     Ok(())
+}
+
+/// Letzte Check-Ergebnisse lesen (alle Geräte; `checks::store` filtert auf dieses Gerät).
+pub fn load_checks_last() -> Vec<crate::checks::store::MachineRecord> {
+    config_dir().map(|d| load_from(&d).config.checks_last).unwrap_or_default()
+}
+
+/// Letzte Check-Ergebnisse ändern (nur Backend). Eine Sperre verhindert, dass Checks und
+/// Kühlungs-Check gleichzeitig schreiben und sich gegenseitig überschreiben.
+pub fn update_checks_last(
+    f: impl FnOnce(&[crate::checks::store::MachineRecord]) -> Vec<crate::checks::store::MachineRecord>,
+) -> Result<(), String> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = config_dir()?;
+    let mut cfg = load_from(&dir).config;
+    cfg.checks_last = f(&cfg.checks_last);
+    save_to(&dir, &cfg).map(|_| ())
 }
 
 #[cfg(test)]
@@ -342,6 +370,7 @@ mod tests {
             }],
             close_to_tray: true,
             pawnio_installed_by_sysconf: true,
+            checks_last: Vec::new(),
         }
     }
 

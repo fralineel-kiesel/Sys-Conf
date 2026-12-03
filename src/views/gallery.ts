@@ -2,7 +2,13 @@
 // Zum schnellen Prüfen des Stils im Browser. Nichts davon löst echte Aktionen aus.
 import { createHistory } from "../tempsutil";
 import type { PawnioState, PawnioStatus, TempReading } from "../temptypes";
-import { installSheetContent, pawnioCardBody } from "./pawnio";
+import { adminTempNotice, installSheetContent, pawnioCardBody } from "./pawnio";
+import type { CoolingSample, Finding } from "../checktypes";
+import { mockCoolingResult } from "../mock-checks";
+import { summarize, summaryText } from "../checksutil";
+import { groupBody } from "./checks";
+import { findingRow } from "./checks/finding";
+import { COOLING_INTRO, COOLING_SHORT_HINT, coolingBlocked, coolingLive, coolingResultView, coolingStartSheet } from "./checks/cooling";
 import type { Val } from "../infotypes";
 import { h } from "../ui/dom";
 import { sensorView } from "./temps/sensor";
@@ -23,6 +29,7 @@ import {
   kvRow,
   linkButton,
   needsAdmin,
+  noticeBox,
   notSetBadge,
   pageHead,
   panel,
@@ -52,8 +59,45 @@ const SWATCHES = [
 
 const ICONS: IconName[] = [
   "home", "info", "temp", "globe", "check", "gauge", "window", "sliders",
-  "back", "forward", "refresh", "report", "shield", "compact", "search", "terminal", "copy", "folder", "lock", "pause", "play",
+  "back", "forward", "refresh", "report", "shield", "compact", "search", "terminal", "copy", "folder", "lock", "pause", "play", "external",
 ];
+
+/** Befund für die Galerie (wie checks::Finding). */
+function demoFinding(status: Finding["status"], extra: Partial<Finding> = {}): Finding {
+  return { id: `demo-${status}`, group: "hardware", title: "Freier Platz Systemlaufwerk", status, value: "C: 148 GB frei (31 %)", explain: "Genug Platz für Updates und Auslagerung.", steps: [], open: null, admin: false, details: [], ...extra };
+}
+
+const DEMO_FINDINGS: Finding[] = [
+  demoFinding("good"),
+  demoFinding("hint", {
+    id: "demo-hint",
+    value: "C: 21 GB frei von 238 GB (9 %)",
+    explain: "Wird knapp – Windows braucht Platz für Updates und Auslagerung.",
+    steps: ["Speicheroptimierung öffnen und temporäre Dateien löschen.", "Downloads-Ordner und Papierkorb aufräumen."],
+    open: "storagesense",
+  }),
+  demoFinding("problem", {
+    id: "demo-problem",
+    title: "Geräte-Manager",
+    value: "2 Geräte mit Fehler",
+    explain: "Mehrere Geräte funktionieren nicht richtig.",
+    steps: ["Geräte-Manager öffnen und das Gerät ansehen.", "Treiber beim Hersteller des Geräts herunterladen.", "Auf Firmengeräten zuerst mit der IT abklären."],
+    open: "devmgmt",
+    details: ["PCI-Gerät – kein Treiber installiert (Code 28)", "USB-Massenspeicher – Treiber beschädigt (Code 39)"],
+  }),
+  demoFinding("unknown", { id: "demo-unknown", title: "Abstürze (30 Tage)", value: "nicht prüfbar", explain: "Das Ereignisprotokoll hat nicht rechtzeitig geantwortet (Zeitlimit 15 s)." }),
+  demoFinding("unknown", { id: "demo-admin", title: "Verschlüsselung Systemlaufwerk", value: "nur mit Adminrechten", explain: "Diese Prüfung braucht Administratorrechte.", admin: true }),
+];
+
+/** Künstlicher Verlauf für die Live-Anzeige des Kühlungs-Checks. */
+function demoCoolingSamples(): CoolingSample[] {
+  return Array.from({ length: 40 }, (_, i) => {
+    const s = i;
+    const phase = s < 10 ? "baseline" : "load";
+    const temp = phase === "baseline" ? 45 + Math.sin(s) : 45 + 38 * (1 - Math.exp(-(s - 10) / 10));
+    return { t: s * 1000, phase, temp, clock: phase === "load" ? 3300 - (s - 10) * 8 : 1900, throttling: false } as CoolingSample;
+  });
+}
 
 /** Temperatur-Zeile mit künstlichem Verlauf (Galerie). */
 /** PawnIO-Zustand für die Galerie (wie pawnio::PawnioStatus). */
@@ -296,12 +340,57 @@ export function createGallery(): HTMLElement {
         h("div", { class: "gallery-pawnio" }, h("div", { class: "dim small" }, "foreign (nicht von Sys-Conf installiert)"), pawnioCardBody({ ...demoPawnio("ready"), installedBySysconf: false })),
       ),
       section(
+        "HINWEISFLÄCHE (NOTICEBOX)",
+        h("div", { class: "dim small" }, "Adminrechte für die CPU-Temperatur (Temps, Kühlungs-Check)"),
+        adminTempNotice("temps"),
+        noticeBox({ kind: "info", icon: "info", title: "Info-Variante", text: "Für neutrale Hinweise, z. B. „Noch nicht geprüft“.", actions: [tbutton("Aktion")] }),
+      ),
+      section(
         "PAWNIO: INSTALLATIONS-DIALOG",
         h(
           "div",
           { class: "sheet sheet-wide gallery-sheet" },
           h("div", { class: "sheet-icon ic-dark" }, icon("shield")),
           installSheetContent({ ...demoPawnio("missing"), localInstaller: true }, () => status("Galerie: würde installieren"), () => status("Galerie: abgebrochen")),
+        ),
+      ),
+      section(
+        "CHECKS: BEFUND-ZEILE (ALLE ZUSTÄNDE)",
+        h("div", { class: "dim small" }, "in Ordnung · Hinweis (Was tun zu) · Problem (Was tun offen, Details) · nicht prüfbar (Grund) · nur mit Adminrechten"),
+        h("div", { class: "chk-list" }, ...DEMO_FINDINGS.map((f) => findingRow(f))),
+      ),
+      section(
+        "CHECKS: ZUSAMMENFASSUNG UND GRUPPE",
+        h("div", { class: "chk-sum-line" }, statusDot("err"), h("span", {}, summaryText(summarize(DEMO_FINDINGS, true)))),
+        h("div", { class: "dim small" }, "Gruppe: Auffälliges oben, Unauffälliges eingeklappt"),
+        groupBody([...DEMO_FINDINGS, demoFinding("good", { id: "demo-good-2", title: "Arbeitsspeicher", value: "16 GB, 47 % belegt" })]),
+      ),
+      section(
+        "KÜHLUNGS-CHECK (ALLE ZUSTÄNDE)",
+        h("div", { class: "dim small" }, "bereit (idle)"),
+        h("div", {}, h("p", { class: "cool-intro" }, COOLING_INTRO), h("div", { class: "cool-controls" }, h("span", { class: "dim" }, "Dauer Volllast"), choice([1, 3, 5].map((m) => ({ value: m, label: `${m} min` })), 1, () => {}).el, tbutton("Kühlungs-Check starten …", { primary: true, icon: "temp" })), h("p", { class: "dim small" }, COOLING_SHORT_HINT)),
+        h("div", { class: "dim small" }, "läuft"),
+        (() => {
+          const live = coolingLive(() => status("Galerie: würde abbrechen"));
+          live.update({ running: true, phase: "load", minutes: 1, elapsed: 40_000, total: 100_000, limit: 98, vendor: "intel", onBattery: true, samples: [], result: null }, demoCoolingSamples());
+          return live.el;
+        })(),
+        h("div", { class: "dim small" }, "Ergebnis gut · am Limit · Temperaturgrenze"),
+        coolingResultView(mockCoolingResult("good")),
+        coolingResultView(mockCoolingResult("warm")),
+        coolingResultView(mockCoolingResult("limit")),
+        h("div", { class: "dim small" }, "gesperrt: ohne Adminrechte · ohne PawnIO · Prozessor nicht unterstützt"),
+        coolingBlocked({ available: false, reason: "admin", text: "", onBattery: false, running: false }),
+        coolingBlocked({ available: false, reason: "pawnio", text: "Für die CPU-Temperatur braucht Sys-Conf PawnIO.", onBattery: false, running: false }),
+        coolingBlocked({ available: false, reason: "unsupported", text: "", onBattery: false, running: false }),
+      ),
+      section(
+        "KÜHLUNGS-CHECK: START-DIALOG (AUF AKKU)",
+        h(
+          "div",
+          { class: "sheet sheet-wide gallery-sheet" },
+          h("div", { class: "sheet-icon ic-dark" }, icon("warning")),
+          coolingStartSheet(1, true, () => status("Galerie: würde starten"), () => status("Galerie: abgebrochen")),
         ),
       ),
       section("ICONS (EIGENE STRICH-SVGS)", h("div", { class: "gallery-row gallery-icons" }, ...ICONS.map((n) => h("span", { title: n }, icon(n, "dark"))))),

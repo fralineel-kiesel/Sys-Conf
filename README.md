@@ -11,11 +11,11 @@ Offiziell unterstützt: **Windows 10 22H2 (x64)** und **Windows 11**.
 
 | Modul | Inhalt | Stand |
 |---|---|---|
-| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk, Temperaturen; Checks folgen |
+| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk, Temperaturen, letzte Checks |
 | **Infos** | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **fertig** (Etappe 1) |
 | **Temps** | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | **fertig** (Etappe 2) |
 | **Netz** | alle Funktionen von Net-Conf (siehe unten) | **fertig** |
-| **Checks** | Diagnose mit Ampel, Erklärung und „Was tun“ | kommt in Etappe 3 |
+| **Checks** | Diagnose mit Ampel, Erklärung und „Was tun“, Kühlungs-Check | **fertig** (Etappe 3) |
 | **Leistung** | Leistungsprofile mit Snapshot und Rückgängig | kommt in Etappe 4 |
 | **Windows einrichten** | Debloat, Einstellungen, Software über winget, Presets | kommt in Etappe 5 |
 
@@ -51,9 +51,39 @@ Temperaturen, Auslastung und Takt – gemessen wird **nur, solange die Seite off
 - Deinstallieren in **Einstellungen → CPU-Temperatur: PawnIO** (nur wenn Sys-Conf es installiert hat) oder unter Windows → Apps. Andere Programme (z. B. FanControl, HWiNFO-Varianten, LibreHardwareMonitor) können PawnIO ebenfalls nutzen.
 - **Auf Firmen-PCs vorher mit der IT abklären.**
 
+### Checks (nur lesen, nur auf Klick)
+
+Diagnose mit Ampel: **in Ordnung** (grün) · **Hinweis** (gelb) · **Problem** (rot) · **nicht prüfbar** (grau, immer mit Grund). Der Status steht immer auch als Wort da, nie nur als Farbe. Zu jedem Hinweis und Problem gibt es aufklappbar **„Was tun“** in kurzen Schritten und – wo sinnvoll – einen Knopf, der die passende Stelle in Windows öffnet (Windows Update, Speicheroptimierung, Geräte-Manager, Windows-Sicherheit, BitLocker, TPM-Verwaltung …).
+
+- **Nur lesen.** Checks repariert nichts, ändert keine Einstellung, installiert nichts und geht **nicht ins Internet**. Netzlaufwerke werden nie angefasst.
+- **Nur auf Klick:** „Prüfung starten“ (oder F5 im Modul, Strg+K „Prüfung starten“). Nie automatisch, nie im Hintergrund. Jede Prüfung läuft einzeln mit Zeitlimit – hängt eine, wird nur ihre Zeile „nicht prüfbar“. Ein ganzer Lauf dauert meist unter 30 Sekunden; Abbrechen geht jederzeit.
+- **Hardware-Zustand** – Laufwerks-Gesundheit (SMART, dieselbe Bewertung wie in Infos), Laufwerks-Temperatur, freier Platz auf dem Systemlaufwerk (Hinweis unter 15 % oder 25 GB, Problem unter 5 % oder 10 GB), Akku (wie in Infos), Arbeitsspeicher (unter 8 GB oder ab 90 % belegt).
+- **Windows & Treiber** – Version noch unterstützt (Tabelle mit Stand-Datum; Windows 10 ehrlich inkl. ESU), letztes kumulatives Update (Hinweis ab 45, Problem ab 90 Tagen), ausstehender Neustart, Laufzeit ab 7 Tagen, Aktivierung, Geräte mit Fehler im Geräte-Manager, Grafik nur mit Windows-Basistreiber, unerwartete Abstürze der letzten 30 Tage.
+- **Sicherheit** – Virenschutz und Firewall (laut Windows-Sicherheitscenter), BitLocker auf dem Systemlaufwerk, Secure Boot, TPM. **Wiederherstellungsschlüssel von BitLocker liest Sys-Conf nie.**
+- **Windows-11-Bereitschaft** – Prozessor (vorsichtige Zuordnung zur Liste von Microsoft), Arbeitsspeicher, Systemlaufwerk, UEFI/Secure Boot, TPM 2.0, Grafiktreiber (WDDM 2.0). Unter Windows 10 ein Eintrag in der Zusammenfassung; unter Windows 11 eingeklappt und nur zur Information.
+- Ohne Adminrechte sind einzelne Prüfungen eingeschränkt (z. B. SMART bei SATA, BitLocker-Rückfall) – sie zeigen „nur mit Adminrechten“ mit Neustart-Angebot.
+- Das letzte Ergebnis wird **an dieses Gerät gebunden** gespeichert (Hash der MachineGuid, keine Seriennummer). Auf dem USB-Stick (portabel) sieht PC 2 nie das Ergebnis von PC 1. Die Übersicht zeigt es in der Karte „Letzte Checks“, der Bericht im Abschnitt „Prüfungen“ (der Bericht startet nie selbst eine Prüfung).
+
+#### Kühlungs-Check
+
+Eigene Karte unten im Modul, eigener Knopf – nie Teil von „Prüfung starten“. Lastet den Prozessor 1, 3 oder 5 Minuten voll aus (davor 10 s Ruhewert, danach 30 s Abkühlen) und zeigt Temperatur und Takt live. Bewertet werden Höchstwert, Mittel unter Last und – bei Intel – wie oft der Prozessor wegen Hitze gedrosselt hat. 1 Minute findet nur grobe Probleme.
+
+- Braucht die CPU-Temperatur (PawnIO und Adminrechte); sonst ist der Knopf gesperrt und sagt warum.
+- Bricht **sofort** ab bei: Abbrechen, Modulwechsel, Kompaktmodus, Fenster minimiert/verdeckt, Beenden, Energiesparen/Ruhezustand, mehrmals nicht lesbarer Temperatur oder wenn der Prozessor 10 s lang an seiner Grenze ist (Intel: TjMax − 2 °C, AMD: 98 °C). Reagiert die Oberfläche 5 s nicht mehr, stoppt das Backend die Last selbst.
+- Auf Akku warnt der Start-Dialog (viele Notebooks drosseln auf Akku absichtlich). Dünne Notebooks werden unter Volllast oft sehr warm – das ist nicht automatisch ein Defekt.
+
+#### Was Checks nicht prüft bzw. nicht wissen kann
+
+- Keine Online-Suche nach Updates, keine Reparaturen (kein `sfc`, `DISM`, `chkdsk`), kein RAM-Test, kein Benchmark, keine Grafik-Last, keine Netzwerk-Prüfungen (dafür: Netz → Tests/Health-Check).
+- Ob ein Treiber „der neuste“ ist, weiss Sys-Conf nicht (dafür bräuchte es eine Online-Abfrage) – geprüft wird nur, ob Geräte funktionieren und ob ein echter Grafiktreiber läuft.
+- Ein hartes Ausschalten (Knopf lange drücken) sieht im Ereignisprotokoll genau gleich aus wie ein Absturz.
+- Ob ein Windows-10-Gerät im ESU-Programm ist, lässt sich nicht sicher erkennen – Sys-Conf schliesst es aus kürzlichen Sicherheitsupdates.
+- Die Support-Tabelle der Windows-Versionen hat ein Stand-Datum; neuere Builds und LTSC-Versionen gelten nie als abgelaufen, sondern als „nicht prüfbar“.
+- Die Windows-11-Bereitschaft ist eine vorsichtige Einschätzung, keine offizielle Freigabe – im Zweifel „unklar“.
+
 ### Bericht-Export
 
-„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke inkl. SMART, Akku, Temperaturen, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
+„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke inkl. SMART, Akku, Temperaturen, Prüfungen, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
 
 > **Datenschutz:** Der Bericht enthält Seriennummer, Computername und Netzwerkdaten – vor dem Weitergeben prüfen. Nie enthalten sind die öffentliche IP, WLAN-Passwörter/-Schlüssel und der Produktschlüssel (auch nicht teilweise).
 
@@ -159,6 +189,11 @@ Ergebnis:
 | `?battery=worn\|none` | Akku bei ca. 45 % / kein Akku |
 | `?software=many` | 2000 Programme (Grenze 500 Zeilen) |
 | `?report=cancel\|full` | Bericht speichern: abgebrochen / Datenträger voll (im Browser wird der Bericht heruntergeladen) |
+| `?temps=intel\|amd\|nvidia\|hot\|partial\|none` · `?smart=healthy\|worn\|none` | Modul Temps: Prozessor/Grafik-Varianten, Laufwerke |
+| `?pawnio=missing\|ready\|reboot\|error\|busy\|foreign\|admin` | Zustand von PawnIO (auch für den Kühlungs-Check) |
+| `?checks=none\|healthy\|mixed\|bad\|noadmin\|running` | Modul Checks: nie geprüft, alles gut, gemischt (Standard), viele Probleme, ohne Adminrechte, Prüfung startet sofort |
+| `?cooling=idle\|running\|good\|warm\|limit\|blocked` | Kühlungs-Check: bereit, läuft (mit `?pawnio=ready&admin=1`), letztes Ergebnis gut/am Limit/Grenze erreicht, gesperrt |
+| `?win11=ready\|no\|unknown` · `?ac=0` | Ergebnis der Windows-11-Bereitschaft · Gerät auf Akku (Kühlungs-Check warnt) |
 
 **Prüfen ohne Windows:** `npm run build` (Typecheck + Build), `npm test` (Tests der Logik und des Design-Systems), `cd src-tauri && cargo test` und `cargo clippy --target x86_64-pc-windows-msvc` (typprüft den Windows-Code).
 

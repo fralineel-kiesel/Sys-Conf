@@ -174,7 +174,7 @@ pub async fn info_disk_health() -> Result<Vec<DiskHealth>, String> {
 }
 
 #[cfg(windows)]
-mod imp {
+pub(crate) mod imp {
     use super::{clean_serial, disk_kind, first_disk_of_extents, model_label, parse_device_descriptor, PhysicalDisk, Volume};
     use crate::val::{self, Val};
     use crate::winreg::{read_string, Root};
@@ -354,7 +354,7 @@ mod imp {
 }
 
 #[cfg(not(windows))]
-mod imp {
+pub(crate) mod imp {
     use super::{PhysicalDisk, Volume};
     pub fn disks() -> Result<Vec<PhysicalDisk>, String> {
         Err("Nur unter Windows verfügbar.".into())

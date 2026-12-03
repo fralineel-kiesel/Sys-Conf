@@ -213,6 +213,12 @@ export const ZONE_HINT = "Zuordnung und Genauigkeit legt der Hersteller fest; ni
 /** Fester Hinweis zu Lüftern (Seite und Bericht). */
 export const FAN_HINT = "Mainboard-Lüfter stellt Windows nicht bereit. Sys-Conf zeigt nur Grafikkarten-Lüfter, wo der Treiber sie meldet.";
 /** CPU ohne Treiber (Seite, Übersicht, Bericht). */
+/** PawnIO ist installiert, Sys-Conf läuft aber ohne Adminrechte (Hinweisfläche, Übersicht, Bericht). */
+export const CPU_ADMIN_TITLE = "Für die CPU-Temperatur fehlen Adminrechte";
+export const CPU_ADMIN_TEXT = "PawnIO ist installiert und bereit. Zum Auslesen muss Sys-Conf als Administrator laufen.";
+/** Kurzform für die Übersicht */
+export const CPU_ADMIN_SHORT = "Adminrechte nötig";
+
 export const CPU_DRIVER_TEXT = "Die CPU-Temperatur stellt Windows nicht von sich aus bereit. Sys-Conf kann dafür die optionale Komponente PawnIO nutzen.";
 
 /** Wärmste Zone (für „ungefähre Systemtemperatur“, wenn die CPU-Temperatur fehlt). */

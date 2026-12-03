@@ -332,7 +332,7 @@ pub async fn info_system() -> Result<SystemInfo, String> {
 // ---------------------------------------------------------------------------
 
 #[cfg(windows)]
-mod imp {
+pub(crate) mod imp {
     use super::{check_partial_key, license_kind, Tpm};
     use crate::val::Val;
     use crate::winreg::{read_dword, read_string, RegKey, Root};
@@ -540,6 +540,39 @@ mod imp {
         // Nur „PartialProductKey“ (5 Zeichen) – den vollständigen Schlüssel liefert diese API nicht.
         let partial = info("PartialProductKey").and_then(|k| check_partial_key(&k)).map(Val::ok).unwrap_or_else(na_key);
         (status, license, partial)
+    }
+
+    /// Ist eine bestimmte Lizenz (SKU/Aktivierungs-ID) installiert und lizenziert?
+    /// None = nicht installiert bzw. nicht abfragbar. Für die ESU-Erkennung (Checks).
+    pub fn sku_licensed(sku: u128) -> Option<bool> {
+        use windows_sys::core::GUID;
+        use windows_sys::Win32::Foundation::{LocalFree, HLOCAL};
+        use windows_sys::Win32::Security::Authentication::Identity::{SLClose, SLGetLicensingStatusInformation, SLOpen, SL_LICENSING_STATUS};
+        const WINDOWS_APP: GUID = GUID::from_u128(0x55c92734_d682_4d71_983e_d6ec3f16059f);
+        let sku = GUID::from_u128(sku);
+        let mut h: *mut c_void = std::ptr::null_mut();
+        // SAFETY: h wird beschrieben und unten geschlossen.
+        if unsafe { SLOpen(&mut h) } != 0 || h.is_null() {
+            return None;
+        }
+        let mut count = 0u32;
+        let mut list: *mut SL_LICENSING_STATUS = std::ptr::null_mut();
+        // SAFETY: Ausgabezeiger werden beschrieben, Speicher gibt LocalFree frei.
+        let hr = unsafe { SLGetLicensingStatusInformation(h, &WINDOWS_APP, &sku, std::ptr::null(), &mut count, &mut list) };
+        let result = if hr != 0 || list.is_null() || count == 0 {
+            None
+        } else {
+            // SAFETY: mindestens ein Eintrag (count > 0).
+            let status = unsafe { std::ptr::read_unaligned(std::ptr::addr_of!((*list).eStatus)) };
+            Some(status == 1)
+        };
+        if !list.is_null() {
+            // SAFETY: Puffer stammt von der SL-API.
+            unsafe { LocalFree(list as HLOCAL) };
+        }
+        // SAFETY: Handle von SLOpen.
+        unsafe { SLClose(h) };
+        result
     }
 
     pub fn user_name() -> Val<String> {
@@ -828,7 +861,7 @@ mod imp {
 }
 
 #[cfg(not(windows))]
-mod imp {
+pub(crate) mod imp {
     use super::Tpm;
     use crate::val::Val;
     const ONLY: &str = "Nur unter Windows verfügbar.";
@@ -852,6 +885,9 @@ mod imp {
     }
     pub fn activation() -> (Val<String>, Val<String>, Val<String>) {
         (Val::na(ONLY), Val::na(ONLY), Val::na(ONLY))
+    }
+    pub fn sku_licensed(_sku: u128) -> Option<bool> {
+        None
     }
     pub fn user_name() -> Val<String> {
         std::env::var("USER").map(Val::ok).unwrap_or_else(|_| Val::na(ONLY))

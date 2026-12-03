@@ -1,10 +1,12 @@
 // Navigation zwischen Ansichten, ohne dass sich die Module gegenseitig importieren
 // (sonst entstehen Import-Schleifen). main.ts, tests.ts und ping.ts tragen hier
 // beim Start ihre Funktionen ein.
-import type { ViewId } from "./settings";
+import type { ModuleId, ViewId } from "./settings";
 
 export const nav = {
   show: (_view: ViewId): void => {},
+  /** Offenes Modul (für „Als Administrator neu starten“: dort weitermachen) */
+  current: (): ModuleId | null => null,
   showTestsTab: (_tab: "ping" | "tracert" | "dns" | "port" | "health" | "monitor"): void => {},
   startPing: (_target: string): void => {},
   // Phase 4c (Befehlspalette, Werkzeuge)

@@ -35,8 +35,8 @@ import { h, replaceChildren } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { confirmDialog } from "../ui/modal";
 import { status } from "../ui/statusbar";
-import { badge, kvRow, needsAdmin, pageHead, panel, progress, tbutton, texButton, unavailable } from "../ui/widgets";
-import { installButton, onPawnioChange, pawnioCard, refreshPawnio } from "./pawnio";
+import { badge, kvRow, pageHead, panel, progress, tbutton, texButton, unavailable } from "../ui/widgets";
+import { adminTempNotice, installButton, onPawnioChange, pawnioCard, refreshPawnio } from "./pawnio";
 import { sensorView, type SensorView } from "./temps/sensor";
 import type { DiskKind } from "../infotypes";
 
@@ -137,10 +137,13 @@ export function createTemps(): TempsModule {
     } else if (c.needsDriver) {
       reshape(cpuTempHost, `driver:${lastZones.length}`, () => replaceChildren(cpuTempHost, driverArea()));
       updateApprox();
+    } else if (c.temp.s === "admin") {
+      // PawnIO bereit, nur die Adminrechte fehlen: deutliche Hinweisfläche statt leerer Messzeile
+      reshape(cpuTempHost, "temp-admin", () => replaceChildren(cpuTempHost, adminTempNotice("temps")));
     } else {
       // Treiber da, aber kein Wert: konkreten Grund zeigen
       const r = row(sensorKey.cpu(), c.tempLabel ?? "CPU-Temperatur");
-      const why = c.temp.s === "admin" ? needsAdmin() : h("p", { class: "info-note" }, c.temp.s === "na" ? c.temp.why : "nicht verfügbar");
+      const why = h("p", { class: "info-note" }, c.temp.s === "na" ? c.temp.why : "nicht verfügbar");
       reshape(cpuTempHost, `temp-na:${c.temp.s}`, () => replaceChildren(cpuTempHost, r.el, why));
       r.update(c.temp, now);
     }

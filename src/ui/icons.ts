@@ -47,6 +47,7 @@ const ICONS = {
   wbRestore: `<svg viewBox="0 0 8 8" fill="none" stroke-width="1.3" stroke-linejoin="round"><path d="M1.5 3h3.5v3.5h-3.5zM3 3V1.5h3.5V5H5"/></svg>`,
   wbClose: `<svg viewBox="0 0 8 8" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l4 4M6 2L2 6"/></svg>`,
   triangle: `<svg viewBox="0 0 10 10"><path d="M3 1.5L8 5 3 8.5z"/></svg>`,
+  external: `<svg ${P16}><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg>`,
   lock: `<svg ${P16}><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
 } as const;
 
