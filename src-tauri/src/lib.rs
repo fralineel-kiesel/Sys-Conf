@@ -44,6 +44,9 @@ mod config;
 mod connections;
 mod desktop;
 mod dns;
+// Modul Temps (Etappe 2): Teile nur unter Windows benutzt
+#[cfg_attr(not(windows), allow(dead_code))]
+mod gpu;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod hwinfo;
@@ -52,10 +55,14 @@ mod ipprofile;
 mod lan;
 mod monitor;
 mod paths;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod pdh;
 mod porttest;
 mod ps;
 mod report;
 mod runner;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod smart;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod software;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
@@ -68,6 +75,8 @@ mod sysinfo;
 mod storage;
 mod system;
 mod tables;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod temps;
 mod traffic;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -330,6 +339,9 @@ pub fn run() {
             software::info_software,
             report::report_save,
             report::report_open,
+            temps::temps_read,
+            temps::temps_release,
+            smart::smart_details,
         ])
         .build(tauri::generate_context!())
         .expect("Sys-Conf konnte nicht gestartet werden");
