@@ -373,10 +373,13 @@ pub fn ata_marks(attrs: &[AtaAttr]) -> Vec<SmartMark> {
         .filter_map(|a| {
             let level = a.mark?;
             let n = a.value.unwrap_or(0);
+            // Einzahl/Mehrzahl: „1 Sektor wurde …“ / „3 Sektoren wurden …“
+            let one = n == 1;
+            let sectors = if one { "1 Sektor".to_string() } else { format!("{n} Sektoren") };
             let text = match a.id {
-                5 => format!("{n} Sektoren wurden bereits ersetzt (neu zugewiesen)."),
-                197 => format!("{n} Sektoren sind zurzeit nicht lesbar und warten auf Neuzuweisung."),
-                _ => format!("{n} Sektoren konnten nicht korrigiert werden."),
+                5 => format!("{sectors} {} bereits ersetzt (neu zugewiesen).", if one { "wurde" } else { "wurden" }),
+                197 => format!("{sectors} {} zurzeit nicht lesbar und {} auf Neuzuweisung.", if one { "ist" } else { "sind" }, if one { "wartet" } else { "warten" }),
+                _ => format!("{sectors} {} nicht korrigiert werden.", if one { "konnte" } else { "konnten" }),
             };
             Some(SmartMark { level, text })
         })
