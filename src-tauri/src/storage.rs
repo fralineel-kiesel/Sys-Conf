@@ -157,6 +157,11 @@ pub fn parse_health(text: &str) -> Vec<DiskHealth> {
 const HEALTH_SCRIPT: &str =
     "Get-PhysicalDisk | ForEach-Object { '{0}|{1}' -f $_.DeviceId, $_.HealthStatus }";
 
+/// Physische Laufwerke (auch für die Temps-Seite und die SMART-Details).
+pub fn physical_disks() -> Result<Vec<PhysicalDisk>, String> {
+    imp::disks()
+}
+
 #[tauri::command]
 pub async fn info_storage() -> Result<StorageInfo, String> {
     crate::blocking(|| Ok(StorageInfo { disks: imp::disks().into(), volumes: imp::volumes().into() })).await

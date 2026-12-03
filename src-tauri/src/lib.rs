@@ -42,8 +42,13 @@ mod adapters;
 mod battery;
 mod config;
 mod connections;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod cpu_temp;
 mod desktop;
 mod dns;
+// Modul Temps (Etappe 2): Teile nur unter Windows benutzt
+#[cfg_attr(not(windows), allow(dead_code))]
+mod gpu;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod hwinfo;
@@ -52,10 +57,18 @@ mod ipprofile;
 mod lan;
 mod monitor;
 mod paths;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod pawnio;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod pdh;
 mod porttest;
 mod ps;
 mod report;
 mod runner;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod sha256;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod smart;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod software;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
@@ -68,6 +81,8 @@ mod sysinfo;
 mod storage;
 mod system;
 mod tables;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod temps;
 mod traffic;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -150,7 +165,7 @@ async fn load_config() -> Result<config::LoadResult, String> {
 
 #[tauri::command]
 async fn save_config(app: tauri::AppHandle, config: config::Config) -> Result<config::Config, String> {
-    let saved = blocking(move || config::save(&config)).await?;
+    let saved = blocking(move || config::save_from_frontend(&config)).await?;
     // „In den Tray minimieren“ gilt sofort
     app.state::<desktop::Desktop>().set_close_to_tray(saved.close_to_tray);
     Ok(saved)
@@ -319,6 +334,11 @@ pub fn run() {
             desktop::autostart_set,
             desktop::open_release_page,
             desktop::open_data_folder,
+            pawnio::pawnio_status,
+            pawnio::pawnio_install,
+            pawnio::pawnio_uninstall,
+            pawnio::pawnio_cancel,
+            pawnio::pawnio_open_info,
             paths::get_data_location,
             winver::get_windows_version,
             sysinfo::info_system,
@@ -330,6 +350,9 @@ pub fn run() {
             software::info_software,
             report::report_save,
             report::report_open,
+            temps::temps_read,
+            temps::temps_release,
+            smart::smart_details,
         ])
         .build(tauri::generate_context!())
         .expect("Sys-Conf konnte nicht gestartet werden");

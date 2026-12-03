@@ -11,9 +11,9 @@ Offiziell unterstützt: **Windows 10 22H2 (x64)** und **Windows 11**.
 
 | Modul | Inhalt | Stand |
 |---|---|---|
-| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk; Temperaturen und Checks folgen |
+| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk, Temperaturen; Checks folgen |
 | **Infos** | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **fertig** (Etappe 1) |
-| **Temps** | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | kommt in Etappe 2 |
+| **Temps** | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | **fertig** (Etappe 2) |
 | **Netz** | alle Funktionen von Net-Conf (siehe unten) | **fertig** |
 | **Checks** | Diagnose mit Ampel, Erklärung und „Was tun“ | kommt in Etappe 3 |
 | **Leistung** | Leistungsprofile mit Snapshot und Rückgängig | kommt in Etappe 4 |
@@ -31,9 +31,29 @@ Das Modul ändert nichts am System – es liest nur. Alles funktioniert **ohne A
 - Fehlt ein einzelner Wert, steht dort „nicht verfügbar“ (Grund im Tooltip). Platzhalter der Hersteller („To Be Filled By O.E.M.“, „Default string“ …) erscheinen als **„nicht hinterlegt“**.
 - Tasten im Modul: F1 System · F2 Hardware · F3 Laufwerke · F4 Akku · F6 Software.
 
+### Temps (nur lesen, live)
+
+Temperaturen, Auslastung und Takt – gemessen wird **nur, solange die Seite offen und sichtbar ist** (Modul gewechselt, Fenster minimiert oder verdeckt → Messung steht). Prozessor und Grafik jede Sekunde, weitere Sensoren alle 2 s, Laufwerke alle 5 s. Pro Sensor ein Verlauf der letzten 60 s und Min/Max seit dem Öffnen der Seite; „Pause“ hält Anzeige und Messung an.
+
+- **Prozessor** – Auslastung, Takt (ca., wie im Task-Manager) und Temperatur. Die CPU-Temperatur stellt Windows nicht von sich aus bereit. Sys-Conf kann dafür die **optionale Komponente [PawnIO](https://pawnio.eu)** nutzen (siehe unten). Ohne PawnIO zeigt Sys-Conf – falls vorhanden – eine **ungefähre Systemtemperatur** aus einer ACPI-Zone (ausdrücklich nicht die CPU-Temperatur).
+- **Grafik** – NVIDIA über den NVIDIA-Treiber (NVML: Temperatur, Lüfter, Takt, Last, Leistung), sonst was Windows selbst meldet (wie der Task-Manager). Integrierte Grafik teilt sich den Sensor mit der CPU.
+- **Laufwerke** – Temperatur von NVMe- und SATA-Laufwerken; meldet ein Laufwerk eigene Grenzwerte, gelten diese.
+- **Weitere Sensoren** (eingeklappt) – ACPI-Thermalzonen des Herstellers. **Mainboard-Lüfter kann Sys-Conf nicht anzeigen** – Windows stellt sie nicht bereit; Lüfter gibt es nur bei Grafikkarten, deren Treiber sie meldet.
+- Einordnung: CPU/GPU ab 80 °C warm, ab 90 °C heiss · SSD 65/75 °C · HDD 45/55 °C.
+- **SMART-Details** stehen in **Infos → Laufwerke** (pro Laufwerk aufklappbar): bei NVMe Verschleiss, Reserve, geschriebene Daten, Betriebsstunden, Medienfehler; bei SATA die wichtigsten Attribute mit Markierung (5, 197, 198).
+
+#### PawnIO – nur nach ausdrücklichem Klick
+
+- PawnIO ist ein **signierter Kernel-Treiber** von namazso. Sys-Conf bündelt ihn **nicht** – weder Treiber noch Installer stecken in der exe.
+- Erst nach Klick auf **„PawnIO installieren …“** und Bestätigung im Dialog lädt Sys-Conf den offiziellen Installer (feste Version 2.2.0) von GitHub, prüft **SHA-256 und Signatur** und startet ihn mit Windows-Adminabfrage (UAC). Stimmt etwas nicht, wird nichts gestartet.
+- **Offline:** Liegt `PawnIO_setup.exe` neben `sys-conf.exe`, bietet Sys-Conf „Lokale Datei verwenden“ an – nur genau die geprüfte Version wird akzeptiert.
+- Sys-Conf liest damit nur **fest eingetragene Temperatur-Register** (Intel: MSR 0x1A2/0x1B1/0x19C, AMD Zen: SMN 0x59800) – nie schreiben, keine frei wählbaren Register. Zum Auslesen braucht es Adminrechte.
+- Deinstallieren in **Einstellungen → CPU-Temperatur: PawnIO** (nur wenn Sys-Conf es installiert hat) oder unter Windows → Apps. Andere Programme (z. B. FanControl, HWiNFO-Varianten, LibreHardwareMonitor) können PawnIO ebenfalls nutzen.
+- **Auf Firmen-PCs vorher mit der IT abklären.**
+
 ### Bericht-Export
 
-„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke, Akku, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
+„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke inkl. SMART, Akku, Temperaturen, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
 
 > **Datenschutz:** Der Bericht enthält Seriennummer, Computername und Netzwerkdaten – vor dem Weitergeben prüfen. Nie enthalten sind die öffentliche IP, WLAN-Passwörter/-Schlüssel und der Produktschlüssel (auch nicht teilweise).
 
@@ -56,6 +76,7 @@ Das Modul ändert nichts am System – es liest nur. Alles funktioniert **ohne A
 - **Tray** – Symbol im Infobereich mit „Öffnen“, „Kompaktmodus“, „Beenden“; auf Wunsch minimiert das Schliessen in den Tray.
 - **Portabler Modus** – siehe unten.
 - **Update-Hinweis** – höchstens 1× pro Tag (abschaltbar), es wird nie etwas heruntergeladen.
+- **Drittanbieter-Lizenzen** – siehe [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 **Tastenkürzel:** Strg+K Befehlspalette · Strg+1 … Strg+7 Module (Reihenfolge der Seitenleiste) · Strg+, Einstellungen · F5 neu laden · Alt+←/→ zurück/vorwärts · Strg +/−/0 Schriftgrösse.
 Im Modul **Infos**: F1 System · F2 Hardware · F3 Laufwerke · F4 Akku · F6 Software. Im Modul **Netz** zusätzlich wie in Net-Conf: F1 Adapter · F2 Aktionen · F3 Tests · F4 Tabellen · F6 LAN · F7 WLAN · F8 Traffic · F9 Werkzeuge (nochmal dieselbe Taste = nächster Unter-Reiter).
@@ -92,7 +113,7 @@ Viele Aktionen brauchen Administratorrechte – sie tragen das Badge **Admin**. 
 - **Pings ohne Adminrechte:** Health-Check, Monitor, LAN-Scan und WoL-Check pingen direkt über die Windows-API (kein `ping.exe`, nur IPv4).
 - **LAN-Scanner:** Nur im eigenen bzw. erlaubten Netz verwenden. Es gibt bewusst kein Feld für beliebige IP-Bereiche.
 - **WLAN verbinden:** Sys-Conf legt ein normales Windows-WLAN-Profil an. Das Passwort ist beim Tippen sichtbar, geht nur an Windows und wird nirgends gespeichert oder protokolliert. Klappt die Verbindung nicht, bleibt kein Profil mit falschem Passwort zurück. Firmen-WLANs mit 802.1X werden nicht unterstützt.
-- **Traffic und WLAN messen nur, solange die Seite offen ist** – im Hintergrund läuft nichts (Ausnahme: der Ping-Monitor, wenn man ihn startet).
+- **Temps, Traffic und WLAN messen nur, solange die Seite offen ist** – im Hintergrund läuft nichts (Ausnahme: der Ping-Monitor, wenn man ihn startet).
 - **IP-Profile:** Anwenden braucht Adminrechte. Vorher zeigt Sys-Conf alt → neu und die netsh-Befehle. Danach läuft ein Countdown von 30 s: Nur mit „Behalten“ bleibt die neue Konfiguration, sonst stellt Sys-Conf die vorherige automatisch wieder her (auch beim Beenden der App).
 - **Autostart:** „Mit Windows starten“ trägt Sys-Conf unter `HKCU\…\Run` (Wert „Sys-Conf“) ein – nur für dich, ohne Adminrechte, startet minimiert im Tray.
 - **Update-Hinweis:** fragt beim Start (höchstens 1× pro Tag, abschaltbar) `api.github.com` nach einer neueren Version. Es wird nichts heruntergeladen – ein Klick auf den Hinweis öffnet nur die Release-Seite. Solange das Repository privat ist, bleibt die automatische Prüfung still.

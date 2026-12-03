@@ -11,6 +11,7 @@ import type {
   StartedEvent,
   StepEvent,
 } from "./types";
+import type { PawnioProgress } from "./temptypes";
 
 type Handler<T> = (event: T) => void;
 
@@ -41,4 +42,6 @@ export const events = {
   // Phase 4c: Sicherheitsnetz der IP-Profile, Kompaktmodus (Tray/Button)
   ipProfile: new Emitter<IpProfileEvent>(),
   compact: new Emitter<boolean>(),
+  // Etappe 2: Fortschritt beim Herunterladen/Installieren von PawnIO
+  pawnioProgress: new Emitter<PawnioProgress>(),
 };

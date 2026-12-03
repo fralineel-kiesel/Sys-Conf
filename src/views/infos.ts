@@ -12,6 +12,9 @@ import { registerCommands } from "../registry";
 import { registerReportSection } from "../reportregistry";
 import { batterySection, drivesSection, hardwareSection, softwareSection, systemSection } from "../reportsections";
 import { state } from "../state";
+import { valText } from "../infoutil";
+import { smartTable } from "../tempsreport";
+import { loadSmart } from "./infos/smart";
 import { h, prefs } from "../ui/dom";
 import { tabs } from "../ui/widgets";
 import { createBattery } from "./infos/battery";
@@ -140,7 +143,10 @@ export function createInfos(): InfosModule {
     defaultOn: true,
     build: async () => {
       const [st, health] = await Promise.all([info.load("storage"), info.load("health").catch(() => null)]);
-      return drivesSection(st, health);
+      // SMART je Laufwerk (gleicher Zwischenspeicher wie die aufklappbaren Details)
+      const disks = (st.disks.s === "ok" ? st.disks.v : []).filter((d) => d.kind !== "virtual");
+      const smart = await Promise.all(disks.map(async (d) => smartTable(d.index, valText(d.model), await loadSmart(d.index))));
+      return drivesSection(st, health, smart);
     },
   });
   registerReportSection({

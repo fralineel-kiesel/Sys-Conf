@@ -1,7 +1,7 @@
 {
   "name": "sys-conf",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
-    "test": "node --experimental-strip-types --no-warnings scripts/pingscale.test.ts && node --experimental-strip-types --no-warnings scripts/health.test.ts && node --experimental-strip-types --no-warnings scripts/traffic.test.ts && node --experimental-strip-types --no-warnings scripts/subnet.test.ts && node --experimental-strip-types --no-warnings scripts/design.test.ts && node --experimental-strip-types --no-warnings scripts/fuzzy.test.ts && node --experimental-strip-types --no-warnings scripts/update.test.ts && node --experimental-strip-types --no-warnings scripts/format.test.ts && node --experimental-strip-types --no-warnings scripts/infos.test.ts && node --experimental-strip-types --no-warnings scripts/report.test.ts"
+    "test": "node --experimental-strip-types --no-warnings scripts/pingscale.test.ts && node --experimental-strip-types --no-warnings scripts/health.test.ts && node --experimental-strip-types --no-warnings scripts/traffic.test.ts && node --experimental-strip-types --no-warnings scripts/subnet.test.ts && node --experimental-strip-types --no-warnings scripts/design.test.ts && node --experimental-strip-types --no-warnings scripts/fuzzy.test.ts && node --experimental-strip-types --no-warnings scripts/update.test.ts && node --experimental-strip-types --no-warnings scripts/format.test.ts && node --experimental-strip-types --no-warnings scripts/infos.test.ts && node --experimental-strip-types --no-warnings scripts/report.test.ts && node --experimental-strip-types --no-warnings scripts/temps.test.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5"

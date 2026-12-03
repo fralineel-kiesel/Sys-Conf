@@ -49,7 +49,7 @@ export interface UserInfo {
   userName: Val<string>;
   adminMember: Val<boolean>;
   elevated: boolean;
-  /** "domain" | "workgroup" | "none" */
+  /** "domain" | "workgroup" | "none" | "entra" (nur Entra ID) | "hybrid" (Domäne + Entra ID) */
   joinType: Val<string>;
   joinName: Val<string>;
 }
@@ -58,7 +58,10 @@ export interface RegionInfo {
   uiLanguage: Val<string>;
   format: Val<string>;
   timeZone: Val<string>;
+  /** installierte Layouts, erstes = Standard */
   keyboards: Val<string[]>;
+  /** gerade aktives Layout (Vordergrund-Fenster) */
+  keyboardActive: Val<string>;
 }
 
 export interface SystemInfo {

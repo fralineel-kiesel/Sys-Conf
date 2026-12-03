@@ -1,7 +1,7 @@
 // Infos → System: Gerät, Firmware & Sicherheit, Windows, Benutzer, Region.
 import { fmtDate, fmtDateTime, fmtUptime } from "../../format";
 import { info } from "../../infostore";
-import { activationLabel, joinLabel, ok, secureBootLabel, tpmLabel, valTip, windowsLabel } from "../../infoutil";
+import { activationLabel, joinLabel, keyboardParts, ok, secureBootLabel, tpmLabel, valTip, windowsLabel } from "../../infoutil";
 import type { SystemInfo, Val } from "../../infotypes";
 import { onStateChange, state } from "../../state";
 import { copyText, h, replaceChildren } from "../../ui/dom";
@@ -123,7 +123,13 @@ export function createSystem(): TabView {
 
     // --- Region -----------------------------------------------------------------------
     const r = d.region;
-    const keyboards = r.keyboards.s === "ok" ? r.keyboards.v.map((k, i) => h("span", {}, k, i === 0 && r.keyboards.s === "ok" && r.keyboards.v.length > 1 ? h("span", { class: "dim" }, " (Standard)") : null)) : [valView(r.keyboards)];
+    // Aktives Layout gross, die übrigen installierten gedimmt dahinter
+    const kb = keyboardParts(r);
+    const keyboards = kb.active
+      ? [h("span", {}, kb.active, kb.others.length ? h("span", { class: "dim" }, ` · weitere: ${kb.others.join(", ")}`) : null)]
+      : r.keyboards.s === "ok"
+        ? r.keyboards.v.map((k, i) => h("span", {}, k, i === 0 && r.keyboards.s === "ok" && r.keyboards.v.length > 1 ? h("span", { class: "dim" }, " (Standard)") : null))
+        : [valView(r.keyboards)];
     const region = panel(
       "REGION",
       {},

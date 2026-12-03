@@ -30,6 +30,8 @@ const ICONS = {
   search: `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5" cy="5" r="3.6"/><path d="M7.7 7.7L11 11"/></svg>`,
   terminal: `<svg ${P16}><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.2"/><path d="M4.5 6.2L6.6 8 4.5 9.8M8 10h3.3"/></svg>`,
   copy: `<svg ${P16}><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M11 5V3.5a1 1 0 0 0-1-1H3.5a1 1 0 0 0-1 1V10a1 1 0 0 0 1 1H5"/></svg>`,
+  pause: `<svg ${P20}><path d="M7.5 4.5v11M12.5 4.5v11"/></svg>`,
+  play: `<svg ${P20}><path d="M6.5 4.5l9 5.5-9 5.5z"/></svg>`,
   folder: `<svg ${P16}><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>`,
 
   // Grosse Seiten-Icons (28er-Raster)

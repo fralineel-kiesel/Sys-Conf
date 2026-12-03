@@ -213,6 +213,8 @@ export interface AppConfig {
   ipProfiles: IpProfile[];
   /** Fenster schliessen = in den Tray */
   closeToTray: boolean;
+  /** PawnIO über Sys-Conf installiert (setzt nur das Backend; beim Speichern ignoriert) */
+  pawnioInstalledBySysconf?: boolean;
 }
 
 export interface ConfigLoadResult {

@@ -10,8 +10,10 @@
 //! * Aktivierung, Lizenzart, letzte 5 Zeichen: Software-Licensing-API (slc.dll).
 //!   Der vollständige Produktschlüssel wird NIE gelesen (die API liefert nur „PartialProductKey“).
 //! * Benutzer: `GetUserNameExW`, Gruppe Administratoren aus dem Token
-//! * Domäne/Arbeitsgruppe: `NetGetJoinInformation`
-//! * Sprache, Region, Zeitzone, Tastatur: Locale-API und Registry (HKCU\Keyboard Layout)
+//! * Domäne/Arbeitsgruppe: `NetGetJoinInformation`; Entra ID (Azure AD): `NetGetAadJoinInformation`
+//!   (netapi32, ab Windows 10 – trotzdem dynamisch geladen, fehlt sie, bleibt es bei Domäne/Arbeitsgruppe)
+//! * Sprache, Region, Zeitzone, Tastatur: Locale-API und Registry (HKCU\Keyboard Layout);
+//!   aktives Layout über `GetKeyboardLayout` des Vordergrund-Fensters
 
 use crate::val::{self, Val};
 use serde::Serialize;
@@ -79,7 +81,7 @@ pub struct UserInfo {
     pub admin_member: Val<bool>,
     /// Sys-Conf läuft gerade mit Adminrechten
     pub elevated: bool,
-    /// "domain" | "workgroup" | "none"
+    /// "domain" | "workgroup" | "none" | "entra" (nur Entra ID) | "hybrid" (Domäne + Entra ID)
     pub join_type: Val<String>,
     pub join_name: Val<String>,
 }
@@ -90,8 +92,10 @@ pub struct RegionInfo {
     pub ui_language: Val<String>,
     pub format: Val<String>,
     pub time_zone: Val<String>,
-    /// erstes = Standard
+    /// installierte Layouts, erstes = Standard
     pub keyboards: Val<Vec<String>>,
+    /// gerade aktives Layout (Vordergrund-Fenster)
+    pub keyboard_active: Val<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -135,6 +139,65 @@ pub fn license_kind(channel: &str) -> String {
 pub fn check_partial_key(raw: &str) -> Option<String> {
     let k = raw.trim();
     (k.chars().count() == 5 && k.chars().all(|c| c.is_ascii_alphanumeric())).then(|| k.to_uppercase())
+}
+
+/// Ergebnis von `NetGetAadJoinInformation`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AadJoin {
+    /// nicht an Entra ID angebunden (oder nur „Arbeits- oder Schulkonto“ hinzugefügt)
+    None,
+    /// Gerät ist an Entra ID angebunden; Name des Mandanten, falls bekannt
+    Joined { tenant: Option<String> },
+    /// Abfrage nicht möglich (Funktion fehlt, Fehler) – dann gilt nur Domäne/Arbeitsgruppe
+    Unknown,
+}
+
+/// Domäne/Arbeitsgruppe und Entra ID zusammenführen → (Art, Name).
+/// Art: "domain" | "workgroup" | "none" | "entra" | "hybrid".
+/// Hybrid = klassische Domäne UND Entra ID (typisch in Firmen mit eigenem AD).
+pub fn combine_join(net_kind: &str, net_name: Option<&str>, aad: &AadJoin) -> (String, Option<String>) {
+    let net_name = net_name.map(str::trim).filter(|s| !s.is_empty());
+    match aad {
+        AadJoin::Joined { tenant } => {
+            let tenant = tenant.as_deref().map(str::trim).filter(|s| !s.is_empty());
+            if net_kind == "domain" {
+                let name = match (net_name, tenant) {
+                    (Some(d), Some(t)) => Some(format!("{d} · {t}")),
+                    (Some(d), None) => Some(d.to_string()),
+                    (None, t) => t.map(str::to_string),
+                };
+                ("hybrid".into(), name)
+            } else {
+                ("entra".into(), tenant.map(str::to_string))
+            }
+        }
+        AadJoin::None | AadJoin::Unknown => (net_kind.to_string(), net_name.map(str::to_string)),
+    }
+}
+
+/// Wohin zeigt ein HKL (Handle eines Tastaturlayouts)?
+#[derive(Debug, Clone, PartialEq)]
+pub enum KlidRef {
+    /// direkt ein KLID ("00000807")
+    Klid(String),
+    /// Varianten-Layout: Wert „Layout Id“ in HKLM\…\Keyboard Layouts\<KLID> suchen
+    LayoutId(u16),
+}
+
+/// HKL → KLID. Unteres Wort = Sprache, oberes Wort = Gerät/Layout:
+/// * oberes Wort 0 oder gleich der Sprache → KLID = Sprache ("00000807")
+/// * oberes Wort 0xFxxx → Varianten-Layout mit „Layout Id“ xxx (z. B. US-International)
+/// * sonst → das obere Wort ist selbst das Layout (Sprache Deutsch mit US-Layout: "00000409")
+pub fn klid_from_hkl(hkl: usize) -> KlidRef {
+    let lang = (hkl & 0xFFFF) as u16;
+    let device = ((hkl >> 16) & 0xFFFF) as u16;
+    if device & 0xF000 == 0xF000 {
+        KlidRef::LayoutId(device & 0x0FFF)
+    } else if device == 0 {
+        KlidRef::Klid(format!("{lang:08X}"))
+    } else {
+        KlidRef::Klid(format!("{device:08X}"))
+    }
 }
 
 fn now_unix() -> i64 {
@@ -222,7 +285,19 @@ fn windows() -> WindowsInfo {
 }
 
 fn user() -> UserInfo {
-    let (join_type, join_name) = imp::join();
+    let (join_type, join_name) = match imp::join() {
+        (Val::Ok { v: kind }, name) => {
+            let (kind, joined_name) = combine_join(&kind, name.value().map(String::as_str), &imp::aad_join());
+            let name = match joined_name {
+                Some(n) => Val::ok(n),
+                // kein Name: bisherigen Zustand behalten (z. B. „nicht verfügbar“ mit Grund)
+                None if kind == "entra" => Val::na("Windows nennt den Namen der Organisation nicht."),
+                None => name,
+            };
+            (Val::ok(kind), name)
+        }
+        other => other,
+    };
     UserInfo {
         computer_name: crate::system::get_hostname(),
         user_name: imp::user_name(),
@@ -239,6 +314,7 @@ fn region() -> RegionInfo {
         format: imp::format_locale(),
         time_zone: imp::time_zone(),
         keyboards: imp::keyboards(),
+        keyboard_active: imp::keyboard_active(),
     }
 }
 
@@ -618,9 +694,31 @@ mod imp {
         }
     }
 
+    /// Anzeigename eines KLID: lokalisiert ("@%SystemRoot%\system32\input.dll,-5011"),
+    /// sonst englischer „Layout Text“, sonst der KLID selbst.
+    fn layout_name(klid: &str) -> String {
+        use windows_sys::Win32::UI::Shell::SHLoadIndirectString;
+        let path = format!(r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts\{klid}");
+        let Ok(key) = RegKey::open(Root::LocalMachine, &path) else {
+            return klid.to_string();
+        };
+        let localized = key.string("Layout Display Name").and_then(|src| {
+            let src_w = wide(&src);
+            let mut buf = [0u16; 128];
+            // SAFETY: buf hat 128 Zeichen Platz.
+            let hr = unsafe { SHLoadIndirectString(src_w.as_ptr(), buf.as_mut_ptr(), buf.len() as u32, std::ptr::null()) };
+            (hr == 0).then(|| from_wide(&buf)).filter(|s| !s.is_empty())
+        });
+        localized.or_else(|| key.string("Layout Text")).unwrap_or_else(|| klid.to_string())
+    }
+
+    /// KLID: genau 8 Hex-Zeichen – sonst nicht als Registry-Pfad verwenden.
+    fn is_klid(s: &str) -> bool {
+        s.len() == 8 && s.chars().all(|c| c.is_ascii_hexdigit())
+    }
+
     /// Tastaturlayouts des Benutzers (HKCU\Keyboard Layout\Preload), erstes = Standard.
     pub fn keyboards() -> Val<Vec<String>> {
-        use windows_sys::Win32::UI::Shell::SHLoadIndirectString;
         let Ok(preload) = RegKey::open(Root::CurrentUser, r"Keyboard Layout\Preload") else {
             return Val::na(NA_READ);
         };
@@ -631,24 +729,10 @@ mod imp {
             if let Some(s) = subst.as_ref().and_then(|k| k.string(&klid)) {
                 klid = s;
             }
-            // KLID: genau 8 Hex-Zeichen – sonst nicht als Pfad verwenden
-            if klid.len() != 8 || !klid.chars().all(|c| c.is_ascii_hexdigit()) {
+            if !is_klid(&klid) {
                 continue;
             }
-            let path = format!(r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts\{klid}");
-            let Ok(key) = RegKey::open(Root::LocalMachine, &path) else {
-                out.push(klid);
-                continue;
-            };
-            // Lokalisierter Name ("@%SystemRoot%\system32\input.dll,-5011"), sonst englischer Text
-            let localized = key.string("Layout Display Name").and_then(|src| {
-                let src_w = wide(&src);
-                let mut buf = [0u16; 128];
-                // SAFETY: buf hat 128 Zeichen Platz.
-                let hr = unsafe { SHLoadIndirectString(src_w.as_ptr(), buf.as_mut_ptr(), buf.len() as u32, std::ptr::null()) };
-                (hr == 0).then(|| from_wide(&buf)).filter(|s| !s.is_empty())
-            });
-            let name = localized.or_else(|| key.string("Layout Text")).unwrap_or(klid);
+            let name = layout_name(&klid);
             if !out.contains(&name) {
                 out.push(name);
             }
@@ -658,6 +742,88 @@ mod imp {
         } else {
             Val::ok(out)
         }
+    }
+
+    /// Gerade aktives Layout: das des Vordergrund-Fensters (meist Sys-Conf selbst).
+    /// Ohne Vordergrund-Fenster: das des eigenen Threads.
+    pub fn keyboard_active() -> Val<String> {
+        use super::{klid_from_hkl, KlidRef};
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+        // SAFETY: einfache Abfragen ohne Puffer; null-Fenster ergibt Thread 0 = eigener Thread.
+        let hkl = unsafe {
+            let fg = GetForegroundWindow();
+            let tid = if fg.is_null() { 0 } else { GetWindowThreadProcessId(fg, std::ptr::null_mut()) };
+            GetKeyboardLayout(tid)
+        } as usize;
+        if hkl == 0 {
+            return Val::na(NA_READ);
+        }
+        let klid = match klid_from_hkl(hkl) {
+            KlidRef::Klid(k) => Some(k),
+            KlidRef::LayoutId(id) => {
+                // Unterschlüssel mit passender „Layout Id“ suchen (z. B. "0001")
+                let want = format!("{id:04x}");
+                RegKey::open(Root::LocalMachine, r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts").ok().and_then(|all| {
+                    all.subkeys().into_iter().filter(|k| is_klid(k)).find(|k| {
+                        all.sub(k).ok().and_then(|sub| sub.string("Layout Id")).is_some_and(|v| v.trim().eq_ignore_ascii_case(&want))
+                    })
+                })
+            }
+        };
+        match klid {
+            Some(k) if is_klid(&k) => Val::ok(layout_name(&k)),
+            _ => Val::na(NA_READ),
+        }
+    }
+
+    /// Entra-ID-Anbindung (früher Azure AD). Die Funktion wird zur Laufzeit gesucht:
+    /// fehlt sie, startet Sys-Conf trotzdem und zeigt nur Domäne/Arbeitsgruppe.
+    pub fn aad_join() -> super::AadJoin {
+        use super::AadJoin;
+        use windows_sys::Win32::NetworkManagement::NetManagement::{DSREG_DEVICE_JOIN, DSREG_JOIN_INFO};
+        use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
+        type GetFn = unsafe extern "system" fn(*const u16, *mut *mut DSREG_JOIN_INFO) -> i32;
+        type FreeFn = unsafe extern "system" fn(*const DSREG_JOIN_INFO);
+        type RawFn = unsafe extern "system" fn() -> isize;
+        let dll = wide("netapi32.dll");
+        // SAFETY: nur aus System32 laden; netapi32 ist ohnehin geladen (NetGetJoinInformation),
+        // das Handle wird nicht freigegeben (Referenzzähler, bleibt bis zum Ende geladen).
+        let module = unsafe { LoadLibraryExW(dll.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+        if module.is_null() {
+            return AadJoin::Unknown;
+        }
+        // SAFETY: Namen sind nullterminiertes ASCII; die Signaturen entsprechen lmjoin.h.
+        let (get, free) = unsafe {
+            (GetProcAddress(module, c"NetGetAadJoinInformation".as_ptr().cast()), GetProcAddress(module, c"NetFreeAadJoinInformation".as_ptr().cast()))
+        };
+        let (Some(get), Some(free)) = (get, free) else { return AadJoin::Unknown };
+        // SAFETY: Funktionszeiger mit der dokumentierten Signatur.
+        let (get, free): (GetFn, FreeFn) = unsafe { (std::mem::transmute::<RawFn, GetFn>(get), std::mem::transmute::<RawFn, FreeFn>(free)) };
+        let mut info: *mut DSREG_JOIN_INFO = std::ptr::null_mut();
+        // SAFETY: Mandant null = Anbindung des Geräts; info wird beschrieben und unten freigegeben.
+        let hr = unsafe { get(std::ptr::null(), &mut info) };
+        if hr < 0 {
+            return AadJoin::Unknown;
+        }
+        if info.is_null() {
+            return AadJoin::None; // S_OK ohne Daten = nicht angebunden (laut Doku)
+        }
+        // SAFETY: info zeigt auf eine gültige Struktur der API, bis free() aufgerufen wird.
+        let result = unsafe {
+            let i = &*info;
+            if i.joinType == DSREG_DEVICE_JOIN {
+                let tenant = from_wide_ptr(i.pszTenantDisplayName);
+                let tenant = if tenant.trim().is_empty() { from_wide_ptr(i.pszIdpDomain) } else { tenant };
+                AadJoin::Joined { tenant: Some(tenant).filter(|t| !t.trim().is_empty()) }
+            } else {
+                // DSREG_WORKPLACE_JOIN = nur „Arbeits- oder Schulkonto“ registriert – kein Beitritt
+                AadJoin::None
+            }
+        };
+        // SAFETY: gibt genau die Struktur frei, die get() geliefert hat.
+        unsafe { free(info) };
+        result
     }
 }
 
@@ -708,6 +874,12 @@ mod imp {
     pub fn keyboards() -> Val<Vec<String>> {
         Val::na(ONLY)
     }
+    pub fn keyboard_active() -> Val<String> {
+        Val::na(ONLY)
+    }
+    pub fn aad_join() -> super::AadJoin {
+        super::AadJoin::Unknown
+    }
 }
 
 #[cfg(test)]
@@ -739,6 +911,31 @@ mod tests {
         assert_eq!(license_kind("Volume:MAK"), "Volumen");
         assert_eq!(license_kind("Volume:GVLK"), "Volumen");
         assert_eq!(license_kind("Irgendwas"), "Irgendwas");
+    }
+
+    #[test]
+    fn entra_id_und_domaene() {
+        let joined = |t: &str| AadJoin::Joined { tenant: Some(t.into()) };
+        assert_eq!(combine_join("workgroup", Some("WORKGROUP"), &AadJoin::None), ("workgroup".into(), Some("WORKGROUP".into())));
+        assert_eq!(combine_join("domain", Some("firma.local"), &AadJoin::Unknown), ("domain".into(), Some("firma.local".into())), "Funktion fehlt");
+        assert_eq!(combine_join("workgroup", Some("WORKGROUP"), &joined("Contoso AG")), ("entra".into(), Some("Contoso AG".into())), "nur Entra ID");
+        assert_eq!(combine_join("none", None, &joined("Contoso AG")), ("entra".into(), Some("Contoso AG".into())));
+        assert_eq!(
+            combine_join("domain", Some("firma.local"), &joined("Contoso AG")),
+            ("hybrid".into(), Some("firma.local · Contoso AG".into())),
+            "Hybrid: beides anzeigen"
+        );
+        assert_eq!(combine_join("domain", Some("firma.local"), &AadJoin::Joined { tenant: None }), ("hybrid".into(), Some("firma.local".into())));
+        assert_eq!(combine_join("workgroup", Some("WORKGROUP"), &AadJoin::Joined { tenant: Some("  ".into()) }), ("entra".into(), None));
+    }
+
+    #[test]
+    fn tastaturlayout_aus_hkl() {
+        assert_eq!(klid_from_hkl(0x0807_0807), KlidRef::Klid("00000807".into()), "Deutsch (Schweiz)");
+        assert_eq!(klid_from_hkl(0x0000_0407), KlidRef::Klid("00000407".into()));
+        assert_eq!(klid_from_hkl(0x0409_0807), KlidRef::Klid("00000409".into()), "Sprache de-CH mit US-Layout");
+        assert_eq!(klid_from_hkl(0xF002_0409), KlidRef::LayoutId(2), "Varianten-Layout");
+        assert_eq!(klid_from_hkl(0xFFFF_FFFF_F001_0409), KlidRef::LayoutId(1), "64-Bit-Handle mit gesetzten oberen Bits");
     }
 
     #[test]

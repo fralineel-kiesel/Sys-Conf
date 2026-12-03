@@ -13,10 +13,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 ## Module und Etappenplan
 | Modul | Inhalt | Etappe |
 |---|---|---|
-| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), 1 (System/Speicher/Akku befüllt), wird laufend ergänzt |
+| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), 1 (System/Speicher/Akku), 2 (Temperaturen) – wird laufend ergänzt |
 | Netz | alle Funktionen von Net-Conf | **0 (fertig)** |
 | Infos | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **1 (fertig)** |
-| Temps | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | 2 |
+| Temps | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD; SMART-Details in Infos | **2 (fertig)** |
 | Checks | Diagnose mit Ampel, Erklärung und „Was tun“ | 3 |
 | Leistung | Leistungsprofile mit Snapshot und Rückgängig | 4 |
 | Windows einrichten | Debloat, Einstellungen, Software über winget, Presets | 5 |
@@ -31,8 +31,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 ## Stack
 - **Tauri v2** (Rust-Backend), Vite, **TypeScript ohne Framework** (kein React/Vue/Angular).
 - Rust-Crates bewusst minimal: `tauri` (Feature `tray-icon`), `serde`, `serde_json`, `windows-sys` (nur Windows).
+  SHA-256 ist selbst geschrieben (`sha256.rs`, NIST-Testvektoren); der PawnIO-Download läuft über WinHTTP (windows-sys).
   Kein Dialog-Plugin: der Speichern-Dialog (Bericht) ist `GetSaveFileNameW` über windows-sys.
-  **Kein HTTP-/TLS-Crate:** HTTPS-Abfragen (öffentliche IP, Update-Check) macht das WebView per `fetch`.
+  **Kein HTTP-/TLS-Crate:** HTTPS-Abfragen (öffentliche IP, Update-Check) macht das WebView per `fetch`;
+  einzige Ausnahme ist der PawnIO-Installer (WinHTTP im Backend, siehe unten).
   Kein Opener-/Autostart-Plugin: Browser/Explorer öffnen (ShellExecuteW) und Registry (`winreg.rs`) über windows-sys.
   Neue Abhängigkeiten nur mit gutem Grund und Begründung im PR.
 - Ziel: **kleine .exe, wenig RAM, Start < 1 s**, keine unnötigen Abhängigkeiten, keine Web-Fonts (offline!).
@@ -51,12 +53,15 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     Phase-4b-Helfer, Subnetz-Rechner, **Design-System** (`design.test.ts`: alle Farben nur in `:root`, Kontraste,
     keine Blur/Animationen), Fuzzy-Suche, Update-Vergleich, Werte-Umbruch + de-CH-Formate (`format.test.ts`),
     Infos-Logik (`infos.test.ts`: Schwellen, Software-Filter/-Sortierung), **Bericht** (`report.test.ts`: Escaping,
-    „nicht verfügbar“, Abschnittsauswahl, Datenschutz).
+    „nicht verfügbar“, Abschnittsauswahl, Datenschutz), **Temps** (`temps.test.ts`: Schwellen Rust ↔ TS gleich,
+    Takt/Fälligkeit, Verlauf/Sparkline, SMART-Texte, Berichtsabschnitt, PawnIO-Texte/-Zustände).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
   - `cd src-tauri && cargo test` – Rust-Tests (u. a. `paths` portabel ja/nein, `winver`, `webview2`, Validierung,
     Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs; Etappe 1:
     SMBIOS-Parser inkl. kaputter Tabellen, Platzhalter, CPU-Namen/Hybrid-Kerne, Laufwerkstyp, Akkuzustand,
-    Uninstall-Filter/Zusammenführen, Bericht-Dateinamen/atomares Schreiben).
+    Uninstall-Filter/Zusammenführen, Bericht-Dateinamen/atomares Schreiben; Etappe 2: Schwellen/Einordnung, PDH-Zonen,
+    NVMe-/ATA-SMART-Parser, GPU-Helfer, SHA-256, PawnIO-URL-Allowlist/Weiterleitungen/Exit-Codes/Zustände/
+    Deinstallations-Befehl, CPU-Formeln Intel/AMD, CPUID, Tctl-Versatz, Prüfsummen der eingebetteten Module).
     Unter Linux braucht das `libwebkit2gtk-4.1-dev` und `libayatana-appindicator3-dev`.
     `cargo test -- --ignored` macht echte DNS-Abfragen (braucht Netz).
   - `cd src-tauri && cargo clippy --target x86_64-pc-windows-msvc` – **typprüft den Windows-Code**
@@ -69,7 +74,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   `?net=offline|apipa|nogateway|dnsfail|noicmp` Health-Fehlerfälle · `?wifi=none|multi|location` ·
   `?conns=many` (1200 Verbindungen) · `?update=new|private|offline|ratelimit` ·
   Infos: `?info=laptop|desktop|minipc|oem|partial` (Standard laptop) · `?battery=worn|none` · `?software=many` ·
-  `?report=cancel|full` (Speichern abgebrochen / Datenträger voll; sonst lädt der Mock den Bericht herunter).
+  `?report=cancel|full` (Speichern abgebrochen / Datenträger voll; sonst lädt der Mock den Bericht herunter) ·
+  Temps: `?temps=intel|amd|nvidia|hot|partial|none` (Standard intel) · `?smart=healthy|worn|none` ·
+  `?pawnio=missing|ready|reboot|error|busy|foreign|admin` (Standard missing, bei `?temps=hot` ready) ·
+  `?pawnio-local=1` (PawnIO_setup.exe neben der exe) · `?pawnio-fail=hash|uac|code` (Installation scheitert).
   WLAN-Mock: Passwort mit „falsch“ = falsches Passwort, Netz „Hotspot-Handy“ = Zeitüberschreitung.
   Kompaktmodus im Browser = Kasten 380×260 (`body.compact-sim`).
 - Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert), Mindestfenster 900×600.
@@ -99,6 +107,15 @@ src-tauri/src/
   ps.rs        PowerShell als letzter Ausweg: nur feste Skripte (&'static str), -NoProfile -NonInteractive, Zeitlimit
   report.rs    Bericht speichern: GetSaveFileNameW, nur .html/.txt, atomar, zuletzt gespeicherten Bericht öffnen
   winutil.rs   UTF-16-Helfer, OwnedHandle, NoErrorDialogs (keine „Datenträger einlegen“-Dialoge)
+  -- Modul Temps (Etappe 2, nur lesen) --
+  temps.rs     Schwellen (zentrale Quelle), Messrunde `temps_read` mit Sitzung (Handles zwischen Runden), `temps_release`
+  pdh.rs       CPU-Takt + ACPI-Zonen über PDH (englische Zählernamen), CPU-Zeiten (GetSystemTimes)
+  gpu.rs       NVML (dynamisch, absoluter Pfad) + D3DKMT (wie Task-Manager) für Grafik
+  smart.rs     Laufwerkstemperatur (StorageDeviceTemperatureProperty), NVMe-Log 02h, ATA-SMART – Parser rein + getestet
+  pawnio.rs    PawnIO: Zustand, Download (WinHTTP), SHA-256 + Signatur, Installation/Deinstallation (UAC)
+  cpu_temp.rs  CPU-Temperatur über PawnIO: feste Register-Whitelist, eingebettete Module, Formeln Intel/AMD
+  sha256.rs    SHA-256 (FIPS 180-4) ohne Crate
+src-tauri/pawnio-modules/  IntelMSR.bin, AMDFamily17.bin (signiert, unverändert, LGPL-2.1) + COPYING + README
 src/
   main.ts      Fenster-Gerüst: Chrome, Seitenleiste, Module, Verlauf (Zurück/Vorwärts), Tasten, Kompaktmodus
   modules.ts   Module: Reihenfolge, Icons, Etappen
@@ -122,6 +139,10 @@ src/
                wifi, traffic/, tools/ – die Seiten von Net-Conf), infos.ts (Modul Infos) und infos/ (common, system,
                hardware, drives, battery, software)
   ui/reportdialog.ts  Sheet „Bericht exportieren“ (Abschnitte, Format, Zwischenablage, Speichern)
+  temptypes.ts / tempsutil.ts (rein + getestet: Schwellen-Spiegel, Takte, Verlauf, SMART-/PawnIO-Texte) / tempstore.ts
+  (Verlauf + Min/Max, Einmal-Messung) / tempsreport.ts (Abschnitt „Temperaturen“, SMART-Tabellen)
+  views/temps.ts (Modul Temps) + views/temps/sensor.ts · views/pawnio.ts (Karte, Installations-Sheet, Deinstallieren) ·
+  views/infos/smart.ts (SMART-Details) · mock-temps.ts, mock-pawnio.ts
 docs/design/uebersicht-mockup.html   freigegebene Design-Vorlage (massgebend)
 assets/logo.svg                      Logo-Quelle (Platzhalter), Icons daraus erzeugen
 ```
@@ -167,7 +188,10 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Einzige Ausnahme: Update-Check (`api.github.com`, nur `releases/latest` des eigenen Repos, max. 1×/24 h, abschaltbar).
   Neue externe Hosts müssen in die CSP (`connect-src` in `tauri.conf.json`).
 - **Heruntergeladene Dateien vor dem Ausführen per Signatur prüfen** (Authenticode/WinVerifyTrust, erwarteter Herausgeber) –
-  gilt z. B. für PawnIO (Etappe 2) und winget-Pakete (Etappe 5).
+  gilt z. B. für PawnIO (Etappe 2: zusätzlich fester SHA-256) und winget-Pakete (Etappe 5).
+- **Hardware-Register nur über eine feste Whitelist lesen:** Es gibt keine allgemeine „lies beliebiges Register“-Funktion,
+  die das Frontend aufrufen kann, und nie eine Schreiboperation. Adresse und Modul-Funktion stehen fest im Backend
+  (`cpu_temp::Register`, privat); ein neuer Eintrag braucht einen Grund im PR und einen Test.
 - URLs/Ordner öffnet nur das Backend (`open_release_page` nur `https://github.com/<owner>/<repo>/releases…`,
   `open_data_folder` nur den eigenen Datenordner). Owner/Repo: `REPO_OWNER/REPO_NAME` in `desktop.rs` und `update.ts`
   (`fralineel-kiesel/sys-conf`).
@@ -194,10 +218,36 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   oder Text – **den Exporter für neue Abschnitte nicht ändern**. Leere Werte → „nicht verfügbar“, alles escaped,
   HTML ohne externe Ressourcen/JS. Nie in einen Bericht: öffentliche IP, WLAN-Passwörter/-Schlüssel, Produktschlüssel.
 
+## Modul Temps und PawnIO (Etappe 2)
+- **Nur lesen.** Keine Lüfter-/Takt-/Spannungsänderung, keine Aufzeichnung auf die Platte, keine Hintergrund-Alarme.
+- **Messen nur bei sichtbarer Seite:** Modulwechsel, Kompaktmodus, Fenster minimiert/verdeckt (`visibilitychange`) oder
+  „Pause“ → keine Messung, Handles frei (`temps_release`). Ein Backend-Befehl pro Runde, kein Dauer-Thread.
+  Takte als Konstanten in `tempsutil.ts`: CPU + GPU 1 s, Weitere Sensoren 2 s, Laufwerke 5 s, Verlauf 60 s.
+  Übersicht und Bericht machen eine **Einzelmessung** (`keep: false`).
+- **Schwellen – zentrale Quelle `temps.rs`** (CPU/GPU 80/90, SSD 65/75, HDD 45/55 °C), gespiegelt in `tempsutil.ts`
+  (Test vergleicht beide). Meldet ein Laufwerk plausible eigene Grenzwerte, gelten diese. Etappe 3 nutzt dieselben.
+- **PDH immer mit `PdhAddEnglishCounterW`** (englische Zählernamen) – deutsche Namen sind sprachabhängig.
+  ACPI-Zonen über PDH (nicht WMI), Anzeige „ACPI-Zone `_TZ.TZ00`“ mit Hinweis, ohne Bewertung.
+- Mainboard-Lüfter stellt Windows nicht bereit – nicht versuchen (kein SuperIO, kein EC).
+- **PawnIO – verbindliche Regeln:**
+  1. Nichts wird je ohne ausdrücklichen Klick des Benutzers heruntergeladen oder installiert.
+  2. Sys-Conf bündelt keinen Treiber und keinen Installer in der exe und lädt den Treiber nicht selbst in den Kernel.
+  3. Nie die Variante `-unrestricted` (die testsignierte) verwenden.
+  4. Es gibt keine allgemeine „lies beliebiges Register“-Funktion, die das Frontend aufrufen kann, und nie eine Schreiboperation.
+  5. Der Installations-Dialog sagt: „Auf Firmen-PCs vorher mit der IT abklären“.
+- Installer fest gepinnt in `pawnio.rs` (Version, URL, SHA-256, Herausgeber-CN `namazso.eu`). Download nur https, nur
+  `ALLOWED_HOSTS`, Weiterleitungen selbst prüfen, max. 20 MB. Prüfung SHA-256 **und** WinVerifyTrust vor dem Start,
+  Datei während Prüfung und Installation gesperrt, danach gelöscht. Offline-Datei neben der exe: nur derselbe Hash.
+  Frontend schickt nur `local: bool` – nie URL oder Pfad. Deinstallieren nur, wenn `pawnio_installed_by_sysconf`
+  (config.json, setzt nur das Backend) und der Deinstaller gültig signiert ist.
+- Neue PawnIO-Version: Version, URL, SHA-256 in `pawnio.rs` nachführen (Quelle: offizielles Release / winget-Manifest),
+  Signatur prüfen. Neue Module: unverändert aus dem offiziellen Release, Prüfsumme in Test + README.
+
 ## Leistung
 - **Nichts im Hintergrund messen, wenn die Seite nicht offen ist.** Seiten mit Timern bekommen `activate()/deactivate()`
   (Module über `lifecycle` in `main.ts`, Netz-Bereiche über `lifecycle` in `views/net.ts`, Kompaktansicht eigens).
   Timer als `setTimeout`-Kette mit Generationszähler.
+- Gilt auch für Temps (siehe oben): Polling nur, solange die Seite sichtbar ist.
 - **Ausdrückliche Ausnahmen:** der **Ping-Monitor** (läuft im Backend-Thread weiter, bis man ihn stoppt; Statusleiste
   zeigt das an) und der **Update-Check** beim Start (1× pro 24 h).
 - Parallelität begrenzen (`icmp::parallel_map`). Viele kurze Pings nur über `icmp.rs`, nie ping.exe.
@@ -238,7 +288,7 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Alt+←/→ Verlauf · Strg +/−/0 Schrift. F1–F10 lösen nie WebView-Funktionen aus (preventDefault).
 - **F-Tasten gehören dem offenen Modul:** im Netz F1 Adapter, F2 Aktionen, F3 Tests, F4 Tabellen, F6 LAN, F7 WLAN,
   F8 Traffic, F9 Werkzeuge (nochmal = nächster Unter-Reiter). Infos: F1 System, F2 Hardware, F3 Laufwerke, F4 Akku,
-  F6 Software. Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
+  F6 Software. Temps: F5 misst sofort neu (keine Reiter). Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
 - Registry (`src/registry.ts`): `registerCommand({ id, title, category, hint?, keywords?, param?, visible?, run })`,
   Kategorien `SEITE AKTION TEST TOOL EINSTELLUNG`. **Jede Seite meldet ihre Befehle selbst an.**
   `run` ruft dieselbe Funktion wie der Button (mit Admin-Hinweis und Bestätigung); die Palette schliesst sich vor `run`.

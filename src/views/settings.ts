@@ -4,6 +4,7 @@
 //   FENSTER      In den Tray minimieren, Mit Windows starten (nicht im portablen Modus)
 //   DATEN        Wo liegen die Daten (portabel oder installiert) + „Ordner öffnen“
 //   UPDATES      Beim Start prüfen, Jetzt prüfen
+//   CPU-TEMPERATUR  PawnIO: Zustand, Installieren / Deinstallieren (Zustand erst beim Öffnen)
 //   INFO         Version, Windows, Tasten
 import { backend, errorText } from "../api";
 import { config, onConfigChange, updateConfig } from "../config";
@@ -31,6 +32,7 @@ import { checkForUpdates, lastCheck } from "../ui/updates";
 import { badge, checkbox, copyable, kvRow, pageHead, panel, radio, tbutton } from "../ui/widgets";
 import { validateTarget } from "../validate";
 import { windowsLabel } from "./overview";
+import { pawnioCard } from "./pawnio";
 
 const START_VIEWS: { value: Settings["startView"]; label: string }[] = [
   { value: "last", label: "Zuletzt verwendet" },
@@ -50,6 +52,10 @@ export function createSettings(): HTMLElement {
   const data = panel("DATEN", {}, dataBody);
   const updates = panel("UPDATES", {}, updateBody);
   const info = panel("INFO", {}, infoBody);
+  // PawnIO immer hier (in Temps nur, wenn relevant) – Inhalt kommt aus views/pawnio.ts
+  const pawnioPanel = panel("CPU-TEMPERATUR: PAWNIO", {});
+  replaceChildren(pawnioPanel.body, h("span", { class: "dim" }, "Wird geprüft …"));
+  pawnioCard(pawnioPanel.body);
 
   const resetBtn = tbutton("Auf Standard zurücksetzen", {
     onclick: async () => {
@@ -69,8 +75,8 @@ export function createSettings(): HTMLElement {
   const view = h(
     "section",
     { class: "view", "data-view": "settings" },
-    pageHead("sliders", "Einstellungen", [h("span", {}, "Darstellung, Fenster, Datenordner und Updates")], [], "gray"),
-    h("div", { class: "stack" }, look.el, general.el, windowPanel.el, data.el, updates.el, info.el, h("div", {}, resetBtn)),
+    pageHead("sliders", "Einstellungen", [h("span", {}, "Darstellung, Fenster, Datenordner, Updates und PawnIO")], [], "gray"),
+    h("div", { class: "stack" }, look.el, general.el, windowPanel.el, data.el, updates.el, pawnioPanel.el, info.el, h("div", {}, resetBtn)),
   );
 
   // --- DARSTELLUNG --------------------------------------------------------------

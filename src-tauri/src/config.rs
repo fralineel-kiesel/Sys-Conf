@@ -59,6 +59,9 @@ pub struct Config {
     pub ip_profiles: Vec<crate::ipprofile::IpProfile>,
     /// Fenster schliessen = in den Tray minimieren (Standard aus)
     pub close_to_tray: bool,
+    /// PawnIO wurde über Sys-Conf installiert (setzt nur das Backend, siehe `set_pawnio_flag`).
+    /// Steuert, wie zurückhaltend „Deinstallieren“ angeboten wird.
+    pub pawnio_installed_by_sysconf: bool,
 }
 
 impl Default for Config {
@@ -70,6 +73,7 @@ impl Default for Config {
             wol_devices: Vec::new(),
             ip_profiles: Vec::new(),
             close_to_tray: false,
+            pawnio_installed_by_sysconf: false,
         }
     }
 }
@@ -161,6 +165,7 @@ pub fn validate(cfg: &Config) -> Result<Config, String> {
         wol_devices: cfg.wol_devices.iter().map(check_wol_device).collect::<Result<_, _>>()?,
         ip_profiles,
         close_to_tray: cfg.close_to_tray,
+        pawnio_installed_by_sysconf: cfg.pawnio_installed_by_sysconf,
     })
 }
 
@@ -194,6 +199,7 @@ fn sanitize(cfg: Config) -> Config {
             list
         },
         close_to_tray: cfg.close_to_tray,
+        pawnio_installed_by_sysconf: cfg.pawnio_installed_by_sysconf,
     }
 }
 
@@ -280,8 +286,25 @@ pub fn load() -> LoadResult {
     }
 }
 
-pub fn save(cfg: &Config) -> Result<Config, String> {
-    save_to(&config_dir()?, cfg)
+/// Speichern aus dem Frontend: Felder, die nur das Backend setzt, bleiben wie auf der Platte
+/// (sonst überschriebe eine ältere Kopie im Frontend z. B. das PawnIO-Merkmal).
+pub fn save_from_frontend(cfg: &Config) -> Result<Config, String> {
+    let dir = config_dir()?;
+    let on_disk = load_from(&dir).config;
+    let merged = Config { pawnio_installed_by_sysconf: on_disk.pawnio_installed_by_sysconf, ..cfg.clone() };
+    save_to(&dir, &merged)
+}
+
+/// Merkmal „PawnIO über Sys-Conf installiert“ setzen (nach Installation/Deinstallation).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn set_pawnio_flag(value: bool) -> Result<(), String> {
+    let dir = config_dir()?;
+    let mut cfg = load_from(&dir).config;
+    if cfg.pawnio_installed_by_sysconf != value {
+        cfg.pawnio_installed_by_sysconf = value;
+        save_to(&dir, &cfg)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -318,6 +341,7 @@ mod tests {
                 dns2: String::new(),
             }],
             close_to_tray: true,
+            pawnio_installed_by_sysconf: true,
         }
     }
 

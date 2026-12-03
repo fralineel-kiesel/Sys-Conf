@@ -7,6 +7,9 @@ import {
   BATTERY_WORN,
   coresText,
   filterPrograms,
+  joinLabel,
+  keyboardParts,
+  keyboardText,
   memoryTypeOf,
   slotsText,
   sortPrograms,
@@ -129,3 +132,19 @@ eq(sortPrograms(list, "date", "desc").at(-1)?.name, "Notepad++", "ohne Datum imm
 eq(sortPrograms(list, "publisher", "asc").at(-1)?.name, "Notepad++", "ohne Hersteller am Ende");
 eq(sortPrograms([prog("b", "10.2", null, null), prog("a", "9.1", null, null)], "version", "asc").map((p) => p.version), ["9.1", "10.2"], "Versionen numerisch");
 eq(SOFTWARE_MAX_ROWS, 500, "Grenze 500 Zeilen");
+
+// --- Etappe 2, Kleinkram: Entra ID und aktives Tastaturlayout ---------------------------
+eq(joinLabel("entra"), "Entra ID (Azure AD)", "Entra ID beschriftet");
+eq(joinLabel("hybrid"), "Domäne + Entra ID", "Hybrid beschriftet");
+eq(joinLabel("domain"), "Domäne", "Domäne bleibt");
+const kb = (installed: string[] | null, active: string | null) => ({
+  keyboards: installed ? { s: "ok" as const, v: installed } : { s: "na" as const, why: "x" },
+  keyboardActive: active ? { s: "ok" as const, v: active } : { s: "na" as const, why: "y" },
+});
+eq(keyboardParts(kb(["Deutsch (Schweiz)", "Französisch (Schweiz)"], "Französisch (Schweiz)")), { active: "Französisch (Schweiz)", others: ["Deutsch (Schweiz)"] }, "aktives Layout zuerst, Rest dahinter");
+eq(keyboardParts(kb(["Deutsch (Schweiz)"], "Englisch (USA)")), { active: "Englisch (USA)", others: ["Deutsch (Schweiz)"] }, "aktives nicht in der Liste");
+eq(keyboardParts(kb(["Deutsch (Schweiz)"], null)), { active: null, others: ["Deutsch (Schweiz)"] }, "aktives unbekannt");
+eq(keyboardText(kb(["Deutsch (Schweiz)", "Französisch (Schweiz)"], "Deutsch (Schweiz)")), "Deutsch (Schweiz) (aktiv); weitere: Französisch (Schweiz)", "Berichtszeile");
+eq(keyboardText(kb(["Deutsch (Schweiz)"], "Deutsch (Schweiz)")), "Deutsch (Schweiz)", "nur ein Layout");
+eq(keyboardText(kb(["A", "B"], null)), "A, B", "ohne aktives: Liste wie bisher");
+eq(keyboardText(kb(null, null)), "nicht verfügbar", "nichts bekannt");

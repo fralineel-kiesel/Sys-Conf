@@ -5,7 +5,8 @@ import { listen } from "@tauri-apps/api/event";
 import { events } from "./events";
 import * as mock from "./mock";
 import { fetchLatestRelease, type ReleaseCheck } from "./update";
-import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo } from "./infotypes";
+import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
+import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type {
   ActionId,
   AdapterInfo,
@@ -66,6 +67,7 @@ export async function initBackend(): Promise<void> {
     listen<LanFinishedEvent>("lan-finished", (e) => events.lanFinished.emit(e.payload)),
     listen<IpProfileEvent>("ip-profile", (e) => events.ipProfile.emit(e.payload)),
     listen<boolean>("compact-changed", (e) => events.compact.emit(e.payload)),
+    listen<PawnioProgress>("pawnio-progress", (e) => events.pawnioProgress.emit(e.payload)),
   ]);
 }
 
@@ -258,6 +260,28 @@ export const backend = {
 
   /** Zuletzt gespeicherten Bericht bzw. seinen Ordner öffnen (Pfad kennt nur das Backend) */
   reportOpen: (folder: boolean): Promise<void> => (isTauri ? invoke<void>("report_open", { folder }) : mock.reportOpen(folder)),
+
+  // --- Modul Temps (Etappe 2) ---
+  /** Eine Messrunde. keep = Sitzung offen halten (nur die sichtbare Seite Temps). */
+  tempsRead: (request: TempsRequest): Promise<TempsSnapshot> =>
+    isTauri ? invoke<TempsSnapshot>("temps_read", { request }) : mock.tempsRead(request),
+  /** Seite Temps nicht mehr sichtbar: PDH-Abfragen schliessen, NVML entladen. */
+  tempsRelease: (): Promise<void> => (isTauri ? invoke<void>("temps_release") : mock.tempsRelease()),
+  /** SMART-Details eines physischen Laufwerks (Infos → Laufwerke, Bericht). */
+  smartDetails: (index: number): Promise<Val<SmartDetails>> =>
+    isTauri ? invoke<Val<SmartDetails>>("smart_details", { index }) : mock.smartDetails(index),
+
+  // --- PawnIO (optional, nur auf ausdrücklichen Klick) ---
+  /** Zustand: installiert? nutzbar? Neustart nötig? */
+  pawnioStatus: (): Promise<PawnioStatus> => (isTauri ? invoke<PawnioStatus>("pawnio_status") : mock.pawnioStatus()),
+  /** Offiziellen Installer herunterladen (local = PawnIO_setup.exe neben sys-conf.exe),
+   *  prüfen (SHA-256 + Signatur) und mit UAC starten. URL/Pfad kennt nur das Backend. */
+  pawnioInstall: (local: boolean): Promise<PawnioResult> =>
+    isTauri ? invoke<PawnioResult>("pawnio_install", { local }) : mock.pawnioInstall(local),
+  pawnioCancel: (): Promise<void> => (isTauri ? invoke<void>("pawnio_cancel") : mock.pawnioCancel()),
+  pawnioUninstall: (): Promise<PawnioResult> => (isTauri ? invoke<PawnioResult>("pawnio_uninstall") : mock.pawnioUninstall()),
+  /** Offizielle Seite (pawnio.eu) im Browser – feste Adresse im Backend */
+  pawnioOpenInfo: (): Promise<void> => (isTauri ? invoke<void>("pawnio_open_info") : mock.pawnioOpenInfo()),
 
   /** Öffentliche IP über ipify.org – nur auf ausdrücklichen Klick aufrufen! */
   getPublicIp: (): Promise<PublicIp> => (isTauri ? fetchPublicIp() : mock.getPublicIp()),
