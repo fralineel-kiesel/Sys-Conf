@@ -247,8 +247,8 @@ export async function smartDetails(index: number): Promise<Val<SmartDetails>> {
     ata(12, worn ? 5210 : 1830),
     ...(hdd ? [] : [ata(177, 0, "", worn ? 61 : 98)]),
     ata(194, hdd ? 38 : 36, "°C"),
-    ata(197, worn ? 3 : 0, "", 100, worn ? "warn" : null),
-    ata(198, worn ? 1 : 0, "", 100, worn ? "warn" : null),
+    ata(197, worn ? 3 : 0, "", 100, worn ? "err" : null),
+    ata(198, worn ? 1 : 0, "", 100, worn ? "err" : null),
     ata(199, 0),
   ];
   return ok({
@@ -258,8 +258,8 @@ export async function smartDetails(index: number): Promise<Val<SmartDetails>> {
     marks: worn
       ? [
           { level: "warn", text: "24 Sektoren wurden bereits ersetzt (neu zugewiesen)." },
-          { level: "warn", text: "3 Sektoren sind zurzeit nicht lesbar und warten auf Neuzuweisung." },
-          { level: "warn", text: "1 Sektor konnte nicht korrigiert werden." },
+          { level: "err", text: "3 Sektoren sind zurzeit nicht lesbar und warten auf Neuzuweisung." },
+          { level: "err", text: "1 Sektor konnte nicht korrigiert werden." },
         ]
       : [],
   });
