@@ -190,6 +190,11 @@ export function createChecks(): ChecksModule {
 
   async function start(): Promise<void> {
     if (checks.running()) return;
+    // Nicht während des Kühlungs-Checks: die Volllast würde die Prüfungen ausbremsen und die Messung verfälschen
+    if (cooling.running()) {
+      status("Bitte warten, bis der Kühlungs-Check fertig ist (oder ihn abbrechen).");
+      return;
+    }
     status("Prüfung läuft …");
     try {
       const run = await checks.start();

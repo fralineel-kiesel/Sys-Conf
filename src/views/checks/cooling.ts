@@ -211,6 +211,8 @@ export interface CoolingCard {
   deactivate(): void;
   /** Für die Palette „kühlung“: Karte zeigen, Dialog öffnen */
   start(): void;
+  /** Läuft gerade ein Kühlungs-Check? (dann keine „Prüfung starten“) */
+  running(): boolean;
 }
 
 export function createCoolingCard(): CoolingCard {
@@ -381,5 +383,6 @@ export function createCoolingCard(): CoolingCard {
       card.el.scrollIntoView({ block: "nearest" });
       void begin();
     },
+    running: () => running,
   };
 }
