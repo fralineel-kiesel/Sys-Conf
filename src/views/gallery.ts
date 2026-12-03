@@ -1,6 +1,11 @@
 // Galerie aller Bausteine – nur im Mock-Modus: npm run dev → http://localhost:1420/?gallery=1
 // Zum schnellen Prüfen des Stils im Browser. Nichts davon löst echte Aktionen aus.
+import { createHistory } from "../tempsutil";
+import type { TempReading } from "../temptypes";
+import type { Val } from "../infotypes";
 import { h } from "../ui/dom";
+import { sensorView } from "./temps/sensor";
+import { ataTable, smartContent } from "./infos/smart";
 import { icon, type IconName } from "../ui/icons";
 import { createLatencyGraph } from "../ui/latencygraph";
 import { confirmDialog } from "../ui/modal";
@@ -46,8 +51,24 @@ const SWATCHES = [
 
 const ICONS: IconName[] = [
   "home", "info", "temp", "globe", "check", "gauge", "window", "sliders",
-  "back", "forward", "refresh", "report", "shield", "compact", "search", "terminal", "copy", "folder", "lock",
+  "back", "forward", "refresh", "report", "shield", "compact", "search", "terminal", "copy", "folder", "lock", "pause", "play",
 ];
+
+/** Temperatur-Zeile mit künstlichem Verlauf (Galerie). */
+function demoSensor(label: string, base: number, warm: number, hot: number, sub?: string): HTMLElement {
+  const now = Date.now();
+  const hist = createHistory();
+  const v = sensorView(label, hist, sub);
+  let last: Val<TempReading> = { s: "na", why: "" };
+  for (let i = 60; i >= 0; i--) {
+    const value = Math.round((base + Math.sin(i / 6) * 3 + (i % 7) * 0.3) * 10) / 10;
+    const level = value >= hot ? "hot" : value >= warm ? "warm" : "ok";
+    last = { s: "ok", v: { value, limits: { warm, hot, source: "default" }, level } };
+    v.update(last, now - i * 1000);
+  }
+  v.redraw(now);
+  return v.el;
+}
 
 export function createGallery(): HTMLElement {
   const section = (title: string, ...children: (Node | string | null)[]) => panel(title, {}, ...children).el;
@@ -203,6 +224,50 @@ export function createGallery(): HTMLElement {
         ),
       ),
       section("GRAPH (PING, TRAFFIC, WLAN-SIGNAL)", kvRow("Verlauf", graph.el), kvRow("Mini", mini.el), prompt("ping -n 4 1.1.1.1").el),
+      section(
+        "TEMPERATUR (DREI ZUSTÄNDE)",
+        demoSensor("normal", 52, 80, 90, "CPU-Paket"),
+        demoSensor("warm", 84, 80, 90, "Grafik"),
+        demoSensor("heiss", 77, 65, 75, "NVMe-SSD"),
+        (() => {
+          const v = sensorView("nicht verfügbar", createHistory(), "USB-Laufwerk");
+          v.update({ s: "na", why: "USB-Laufwerke geben diese Werte meist nicht an Windows weiter." }, Date.now());
+          return v.el;
+        })(),
+      ),
+      section(
+        "SMART-DETAILS",
+        smartContent({
+          s: "ok",
+          v: {
+            protocol: "nvme",
+            nvme: {
+              criticalWarning: 0,
+              criticalWarnings: [],
+              temperatureC: 41,
+              availableSpare: 100,
+              spareThreshold: 10,
+              percentageUsed: 7,
+              dataReadBytes: 48_900_000_000_000,
+              dataWrittenBytes: 31_200_000_000_000,
+              powerCycles: 1432,
+              powerOnHours: 2975,
+              unsafeShutdowns: 61,
+              mediaErrors: 0,
+            },
+            ata: null,
+            marks: [],
+          },
+        }),
+        ataTable([
+          { id: 5, name: "Neu zugewiesene Sektoren", current: 97, worst: 97, raw: 24, value: 24, unit: "", mark: "warn" },
+          { id: 9, name: "Betriebsstunden", current: 52, worst: 52, raw: 41230, value: 41230, unit: "h", mark: null },
+          { id: 194, name: "Temperatur", current: 64, worst: 45, raw: 36, value: 36, unit: "°C", mark: null },
+          { id: 197, name: "Ausstehende Sektoren", current: 100, worst: 100, raw: 12, value: 12, unit: "", mark: "err" },
+        ]),
+        smartContent({ s: "admin" }),
+        smartContent({ s: "na", why: "Der Treiber reicht diese Abfrage nicht durch (häufig bei Intel RST/VMD, RAID-Controllern und USB-Gehäusen)." }),
+      ),
       section("ICONS (EIGENE STRICH-SVGS)", h("div", { class: "gallery-row gallery-icons" }, ...ICONS.map((n) => h("span", { title: n }, icon(n, "dark"))))),
     ),
   );

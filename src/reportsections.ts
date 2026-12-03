@@ -29,7 +29,7 @@ import {
   windowsLabel,
 } from "./infoutil.ts";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo } from "./infotypes";
-import type { ReportMeta, ReportSection } from "./report.ts";
+import type { ReportMeta, ReportSection, ReportTable } from "./report.ts";
 import type { AdapterInfo, WindowsVersion } from "./types";
 
 const NA = "nicht verfügbar";
@@ -132,7 +132,8 @@ export function hardwareSection(d: HardwareInfo): ReportSection {
   };
 }
 
-export function drivesSection(d: StorageInfo, health: DiskHealth[] | null): ReportSection {
+/** `smart`: SMART-Tabellen je Laufwerk (tempsreport.smartTable) – fehlt, wenn nicht geladen. */
+export function drivesSection(d: StorageInfo, health: DiskHealth[] | null, smart: { table: ReportTable | null; note: string | null }[] = []): ReportSection {
   const vols = ok(d.volumes) ?? [];
   return {
     id: "drives",
@@ -164,8 +165,9 @@ export function drivesSection(d: StorageInfo, health: DiskHealth[] | null): Repo
         }),
         empty: `Volumes: ${valText(d.volumes)}`,
       },
+      ...smart.flatMap((x) => (x.table ? [x.table] : [])),
     ],
-    notes: ["Gesundheit laut Windows. Netzlaufwerke werden nicht abgefragt."],
+    notes: ["Gesundheit laut Windows. Netzlaufwerke werden nicht abgefragt.", ...smart.flatMap((x) => (x.note ? [x.note] : []))],
   };
 }
 

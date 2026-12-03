@@ -5,7 +5,8 @@ import { listen } from "@tauri-apps/api/event";
 import { events } from "./events";
 import * as mock from "./mock";
 import { fetchLatestRelease, type ReleaseCheck } from "./update";
-import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo } from "./infotypes";
+import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
+import type { SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type {
   ActionId,
   AdapterInfo,
@@ -258,6 +259,16 @@ export const backend = {
 
   /** Zuletzt gespeicherten Bericht bzw. seinen Ordner öffnen (Pfad kennt nur das Backend) */
   reportOpen: (folder: boolean): Promise<void> => (isTauri ? invoke<void>("report_open", { folder }) : mock.reportOpen(folder)),
+
+  // --- Modul Temps (Etappe 2) ---
+  /** Eine Messrunde. keep = Sitzung offen halten (nur die sichtbare Seite Temps). */
+  tempsRead: (request: TempsRequest): Promise<TempsSnapshot> =>
+    isTauri ? invoke<TempsSnapshot>("temps_read", { request }) : mock.tempsRead(request),
+  /** Seite Temps nicht mehr sichtbar: PDH-Abfragen schliessen, NVML entladen. */
+  tempsRelease: (): Promise<void> => (isTauri ? invoke<void>("temps_release") : mock.tempsRelease()),
+  /** SMART-Details eines physischen Laufwerks (Infos → Laufwerke, Bericht). */
+  smartDetails: (index: number): Promise<Val<SmartDetails>> =>
+    isTauri ? invoke<Val<SmartDetails>>("smart_details", { index }) : mock.smartDetails(index),
 
   /** Öffentliche IP über ipify.org – nur auf ausdrücklichen Klick aufrufen! */
   getPublicIp: (): Promise<PublicIp> => (isTauri ? fetchPublicIp() : mock.getPublicIp()),

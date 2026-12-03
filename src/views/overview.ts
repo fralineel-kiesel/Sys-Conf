@@ -1,6 +1,6 @@
 // Modul „Übersicht“: Dashboard wie in docs/design/uebersicht-mockup.html.
 // Kopf: Hostname, Windows-Version, Admin-Status, darunter Modell und Seriennummer.
-// Karten im Raster: System, Temperaturen (Etappe 2), Netzwerk, Speicher, Akku (nur mit
+// Karten im Raster: System, Temperaturen (eine Messung beim Öffnen), Netzwerk, Speicher, Akku (nur mit
 // Akku), Letzte Checks (Etappe 3).
 //
 // Die Übersicht öffnet sofort; jede Karte füllt sich einzeln, sobald ihre Daten da sind
@@ -18,7 +18,11 @@ import { onStateChange, primaryAdapter, state, wifiFor } from "../state";
 import { askRestartAsAdmin } from "../ui/admin";
 import { h, replaceChildren } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { adminBadge, copyable, kvRow, linkButton, notSetBadge, pageHead, panel, progress, statusText, tbutton, valView } from "../ui/widgets";
+import { adminBadge, copyable, kvRow, linkButton, notSetBadge, pageHead, panel, progress, statusText, tbutton, unavailable, valView } from "../ui/widgets";
+import { errorText } from "../api";
+import { temps } from "../tempstore";
+import { CPU_DRIVER_TEXT, fmtTemp, levelKind, levelLabel } from "../tempsutil";
+import type { TempReading, TempsSnapshot } from "../temptypes";
 import { usageOf, volumeUsedText } from "./infos/drives";
 
 export { windowsLabel } from "../infoutil";
@@ -70,11 +74,12 @@ export function createOverview(onReport?: () => void): OverviewView {
   const openNet = linkButton("Netz öffnen", () => nav.show("adapters"));
 
   const stageOf = (id: string) => MODULES.find((m) => m.id === id)?.stage ?? 1;
+  const tempCard = panel("TEMPERATUREN", { cls: "kv-split" });
   const grid = h(
     "div",
     { class: "dash-grid" },
     systemCard.el,
-    placeholderCard("TEMPERATUREN", ["CPU-Paket und SSD mit Verlauf (Quelle: PawnIO, optional)."], stageOf("temps")),
+    tempCard.el,
     netCard.el,
     storageCard.el,
     batteryCard.el,
@@ -228,6 +233,46 @@ export function createOverview(onReport?: () => void): OverviewView {
     replaceChildren(batteryCard.body, ...rows);
   };
 
+  // --- Temperaturen (Etappe 2): EINE Messung beim Öffnen, kein Polling ---------------------------
+  let tempsPending = false;
+  const tempValue = (r: TempReading, title?: string) => {
+    const el = statusText(levelKind(r.level), `${fmtTemp(r.value)} · ${levelLabel(r.level)}`);
+    el.title = title ?? "";
+    return el;
+  };
+  const renderTemps = (snap: TempsSnapshot | null, err?: string) => {
+    replaceChildren(tempCard.right, linkButton("Details →", () => nav.show("temps"), "Im Modul Temps öffnen (live)"));
+    if (!snap) {
+      const p = h("span", { class: "dim", title: err ?? "" }, err ? "nicht verfügbar" : "lädt …");
+      return replaceChildren(tempCard.body, kvRow("CPU", p));
+    }
+    const rows: HTMLElement[] = [];
+    const c = snap.cpu;
+    if (c?.temp.s === "ok") rows.push(kvRow("CPU", tempValue(c.temp.v, c.tempLabel ?? undefined)));
+    else if (c?.needsDriver) rows.push(kvRow("CPU", linkButton("Treiber nötig", () => nav.show("temps"), CPU_DRIVER_TEXT)));
+    else rows.push(kvRow("CPU", unavailable(c && c.temp.s === "na" ? c.temp.why : undefined)));
+    const gpus = ok(snap.gpus) ?? [];
+    const g = gpus.find((x) => x.temp.s === "ok");
+    if (g && g.temp.s === "ok") rows.push(kvRow("Grafik", tempValue(g.temp.v, g.name)));
+    else if (gpus[0]) rows.push(kvRow("Grafik", unavailable(gpus[0].temp.s === "na" ? gpus[0].temp.why : undefined)));
+    const drives = (ok(snap.drives) ?? []).flatMap((d) => (d.temp.s === "ok" ? [{ d, t: d.temp.v }] : []));
+    const warmest = drives.reduce<(typeof drives)[number] | null>((a, x) => (!a || x.t.value > a.t.value ? x : a), null);
+    if (warmest) rows.push(kvRow(drives.length > 1 ? "Laufwerk (wärmstes)" : "Laufwerk", tempValue(warmest.t, ok(warmest.d.model))));
+    else rows.push(kvRow("Laufwerk", unavailable("Kein Laufwerk meldet eine Temperatur.")));
+    replaceChildren(tempCard.body, ...rows);
+  };
+  const loadTemps = () => {
+    if (tempsPending) return;
+    tempsPending = true;
+    // nicht blockierend: die Karte zeigt „lädt …“, bis die Messung zurück ist
+    temps
+      .measureOnce()
+      .then((s) => renderTemps(s))
+      .catch((e) => renderTemps(null, errorText(e)))
+      .finally(() => (tempsPending = false));
+  };
+  renderTemps(temps.last());
+
   // --- Netzwerk (Etappe 0) ---------------------------------------------------------------------
   const renderNet = () => {
     const a = primaryAdapter();
@@ -294,6 +339,7 @@ export function createOverview(onReport?: () => void): OverviewView {
       .catch(quiet);
     // Gesundheit (PowerShell) nur neu holen, wenn sie schon einmal geholt wurde
     if (force && info.get("health")) info.load("health", true).catch(quiet);
+    loadTemps();
   };
 
   return {

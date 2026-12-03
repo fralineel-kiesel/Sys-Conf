@@ -8,6 +8,7 @@ import type { PhysicalDisk, StorageInfo, Volume } from "../../infotypes";
 import { h, replaceChildren } from "../../ui/dom";
 import { badge, copyable, panel, progress, statusText, table, valView } from "../../ui/widgets";
 import { lazyTab, wide, type TabView } from "./common";
+import { clearSmart, smartBlock } from "./smart";
 
 /** Belegung 0..1, null = unbekannt (Netzlaufwerk, kein Datenträger) */
 export function usageOf(v: Volume): number | null {
@@ -45,6 +46,8 @@ export function createDrives(): TabView {
   const body = h("div", { class: "panel-grid" });
   const el = h("div", { class: "subview", "data-view": "info-drives" }, body);
   let current: StorageInfo | null = null;
+  /** aufgeklappte SMART-Details (Laufwerksnummern) */
+  const smartOpen = new Set<number>();
 
   const disksTable = (list: PhysicalDisk[]) =>
     table(
@@ -93,7 +96,14 @@ export function createDrives(): TabView {
   const render = (d: StorageInfo) => {
     current = d;
     const disks = panel("PHYSISCHE LAUFWERKE", {}, d.disks.s === "ok" ? disksTable(d.disks.v) : valView(d.disks));
-    disks.body.append(h("p", { class: "info-note" }, "Gesundheit laut Windows. Betriebsstunden, Verschleiss und Temperatur kommen in Etappe 2."));
+    if (d.disks.s === "ok") {
+      // SMART-Details: je Laufwerk aufklappbar, geladen erst beim Aufklappen
+      for (const x of d.disks.v) {
+        if (x.kind === "virtual") continue;
+        disks.body.append(smartBlock(x, `Nr. ${x.index} ${ok(x.model) ?? ""}`.trim(), smartOpen));
+      }
+    }
+    disks.body.append(h("p", { class: "info-note" }, "Gesundheit laut Windows. Temperatur, Verschleiss und Betriebsstunden stehen in den SMART-Details; live-Temperaturen im Modul Temps."));
     const volumes = panel("VOLUMES", {}, d.volumes.s === "ok" ? volumesTable(d.volumes.v) : valView(d.volumes));
     volumes.body.append(h("p", { class: "info-note" }, "Netzlaufwerke werden bewusst nicht abgefragt – ein getrenntes Netzlaufwerk könnte sonst alles minutenlang blockieren."));
     replaceChildren(body, wide(disks.el), wide(volumes.el));
@@ -111,6 +121,7 @@ export function createDrives(): TabView {
     el,
     open: tab.open,
     refresh: () => {
+      clearSmart();
       tab.refresh();
       info.load("health", true).catch(() => {});
     },

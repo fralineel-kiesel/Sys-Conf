@@ -22,6 +22,7 @@ import { initUpdates } from "./ui/updates";
 import { createCompact } from "./views/compact";
 import { createGallery } from "./views/gallery";
 import { createInfos } from "./views/infos";
+import { createTemps } from "./views/temps";
 import { createNet } from "./views/net";
 import { createOverview } from "./views/overview";
 import { createPlaceholder } from "./views/placeholder";
@@ -46,11 +47,12 @@ function main(): void {
   const net = createNet(() => noteLocation());
   netRef = net;
   const infos = createInfos();
+  const tempsView = createTemps();
   const overview = createOverview(() => void openReportDialog());
   const views: Record<ModuleId, HTMLElement> = {
     overview: overview.el,
     infos: infos.el,
-    temps: createPlaceholder(MODULES[2]),
+    temps: tempsView.el,
     net: net.el,
     checks: createPlaceholder(MODULES[4]),
     power: createPlaceholder(MODULES[5]),
@@ -60,12 +62,17 @@ function main(): void {
   // Module mit Timern: nur aktiv, solange sichtbar (das Netz-Modul reicht es an seine Bereiche weiter)
   // (Infos hat keine Timer – activate() lädt nur beim ersten Öffnen die Daten des Reiters)
   // Übersicht: lädt die Daten ihrer Karten erst, wenn sie sichtbar wird
-  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview };
+  // Temps: misst nur, solange sichtbar (zusätzlich hält die Seite bei verdecktem Fenster selbst an)
+  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview, temps: tempsView };
 
   /** „Aktualisieren“ (Toolbar, F5): im Modul Infos den offenen Reiter neu lesen, sonst Adapter usw. */
   async function reload(): Promise<void> {
     if (currentModule === "infos") {
       infos.refresh();
+      return;
+    }
+    if (currentModule === "temps") {
+      tempsView.refresh();
       return;
     }
     if (currentModule === "overview") overview.refresh();
