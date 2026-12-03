@@ -1,7 +1,7 @@
 // Reine Logik des Moduls „Infos“ (ohne DOM) – von Node getestet (scripts/infos.test.ts).
 // Views und Bericht-Export benutzen dieselben Funktionen, damit die Texte überall gleich sind.
 import { fmtMb, fmtMhz } from "./format.ts";
-import type { Cpu, DiskHealth, DiskKind, MemModule, Program, Tpm, Val } from "./infotypes";
+import type { Cpu, DiskHealth, DiskKind, MemModule, Program, RegionInfo, Tpm, Val } from "./infotypes";
 import type { WindowsVersion } from "./types";
 
 /** "Windows 11 Pro 24H2 · Build 26100.2605" */
@@ -122,7 +122,27 @@ export function virtualizationLabel(code: string): string {
 export function joinLabel(type: string): string {
   if (type === "domain") return "Domäne";
   if (type === "workgroup") return "Arbeitsgruppe";
+  if (type === "entra") return "Entra ID (Azure AD)";
+  if (type === "hybrid") return "Domäne + Entra ID";
   return "Keine (nicht verbunden)";
+}
+
+/**
+ * Tastatur: aktives Layout zuerst, danach die übrigen installierten (ohne Doppel).
+ * Ist das aktive unbekannt, gilt das erste installierte (Standard) als „aktiv“ nicht – dann
+ * steht nur die Liste da.
+ */
+export function keyboardParts(r: Pick<RegionInfo, "keyboards" | "keyboardActive">): { active: string | null; others: string[] } {
+  const installed = r.keyboards.s === "ok" ? r.keyboards.v : [];
+  const active = r.keyboardActive?.s === "ok" ? r.keyboardActive.v : null;
+  return { active, others: installed.filter((k) => k !== active) };
+}
+
+/** Eine Zeile für Bericht/Text: "Deutsch (Schweiz) (aktiv); installiert: Französisch (Schweiz)" */
+export function keyboardText(r: Pick<RegionInfo, "keyboards" | "keyboardActive">): string {
+  const { active, others } = keyboardParts(r);
+  if (!active) return valText(r.keyboards, (k) => k.join(", "));
+  return others.length ? `${active} (aktiv); weitere: ${others.join(", ")}` : active;
 }
 
 const DISK_KINDS: Record<DiskKind, string> = {

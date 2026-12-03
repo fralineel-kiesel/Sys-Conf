@@ -15,6 +15,7 @@ import {
   diskKindLabel,
   healthLabel,
   joinLabel,
+  keyboardText,
   memoryTypeOf,
   ok,
   secureBootLabel,
@@ -70,7 +71,7 @@ export function systemSection(d: SystemInfo, win: WindowsVersion | null): Report
       { label: "Windows-Sprache", value: valText(r.uiLanguage) },
       { label: "Region (Formate)", value: valText(r.format) },
       { label: "Zeitzone", value: valText(r.timeZone) },
-      { label: "Tastatur", value: valText(r.keyboards, (k) => k.join(", ")) },
+      { label: "Tastatur", value: keyboardText(r) },
     ],
     tables: [],
   };

@@ -112,14 +112,16 @@ export async function infoSystem(): Promise<SystemInfo> {
       userName: ok(scenario === "desktop" ? "FIRMA\\l.brunner" : "DESKTOP-MOCK42\\Lino"),
       adminMember: ok(scenario !== "desktop"),
       elevated: isAdmin,
-      joinType: ok(scenario === "desktop" ? "domain" : "workgroup"),
-      joinName: ok(scenario === "desktop" ? "firma.local" : "WORKGROUP"),
+      // Firmen-Notebook: Entra ID; Desktop: Hybrid (Domäne + Entra ID); sonst Arbeitsgruppe
+      joinType: ok(scenario === "laptop" ? "entra" : scenario === "desktop" ? "hybrid" : "workgroup"),
+      joinName: ok(scenario === "laptop" ? "Muster AG" : scenario === "desktop" ? "firma.local · Muster AG" : "WORKGROUP"),
     },
     region: {
       uiLanguage: ok("Deutsch (Schweiz) · de-CH"),
       format: ok("Deutsch (Schweiz) · de-CH"),
       timeZone: ok("(UTC+01:00) Amsterdam, Berlin, Bern, Rom, Stockholm, Wien"),
       keyboards: maybe(ok(["Deutsch (Schweiz)", "Französisch (Schweiz)"])),
+      keyboardActive: maybe(ok("Deutsch (Schweiz)")),
     },
   };
 }

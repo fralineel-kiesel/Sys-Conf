@@ -79,7 +79,7 @@ const sys: SystemInfo = {
     activation: ok("activated"), license: ok("OEM"), partialKey: ok("T83GX"),
   },
   user: { computerName: "LAPTOP-HR-07", userName: ok("x\\y"), adminMember: ok(true), elevated: false, joinType: ok("workgroup"), joinName: ok("WORKGROUP") },
-  region: { uiLanguage: ok("de-CH"), format: ok("de-CH"), timeZone: { s: "na", why: "x" }, keyboards: ok(["Deutsch (Schweiz)"]) },
+  region: { uiLanguage: ok("de-CH"), format: ok("de-CH"), timeZone: { s: "na", why: "x" }, keyboards: ok(["Deutsch (Schweiz)"]), keyboardActive: ok("Deutsch (Schweiz)") },
 };
 const sysText = renderText(meta, [systemSection(sys, null)]);
 hasNot(sysText, "T83GX", "kein Teil des Produktschlüssels im Bericht");
