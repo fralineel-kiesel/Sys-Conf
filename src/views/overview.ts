@@ -1,7 +1,7 @@
 // Modul „Übersicht“: Dashboard wie in docs/design/uebersicht-mockup.html.
 // Kopf: Hostname, Windows-Version, Admin-Status, darunter Modell und Seriennummer.
 // Karten im Raster: System, Temperaturen (eine Messung beim Öffnen), Netzwerk, Speicher, Akku (nur mit
-// Akku), Letzte Checks (Etappe 3).
+// Akku), Letzte Checks (gespeichertes Ergebnis dieses Geräts, startet nie eine Prüfung).
 //
 // Die Übersicht öffnet sofort; jede Karte füllt sich einzeln, sobald ihre Daten da sind
 // (gemeinsamer Zwischenspeicher infostore.ts – dieselben Daten wie im Modul Infos).
@@ -11,16 +11,17 @@ import { fmtBytes, fmtNumber, fmtUptime, fmtWh } from "../format";
 import { info, type InfoKind } from "../infostore";
 import { activationLabel, batteryRating, deviceName, healthLabel, memoryTypeOf, ok, slotsText, usageKind, usagePercent, valText, windowsLabel } from "../infoutil";
 import type { Volume } from "../infotypes";
-import { MODULES } from "../modules";
 import { nav } from "../nav";
 import { ipv4Dns, ipv4Gateway, maskToPrefix } from "../netutil";
 import { onStateChange, primaryAdapter, state, wifiFor } from "../state";
 import { askRestartAsAdmin } from "../ui/admin";
 import { h, replaceChildren } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { adminBadge, copyable, kvRow, linkButton, notSetBadge, pageHead, panel, progress, statusText, tbutton, unavailable, valView } from "../ui/widgets";
+import { adminBadge, copyable, kvRow, linkButton, notSetBadge, pageHead, panel, progress, statusDot, statusText, tbutton, unavailable, valView } from "../ui/widgets";
 import { errorText } from "../api";
 import { temps } from "../tempstore";
+import { checks } from "../checkstore";
+import { fmtRunTime, overallStatus, STATUS_LABEL, statusKind, summarize, summaryText, topFindings } from "../checksutil";
 import { CPU_ADMIN_SHORT, CPU_ADMIN_TEXT, CPU_DRIVER_TEXT, fmtTemp, levelKind, levelLabel } from "../tempsutil";
 import type { TempReading, TempsSnapshot } from "../temptypes";
 import { usageOf, volumeUsedText } from "./infos/drives";
@@ -29,13 +30,6 @@ export { windowsLabel } from "../infoutil";
 
 /** Höchstens so viele weitere Laufwerke in der Speicher-Karte */
 const MAX_OTHER_VOLUMES = 3;
-
-/** Platzhalter-Karte im Raster: Titel + „Kommt in Etappe X“. */
-function placeholderCard(title: string, lines: string[], stage: number): HTMLElement {
-  const p = panel(title, { cls: "placeholder-card" });
-  p.body.append(...lines.map((l) => h("div", {}, l)), h("div", { class: "card-foot" }, `Kommt in Etappe ${stage}`));
-  return p.el;
-}
 
 /** Kartenzeile „lädt …“ bzw. Fehler, solange die Daten fehlen. */
 function pending(kind: InfoKind): HTMLElement {
@@ -73,8 +67,8 @@ export function createOverview(onReport?: () => void): OverviewView {
   const healthLink = linkButton("Netz-Health prüfen →", () => nav.startHealth(), "Health-Check im Modul Netz starten");
   const openNet = linkButton("Netz öffnen", () => nav.show("adapters"));
 
-  const stageOf = (id: string) => MODULES.find((m) => m.id === id)?.stage ?? 1;
   const tempCard = panel("TEMPERATUREN", { cls: "kv-split" });
+  const checksCard = panel("LETZTE CHECKS", { cls: "chk-ov" });
   const grid = h(
     "div",
     { class: "dash-grid" },
@@ -83,7 +77,7 @@ export function createOverview(onReport?: () => void): OverviewView {
     netCard.el,
     storageCard.el,
     batteryCard.el,
-    placeholderCard("LETZTE CHECKS", ["Ergebnis der letzten Diagnose mit Ampel und „Was tun“."], stageOf("checks")),
+    checksCard.el,
   );
   // Ohne Akku entfällt die Karte – das Raster ordnet sich neu
   batteryCard.el.hidden = true;
@@ -311,9 +305,39 @@ export function createOverview(onReport?: () => void): OverviewView {
     );
   };
 
+  // --- Letzte Checks (nur das gespeicherte Ergebnis dieses Geräts – startet nie eine Prüfung) ---
+  const renderChecks = () => {
+    replaceChildren(checksCard.right, linkButton("Details →", () => nav.show("checks"), "Im Modul Checks öffnen"));
+    const r = checks.last();
+    if (!r) return replaceChildren(checksCard.body, h("span", { class: "dim" }, "lädt …"));
+    const lines: (HTMLElement | null)[] = [];
+    if (!r.checks) {
+      lines.push(h("div", {}, "Noch nicht geprüft."), h("div", {}, linkButton("Zu den Checks →", () => nav.show("checks"), "„Prüfung starten“ im Modul Checks")));
+    } else {
+      const win11 = state.windows?.isWin11 ?? true;
+      const s = summarize(r.checks.findings, win11);
+      lines.push(h("div", { class: "dim small" }, `Geprüft am ${fmtRunTime(r.checks.at)}`));
+      lines.push(h("div", { class: "chk-ov-sum" }, statusDot(statusKind(overallStatus(s))), h("span", {}, summaryText(s))));
+      const top = topFindings(r.checks.findings, win11);
+      if (top.length)
+        lines.push(
+          h(
+            "ul",
+            { class: "chk-ov-top" },
+            ...top.map((f) => h("li", { title: `${f.value} – ${f.explain}` }, statusText(statusKind(f.status), STATUS_LABEL[f.status]), h("span", { class: "chk-ov-name" }, f.title))),
+          ),
+        );
+    }
+    if (r.cooling) lines.push(h("div", { class: "chk-ov-cool" }, h("span", { class: "dim" }, "Kühlung"), statusText(statusKind(r.cooling.status), r.cooling.verdict)));
+    replaceChildren(checksCard.body, ...lines);
+  };
+  checks.onChange(renderChecks);
+  renderChecks();
+
   onStateChange(() => {
     renderHead();
     renderNet();
+    renderChecks();
   });
   // Jede Karte zeichnet sich neu, sobald ihre Daten ankommen (einzeln, nicht alle auf einmal)
   info.onChange((k) => {
@@ -343,6 +367,7 @@ export function createOverview(onReport?: () => void): OverviewView {
     // Gesundheit (PowerShell) nur neu holen, wenn sie schon einmal geholt wurde
     if (force && info.get("health")) info.load("health", true).catch(quiet);
     loadTemps();
+    void checks.load();
   };
 
   return {
