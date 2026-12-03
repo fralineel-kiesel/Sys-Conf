@@ -47,7 +47,16 @@ features = [
   "Win32_Security_WinTrust",
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
+  # Checks: PropVariantClear für die Shell-Eigenschaft (BitLocker-Status)
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+  # Kühlungs-Check: Energiesparen/Ruhezustand erkennen (Query(Unbiased)InterruptTime)
+  "Win32_System_WindowsProgramming",
   "Win32_System_Diagnostics_Debug",
+  # Checks: Abstürze aus dem Ereignisprotokoll „System“ (EvtQuery)
+  "Win32_System_EventLog",
+  # Checks: Virenschutz/Firewall (WscGetSecurityProviderHealth)
+  "Win32_System_SecurityCenter",
   "Win32_System_IO",
   "Win32_System_LibraryLoader",
   "Win32_System_Ioctl",
@@ -62,6 +71,8 @@ features = [
   "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
+  # Checks: System.Volume.BitLockerProtection (SHGetPropertyStoreFromParsingName)
+  "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ]
 

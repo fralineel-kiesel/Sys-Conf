@@ -275,6 +275,24 @@ mod imp {
         out
     }
 
+    /// Höchste WDDM-Version der echten Grafikadapter (z. B. 3100 = WDDM 3.1) – für die
+    /// Windows-11-Bereitschaft (Checks). None = nicht abfragbar.
+    pub fn wddm_version() -> Option<u32> {
+        use windows_sys::Wdk::Graphics::Direct3D::KMTQAITYPE_DRIVERVERSION;
+        let adapters = enum_adapters();
+        let mut best: Option<u32> = None;
+        for a in &adapters {
+            let mut v: i32 = 0;
+            if query(a.handle, KMTQAITYPE_DRIVERVERSION, &mut v) && v > 0 {
+                best = Some(best.unwrap_or(0).max(v as u32));
+            }
+        }
+        for a in adapters {
+            close(a.handle);
+        }
+        best
+    }
+
     fn close(handle: u32) {
         let c = D3DKMT_CLOSEADAPTER { hAdapter: handle };
         // SAFETY: Handle stammt von D3DKMTEnumAdapters2 und wird genau einmal geschlossen.
@@ -369,6 +387,9 @@ mod imp {
 mod imp {
     use crate::temps::GpuBlock;
     use crate::val::Val;
+    pub fn wddm_version() -> Option<u32> {
+        None
+    }
     pub struct GpuReader;
     impl GpuReader {
         pub fn open() -> GpuReader {
@@ -380,7 +401,7 @@ mod imp {
     }
 }
 
-pub use imp::GpuReader;
+pub use imp::{wddm_version, GpuReader};
 
 #[cfg(test)]
 mod tests {

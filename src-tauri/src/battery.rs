@@ -143,7 +143,7 @@ pub fn info_battery_present() -> bool {
 }
 
 #[cfg(windows)]
-mod imp {
+pub(crate) mod imp {
     use super::{build, Battery, BatteryInfo};
     use crate::val::Val;
     use crate::winutil::{from_wide, OwnedHandle};
@@ -315,7 +315,7 @@ mod imp {
 }
 
 #[cfg(not(windows))]
-mod imp {
+pub(crate) mod imp {
     use super::BatteryInfo;
     use crate::val::Val;
     pub fn present() -> bool {

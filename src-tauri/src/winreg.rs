@@ -198,6 +198,40 @@ impl RegKey {
         out
     }
 
+    /// Namen der Unterschlüssel, die `keep` erfüllen – geht bis zu `max_scan` Einträge durch
+    /// (für sehr lange Listen wie die CBS-Pakete), behält aber höchstens 1000 Namen.
+    pub fn subkeys_matching(&self, keep: impl Fn(&str) -> bool, max_scan: u32) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut buf = [0u16; 256];
+        for index in 0..max_scan {
+            let mut len = buf.len() as u32;
+            // SAFETY: wie in `subkeys`.
+            let r = unsafe {
+                RegEnumKeyExW(
+                    self.0 .0,
+                    index,
+                    buf.as_mut_ptr(),
+                    &mut len,
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            };
+            if r != ERROR_SUCCESS {
+                break;
+            }
+            let name = String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]);
+            if keep(&name) {
+                out.push(name);
+                if out.len() >= 1000 {
+                    break;
+                }
+            }
+        }
+        out
+    }
+
     /// Rohwert: (Typ, Bytes). None = Wert fehlt oder nicht lesbar.
     fn raw(&self, value: &str) -> Option<(u32, Vec<u8>)> {
         let name = wide(value);

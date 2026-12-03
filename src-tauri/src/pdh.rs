@@ -25,7 +25,7 @@ pub fn vendor_from_id(id: &str) -> &'static str {
 }
 
 #[cfg(windows)]
-mod imp {
+pub(crate) mod imp {
     use super::vendor_from_id;
     use crate::temps::{clock_mhz, deci_kelvin_to_c, kelvin_to_c, zone_label, CpuTimes, ZoneTemp};
     use crate::val::{self, Val};
@@ -226,7 +226,7 @@ mod imp {
 }
 
 #[cfg(not(windows))]
-mod imp {
+pub(crate) mod imp {
     use crate::temps::{CpuTimes, ZoneTemp};
     use crate::val::Val;
     const ONLY: &str = "Nur unter Windows verfügbar.";

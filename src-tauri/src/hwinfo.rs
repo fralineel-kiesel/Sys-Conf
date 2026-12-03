@@ -295,7 +295,7 @@ pub fn modules_from(devs: &[smbios::MemoryDevice]) -> Vec<MemModule> {
         .collect()
 }
 
-fn cpu() -> Cpu {
+pub(crate) fn cpu() -> Cpu {
     let raw = imp::cpu_registry();
     let name = raw.name.clone().map(|n| val::clean(&n)).filter(|n| !n.is_empty());
     let topo = imp::topology();
@@ -324,7 +324,7 @@ fn cpu() -> Cpu {
     }
 }
 
-fn memory() -> Memory {
+pub(crate) fn memory() -> Memory {
     let status = imp::memory_status();
     let modules: Val<Vec<MemModule>> = match smbios::cached() {
         Ok(t) => {
@@ -371,7 +371,7 @@ pub struct CpuRegistry {
 }
 
 #[cfg(windows)]
-mod imp {
+pub(crate) mod imp {
     use super::{driver_date_iso, gpu_is_shared, parse_topology, CpuRegistry, Display, Gpu, Topology};
     use crate::val::{self, Val};
     use crate::winreg::{read_dword, read_string, RegKey, Root};
@@ -640,7 +640,7 @@ mod imp {
 }
 
 #[cfg(not(windows))]
-mod imp {
+pub(crate) mod imp {
     use super::{CpuRegistry, Display, Gpu, Topology};
     use crate::val::Val;
     const ONLY: &str = "Nur unter Windows verfügbar.";

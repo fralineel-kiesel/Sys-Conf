@@ -40,6 +40,7 @@ mod actions;
 mod adapters;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod battery;
+mod checks;
 mod config;
 mod connections;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -348,6 +349,15 @@ pub fn run() {
             storage::info_disk_health,
             battery::info_battery,
             battery::info_battery_present,
+            checks::checks_jobs,
+            checks::checks_run,
+            checks::open::checks_open,
+            checks::store::checks_load_last,
+            checks::store::checks_save_last,
+            checks::cooling::cooling_status,
+            checks::cooling::cooling_start,
+            checks::cooling::cooling_poll,
+            checks::cooling::cooling_stop,
             software::info_software,
             report::report_save,
             report::report_open,
@@ -366,6 +376,8 @@ pub fn run() {
             app_handle.state::<runner::Runner>().kill_all();
             app_handle.state::<monitor::Monitor>().stop();
             app_handle.state::<lan::LanScanner>().cancel_all();
+            // Kühlungs-Check: Last sofort beenden
+            checks::cooling::stop_with(checks::cooling::End::Closing);
         }
     });
 }
