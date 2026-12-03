@@ -13,11 +13,11 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 ## Module und Etappenplan
 | Modul | Inhalt | Etappe |
 |---|---|---|
-| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), 1 (System/Speicher/Akku), 2 (Temperaturen) – wird laufend ergänzt |
+| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), 1 (System/Speicher/Akku), 2 (Temperaturen), 3 (Letzte Checks) – wird laufend ergänzt |
 | Netz | alle Funktionen von Net-Conf | **0 (fertig)** |
 | Infos | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **1 (fertig)** |
 | Temps | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD; SMART-Details in Infos | **2 (fertig)** |
-| Checks | Diagnose mit Ampel, Erklärung und „Was tun“ | 3 |
+| Checks | Diagnose mit Ampel, Erklärung und „Was tun“, Kühlungs-Check | **3 (fertig)** |
 | Leistung | Leistungsprofile mit Snapshot und Rückgängig | 4 |
 | Windows einrichten | Debloat, Einstellungen, Software über winget, Presets | 5 |
 
@@ -54,14 +54,18 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     keine Blur/Animationen), Fuzzy-Suche, Update-Vergleich, Werte-Umbruch + de-CH-Formate (`format.test.ts`),
     Infos-Logik (`infos.test.ts`: Schwellen, Software-Filter/-Sortierung), **Bericht** (`report.test.ts`: Escaping,
     „nicht verfügbar“, Abschnittsauswahl, Datenschutz), **Temps** (`temps.test.ts`: Schwellen Rust ↔ TS gleich,
-    Takt/Fälligkeit, Verlauf/Sparkline, SMART-Texte, Berichtsabschnitt, PawnIO-Texte/-Zustände).
+    Takt/Fälligkeit, Verlauf/Sparkline, SMART-Texte, Berichtsabschnitt, PawnIO-Texte/-Zustände),
+    **Checks** (`checks.test.ts`: Zusammenfassung/Zählregel Windows 11, Sortieren/Einklappen, Übersicht, Bericht „Prüfungen“,
+    Öffnen-IDs/Gruppen/Schwellen/Kühlungs-Phasen TS ↔ Rust gleich, „ss“ statt „ß“).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
   - `cd src-tauri && cargo test` – Rust-Tests (u. a. `paths` portabel ja/nein, `winver`, `webview2`, Validierung,
     Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs; Etappe 1:
     SMBIOS-Parser inkl. kaputter Tabellen, Platzhalter, CPU-Namen/Hybrid-Kerne, Laufwerkstyp, Akkuzustand,
     Uninstall-Filter/Zusammenführen, Bericht-Dateinamen/atomares Schreiben; Etappe 2: Schwellen/Einordnung, PDH-Zonen,
     NVMe-/ATA-SMART-Parser, GPU-Helfer, SHA-256, PawnIO-URL-Allowlist/Weiterleitungen/Exit-Codes/Zustände/
-    Deinstallations-Befehl, CPU-Formeln Intel/AMD, CPUID, Tctl-Versatz, Prüfsummen der eingebetteten Module).
+    Deinstallations-Befehl, CPU-Formeln Intel/AMD, CPUID, Tctl-Versatz, Prüfsummen der eingebetteten Module;
+    Etappe 3: alle Schwellen inkl. Grenzen, Supporttabelle, Update-Filter (CBS), Absturz-Zusammenfassung, Win-11-CPU-Zuordnung,
+    gerätegebundenes Ergebnis, unbekannte Öffnen-IDs, Zeitlimit/Panik eines Jobs, Kühlungs-Bewertung und Abbruchbedingungen).
     Unter Linux braucht das `libwebkit2gtk-4.1-dev` und `libayatana-appindicator3-dev`.
     `cargo test -- --ignored` macht echte DNS-Abfragen (braucht Netz).
   - `cd src-tauri && cargo clippy --target x86_64-pc-windows-msvc` – **typprüft den Windows-Code**
@@ -78,6 +82,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   Temps: `?temps=intel|amd|nvidia|hot|partial|none` (Standard intel) · `?smart=healthy|worn|none` ·
   `?pawnio=missing|ready|reboot|error|busy|foreign|admin` (Standard missing, bei `?temps=hot` ready) ·
   `?pawnio-local=1` (PawnIO_setup.exe neben der exe) · `?pawnio-fail=hash|uac|code` (Installation scheitert).
+  Checks: `?checks=none|healthy|mixed|bad|noadmin|running` (Standard mixed; running = startet beim Öffnen) ·
+  `?cooling=idle|running|good|warm|limit|blocked` (running braucht `?pawnio=ready&admin=1`) · `?win11=ready|no|unknown` ·
+  `?ac=0` (Gerät auf Akku → Warnung im Start-Dialog des Kühlungs-Checks).
   WLAN-Mock: Passwort mit „falsch“ = falsches Passwort, Netz „Hotspot-Handy“ = Zeitüberschreitung.
   Kompaktmodus im Browser = Kasten 380×260 (`body.compact-sim`).
 - Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert), Mindestfenster 900×600.
@@ -115,6 +122,17 @@ src-tauri/src/
   pawnio.rs    PawnIO: Zustand, Download (WinHTTP), SHA-256 + Signatur, Installation/Deinstallation (UAC)
   cpu_temp.rs  CPU-Temperatur über PawnIO: feste Register-Whitelist, eingebettete Module, Formeln Intel/AMD
   sha256.rs    SHA-256 (FIPS 180-4) ohne Crate
+  -- Modul Checks (Etappe 3, nur lesen) --
+  checks/mod.rs       Finding/Status, feste Job-Liste (JOBS) mit Zeitlimit pro Job (eigener Thread), checks_jobs/checks_run
+  checks/hardware.rs  Laufwerke (smart::worst_mark), Temperatur, freier Platz, Akku, RAM – Erfassen getrennt von Bewerten
+  checks/windows.rs   Supporttabelle (WIN11_RELEASES, WIN10_*), letztes Update (CBS RollupFix), Neustart, Laufzeit,
+                      Aktivierung, Geräte-Manager (SetupAPI/CfgMgr), Grafiktreiber, Abstürze (EvtQuery 41/6008/1001)
+  checks/security.rs  Virenschutz/Firewall (WSC, COM), BitLocker (Shell-Eigenschaft, Admin-Rückfall CIM), Secure Boot, TPM
+  checks/win11.rs     Windows-11-Bereitschaft: Kriterien + vorsichtige CPU-Zuordnung (getestet)
+  checks/cooling.rs   Kühlungs-Check: Lastthreads, Watchdog, Abbruchbedingungen, Bewertung (rein, getestet)
+  checks/open.rs      feste Liste der Öffnen-Ziele (ms-settings:, windowsdefender:, System32-Programme)
+  checks/store.rs     letztes Ergebnis pro Gerät (Hash der MachineGuid) in config.json, strenge Prüfung
+  checks/fmt.rs       de-CH-Zahlen/Daten für Backend-Texte
 src-tauri/pawnio-modules/  IntelMSR.bin, AMDFamily17.bin (signiert, unverändert, LGPL-2.1) + COPYING + README
 src/
   main.ts      Fenster-Gerüst: Chrome, Seitenleiste, Module, Verlauf (Zurück/Vorwärts), Tasten, Kompaktmodus
@@ -143,6 +161,9 @@ src/
   (Verlauf + Min/Max, Einmal-Messung) / tempsreport.ts (Abschnitt „Temperaturen“, SMART-Tabellen)
   views/temps.ts (Modul Temps) + views/temps/sensor.ts · views/pawnio.ts (Karte, Installations-Sheet, Deinstallieren) ·
   views/infos/smart.ts (SMART-Details) · mock-temps.ts, mock-pawnio.ts
+  checktypes.ts / checksutil.ts (rein + getestet: Zählen, Sortieren, Öffnen-Texte, Berichtsabschnitt „Prüfungen“) /
+  checkstore.ts (Läufer: PARALLEL_JOBS, Fortschritt, Abbrechen, letztes Ergebnis) · views/checks.ts (Modul Checks) +
+  views/checks/finding.ts (Befund-Zeile) + views/checks/cooling.ts (Kühlungs-Check) · mock-checks.ts
 docs/design/uebersicht-mockup.html   freigegebene Design-Vorlage (massgebend)
 assets/logo.svg                      Logo-Quelle (Platzhalter), Icons daraus erzeugen
 ```
@@ -187,6 +208,8 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - **Nie ungefragt etwas herunterladen oder installieren.** Externe Dienste nur auf Klick (ipify).
   Einzige Ausnahme: Update-Check (`api.github.com`, nur `releases/latest` des eigenen Repos, max. 1×/24 h, abschaltbar).
   Neue externe Hosts müssen in die CSP (`connect-src` in `tauri.conf.json`).
+- **BitLocker-Wiederherstellungsschlüssel werden nie gelesen oder angezeigt** (auch nicht teilweise, auch nicht im Bericht).
+  Gelesen wird nur der Schutzstatus des Systemlaufwerks.
 - **Heruntergeladene Dateien vor dem Ausführen per Signatur prüfen** (Authenticode/WinVerifyTrust, erwarteter Herausgeber) –
   gilt z. B. für PawnIO (Etappe 2: zusätzlich fester SHA-256) und winget-Pakete (Etappe 5).
 - **Hardware-Register nur über eine feste Whitelist lesen:** Es gibt keine allgemeine „lies beliebiges Register“-Funktion,
@@ -243,6 +266,38 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - Neue PawnIO-Version: Version, URL, SHA-256 in `pawnio.rs` nachführen (Quelle: offizielles Release / winget-Manifest),
   Signatur prüfen. Neue Module: unverändert aus dem offiziellen Release, Prüfsumme in Test + README.
 
+## Modul Checks und Kühlungs-Check (Etappe 3)
+- **Checks sind rein lesend.** Nichts reparieren, keine Einstellung ändern, nichts installieren, kein Netzwerkzugriff,
+  Netzlaufwerke nie anfassen. Kein chkdsk/sfc/DISM, kein RAM-Test, kein Benchmark, keine GPU-Last, keine geplanten Checks.
+- **Nur auf Klick** („Prüfung starten“, F5 im Modul, Palette) – nie automatisch, nie beim Start, nie im Hintergrund.
+  Ein gestarteter Lauf darf zu Ende laufen, wenn man das Modul wechselt (max. ~30 s); „Abbrechen“ startet keine weiteren Jobs.
+- **Jede Prüfung ist ein Job** in `checks::JOBS` (eigener Thread, eigenes Zeitlimit). Fehler, Panik oder Zeitüberschreitung →
+  nur diese Zeile „nicht prüfbar“ mit Grund. Daten erfassen und bewerten getrennt; Bewertung = reine, getestete Funktion.
+  „Nicht prüfbar“ zählt nie als „in Ordnung“; was nicht zutrifft (z. B. kein Akku), liefert keine Zeile.
+- PowerShell nur als letzter Ausweg (`ps.rs`, feste Skripte): zurzeit nur der BitLocker-Rückfall mit Adminrechten.
+- **Öffnen-Ziele nur über die feste Liste** `checks/open.rs` (`TARGETS`). Das Frontend schickt nur die ID; Texte in
+  `checksutil.ts` (`OPEN_LABEL`, Test vergleicht). Neue Ziele: Grund im PR, unter Win 10 und 11 prüfen.
+- **Schwellen** als benannte Konstanten oben in `checks/hardware.rs`, `windows.rs`, `win11.rs`, `cooling.rs`; Werte aus
+  Etappe 1/2 werden wiederverwendet (Akku/RAM = `infoutil.ts`, Temperaturen = `temps.rs`, SMART = `smart::worst_mark`, eine Quelle
+  für Infos und Checks). Spätere Etappen nutzen dieselben.
+- **Supporttabelle der Windows-Versionen** steht in `checks/windows.rs` (`WIN11_RELEASES`, `WIN10_*`, `TABLE_AS_OF`) und
+  **muss nachgeführt werden** (neue Releases, Enddaten; Quelle: Microsoft Lifecycle / Windows-Release-Information).
+  LTSC und unbekannte/neuere Builds gelten nie als abgelaufen → „nicht prüfbar“.
+- **Letztes Ergebnis gebunden an das Gerät:** `checks/store.rs`, Schlüssel = gekürzter SHA-256 der MachineGuid (nie die Guid,
+  nie Seriennummern), höchstens 8 Geräte in config.json (`checksLast`, setzt nur das Backend). Nie das Ergebnis eines anderen PCs zeigen.
+- Bericht „Prüfungen“ (`checksSection`, order 45) nimmt nur das gespeicherte Ergebnis – der Export startet nie eine Prüfung
+  oder den Kühlungs-Check.
+- **Kühlungs-Check – verbindliche Sicherheitsregeln:**
+  1. Nur auf ausdrücklichen Klick + Bestätigungsdialog, nie Teil von „Prüfung starten“, nie automatisch. Nur eine Instanz.
+  2. Last: ein Thread pro logischem Prozessor mit niedriger Priorität (`THREAD_PRIORITY_BELOW_NORMAL`), kein Crate.
+     Jeder Thread kennt seine eigene Endzeit und ein Stopp-Flag. Keine GPU-Last.
+  3. Watchdog: 5 s keine Abfrage (`cooling_poll`) → Stopp. Die Seite fragt jede Sekunde ab.
+  4. Sofort stoppen bei: Abbrechen, Modulwechsel, Kompaktmodus, Fenster minimiert/verdeckt, Beenden (`RunEvent::Exit`),
+     3 Lesefehlern, Grenze 10 s lang erreicht (Intel TjMax − 2 °C, AMD 98 °C), Energiesparen/Ruhezustand.
+  5. Nur fest eingetragene Register (keine neuen auf der Whitelist): Intel-Drosselung = Bit 0 von IA32_PACKAGE_THERM_STATUS (ohne Package-Sensor IA32_THERM_STATUS),
+     das Log-Bit wird ignoriert. Nie schreiben.
+  6. Vom Benutzer abgebrochene Läufe werden nicht bewertet und nicht gespeichert.
+
 ## Leistung
 - **Nichts im Hintergrund messen, wenn die Seite nicht offen ist.** Seiten mit Timern bekommen `activate()/deactivate()`
   (Module über `lifecycle` in `main.ts`, Netz-Bereiche über `lifecycle` in `views/net.ts`, Kompaktansicht eigens).
@@ -288,7 +343,7 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Alt+←/→ Verlauf · Strg +/−/0 Schrift. F1–F10 lösen nie WebView-Funktionen aus (preventDefault).
 - **F-Tasten gehören dem offenen Modul:** im Netz F1 Adapter, F2 Aktionen, F3 Tests, F4 Tabellen, F6 LAN, F7 WLAN,
   F8 Traffic, F9 Werkzeuge (nochmal = nächster Unter-Reiter). Infos: F1 System, F2 Hardware, F3 Laufwerke, F4 Akku,
-  F6 Software. Temps: F5 misst sofort neu (keine Reiter). Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
+  F6 Software. Temps: F5 misst sofort neu (keine Reiter). Checks: F5 = „Prüfung starten“ (ausdrücklicher Tastendruck). Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
 - Registry (`src/registry.ts`): `registerCommand({ id, title, category, hint?, keywords?, param?, visible?, run })`,
   Kategorien `SEITE AKTION TEST TOOL EINSTELLUNG`. **Jede Seite meldet ihre Befehle selbst an.**
   `run` ruft dieselbe Funktion wie der Button (mit Admin-Hinweis und Bestätigung); die Palette schliesst sich vor `run`.

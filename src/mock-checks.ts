@@ -8,6 +8,7 @@
 //     running  Prüfung startet beim Öffnen der Seite sofort
 //   ?cooling=idle|running|good|warm|limit|blocked   (Standard idle)
 //   ?win11=ready|no|unknown   Ergebnis der Windows-11-Bereitschaft (Standard: Win 10 → no, Win 11 → ready)
+//   ?ac=0     auf Akku (Warnung im Start-Dialog des Kühlungs-Checks)
 //   ?win=10 · ?admin=1 · ?pawnio=… wie gewohnt
 import type { CheckRun, CheckStatus, CoolingAvailability, CoolingResult, CoolingSample, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
 import { mockPawnioState } from "./mock-pawnio";
@@ -342,7 +343,8 @@ interface MockRun {
   end: number;
 }
 let run: MockRun | null = null;
-const onBattery = params.get("battery") === "discharging";
+// ?ac=0: Gerät läuft auf Akku (Warnung im Start-Dialog)
+const onBattery = params.get("ac") === "0";
 
 export async function coolingStatus(): Promise<CoolingAvailability> {
   await delay(40);
