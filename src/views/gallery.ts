@@ -2,7 +2,7 @@
 // Zum schnellen Prüfen des Stils im Browser. Nichts davon löst echte Aktionen aus.
 import { createHistory } from "../tempsutil";
 import type { PawnioState, PawnioStatus, TempReading } from "../temptypes";
-import { installSheetContent, pawnioCardBody } from "./pawnio";
+import { adminTempNotice, installSheetContent, pawnioCardBody } from "./pawnio";
 import type { Val } from "../infotypes";
 import { h } from "../ui/dom";
 import { sensorView } from "./temps/sensor";
@@ -23,6 +23,7 @@ import {
   kvRow,
   linkButton,
   needsAdmin,
+  noticeBox,
   notSetBadge,
   pageHead,
   panel,
@@ -294,6 +295,12 @@ export function createGallery(): HTMLElement {
           h("div", { class: "gallery-pawnio" }, h("div", { class: "dim small" }, st), pawnioCardBody(demoPawnio(st), st === "busy" ? { phase: "download", done: 1_400_000, total: 3_410_960 } : null)),
         ),
         h("div", { class: "gallery-pawnio" }, h("div", { class: "dim small" }, "foreign (nicht von Sys-Conf installiert)"), pawnioCardBody({ ...demoPawnio("ready"), installedBySysconf: false })),
+      ),
+      section(
+        "HINWEISFLÄCHE (NOTICEBOX)",
+        h("div", { class: "dim small" }, "Adminrechte für die CPU-Temperatur (Temps, Kühlungs-Check)"),
+        adminTempNotice("temps"),
+        noticeBox({ kind: "info", icon: "info", title: "Info-Variante", text: "Für neutrale Hinweise, z. B. „Noch nicht geprüft“.", actions: [tbutton("Aktion")] }),
       ),
       section(
         "PAWNIO: INSTALLATIONS-DIALOG",

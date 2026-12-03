@@ -5,6 +5,8 @@ import { valText } from "./infoutil.ts";
 import type { ReportRow, ReportSection, ReportTable } from "./report.ts";
 import {
   ataValueText,
+  CPU_ADMIN_TEXT,
+  CPU_ADMIN_TITLE,
   CPU_DRIVER_TEXT,
   FAN_HINT,
   fmtTemp,
@@ -51,7 +53,8 @@ export function temperaturesSection(snap: TempsSnapshot, stats: Stats, session: 
     const c = snap.cpu;
     const label = `Prozessor${c.tempLabel ? ` (${c.tempLabel})` : ""}`;
     rows.push([label, ...tempCell(c.temp), ...minMax(stats, sensorKey.cpu()), c.temp.s === "ok" ? "PawnIO" : "–"]);
-    if (c.temp.s !== "ok") notes.push(c.needsDriver ? `Prozessor: ${CPU_DRIVER_TEXT}` : `Prozessor: ${why(c.temp) || NA}`);
+    if (c.temp.s !== "ok")
+      notes.push(c.needsDriver ? `Prozessor: ${CPU_DRIVER_TEXT}` : c.temp.s === "admin" ? `Prozessor: ${CPU_ADMIN_TITLE}. ${CPU_ADMIN_TEXT}` : `Prozessor: ${why(c.temp) || NA}`);
     if (c.tempNote) notes.push(`Prozessor: ${c.tempNote}`);
   }
   if (snap.gpus) {

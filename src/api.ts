@@ -80,8 +80,12 @@ export const backend = {
 
   isAdmin: (): Promise<boolean> => (isTauri ? invoke<boolean>("is_admin") : mock.isAdmin()),
 
-  restartAsAdmin: (): Promise<void> =>
-    isTauri ? invoke<void>("restart_as_admin") : mock.restartAsAdmin(),
+  /** Als Administrator neu starten; `view` = Ansicht, auf der die neue Instanz landet. */
+  restartAsAdmin: (view?: string): Promise<void> =>
+    isTauri ? invoke<void>("restart_as_admin", { view: view ?? null }) : mock.restartAsAdmin(view),
+
+  /** Start-Ansicht aus der Befehlszeile (nach dem Neustart als Admin), sonst null */
+  getStartView: (): Promise<string | null> => (isTauri ? invoke<string | null>("get_start_view") : mock.getStartView()),
 
   runCommand: (runId: number, command: NetCommand): Promise<void> =>
     isTauri ? invoke<void>("run_command", { runId, command }) : mock.runCommand(runId, command),

@@ -8,13 +8,15 @@
 // * Deinstallieren nur, wenn Sys-Conf PawnIO selbst installiert hat.
 import { backend, errorText } from "../api";
 import { events } from "../events";
-import { PAWNIO_COMPANY_HINT, PAWNIO_SHARED_HINT, pawnioPhaseText, pawnioStateText } from "../tempsutil";
+import { CPU_ADMIN_TEXT, CPU_ADMIN_TITLE, PAWNIO_COMPANY_HINT, PAWNIO_SHARED_HINT, pawnioPhaseText, pawnioStateText } from "../tempsutil";
+import { state as appState } from "../state";
+import { restartAsAdminNow } from "../ui/admin";
 import type { PawnioProgress, PawnioResult, PawnioStatus } from "../temptypes";
 import { h, replaceChildren } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { confirmDialog } from "../ui/modal";
 import { status } from "../ui/statusbar";
-import { kvRow, linkButton, needsAdmin, progress, statusText, tbutton } from "../ui/widgets";
+import { kvRow, linkButton, needsAdmin, noticeBox, progress, statusText, tbutton } from "../ui/widgets";
 
 // --- Gemeinsamer Zustand ---------------------------------------------------------------
 
@@ -54,6 +56,21 @@ export const pawnioInfo = (): void => void backend.pawnioOpenInfo().catch((err) 
 /** Knopf „PawnIO installieren …“ (Prozessor-Karte, Karte, Galerie). */
 export function installButton(): HTMLButtonElement {
   return tbutton("PawnIO installieren …", { onclick: () => void openInstallSheet() });
+}
+
+/**
+ * Hinweisfläche „Für die CPU-Temperatur fehlen Adminrechte“ (Prozessor-Karte, Kühlungs-Check,
+ * Galerie). Der blaue Knopf startet Sys-Conf als Administrator neu – die UAC-Abfrage von
+ * Windows ist die Bestätigung; danach landet man wieder auf `view` (Standard: Temps).
+ * `extra` = zusätzlicher Satz (z. B. „Der Kühlungs-Check braucht die CPU-Temperatur.“).
+ */
+export function adminTempNotice(view = "temps", extra?: string): HTMLElement {
+  return noticeBox({
+    title: CPU_ADMIN_TITLE,
+    text: extra ? `${CPU_ADMIN_TEXT} ${extra}` : CPU_ADMIN_TEXT,
+    icon: "shield",
+    actions: [tbutton("Als Administrator neu starten", { primary: true, icon: "shield", onclick: () => void restartAsAdminNow(view) })],
+  });
 }
 
 // --- Karte -------------------------------------------------------------------------------
@@ -163,6 +180,7 @@ export function installSheetContent(s: PawnioStatus | null, onStart: (local: boo
       { class: "sheet-list" },
       h("li", {}, `Sys-Conf lädt den offiziellen Installer${version ? ` (Version ${version})` : ""} von GitHub (namazso/PawnIO.Setup) und prüft Prüfsumme und Signatur, bevor er startet.`),
       h("li", {}, "Windows fragt nach Administratorrechten (UAC)."),
+      h("li", {}, "Zum Auslesen der Temperatur muss Sys-Conf als Administrator laufen."),
       h("li", {}, "Ein Virenschutz kann nachfragen oder warnen – bei Treibern ist das üblich."),
       h("li", {}, "Lässt sich jederzeit wieder entfernen (Einstellungen oder Windows → Apps)."),
     ),
@@ -222,7 +240,14 @@ function showInstallSheet(s: PawnioStatus | null): Promise<void> {
       try {
         const r = await backend.pawnioInstall(local);
         report(r);
-        if (r.outcome === "done") finish("PawnIO ist installiert", "Die CPU-Temperatur erscheint jetzt auf der Seite Temps.", "ok");
+        if (r.outcome === "done")
+          finish(
+            "PawnIO ist installiert",
+            appState.isAdmin
+              ? "Die CPU-Temperatur erscheint jetzt auf der Seite Temps."
+              : "Zum Auslesen der Temperatur muss Sys-Conf noch als Administrator laufen – die Seite Temps bietet den Neustart an.",
+            "ok",
+          );
         else if (r.outcome === "rebootRequired") finish("Neustart nötig", r.message, "warn");
         else if (r.outcome === "cancelled") finish("Abgebrochen", "Es wurde nichts installiert.", "warn");
         else finish("Installation gescheitert", r.message, "err");

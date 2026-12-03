@@ -21,7 +21,7 @@ import { icon } from "../ui/icons";
 import { adminBadge, copyable, kvRow, linkButton, notSetBadge, pageHead, panel, progress, statusText, tbutton, unavailable, valView } from "../ui/widgets";
 import { errorText } from "../api";
 import { temps } from "../tempstore";
-import { CPU_DRIVER_TEXT, fmtTemp, levelKind, levelLabel } from "../tempsutil";
+import { CPU_ADMIN_SHORT, CPU_ADMIN_TEXT, CPU_DRIVER_TEXT, fmtTemp, levelKind, levelLabel } from "../tempsutil";
 import type { TempReading, TempsSnapshot } from "../temptypes";
 import { usageOf, volumeUsedText } from "./infos/drives";
 
@@ -250,10 +250,13 @@ export function createOverview(onReport?: () => void): OverviewView {
     const c = snap.cpu;
     if (c?.temp.s === "ok") rows.push(kvRow("CPU", tempValue(c.temp.v, c.tempLabel ?? undefined)));
     else if (c?.needsDriver) rows.push(kvRow("CPU", linkButton("Treiber nötig", () => nav.show("temps"), CPU_DRIVER_TEXT)));
+    else if (c?.temp.s === "admin") rows.push(kvRow("CPU", linkButton(CPU_ADMIN_SHORT, () => nav.show("temps"), CPU_ADMIN_TEXT)));
     else rows.push(kvRow("CPU", unavailable(c && c.temp.s === "na" ? c.temp.why : undefined)));
     const gpus = ok(snap.gpus) ?? [];
     const g = gpus.find((x) => x.temp.s === "ok");
     if (g && g.temp.s === "ok") rows.push(kvRow("Grafik", tempValue(g.temp.v, g.name)));
+    // Integrierte Grafik hat keinen eigenen Sensor – das ist kein Fehler (neutral, ohne Ampel)
+    else if (gpus[0]?.integrated) rows.push(kvRow("Grafik", h("span", { class: "dim", title: gpus[0].name }, "teilt Sensor mit CPU")));
     else if (gpus[0]) rows.push(kvRow("Grafik", unavailable(gpus[0].temp.s === "na" ? gpus[0].temp.why : undefined)));
     const drives = (ok(snap.drives) ?? []).flatMap((d) => (d.temp.s === "ok" ? [{ d, t: d.temp.v }] : []));
     const warmest = drives.reduce<(typeof drives)[number] | null>((a, x) => (!a || x.t.value > a.t.value ? x : a), null);

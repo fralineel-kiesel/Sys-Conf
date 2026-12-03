@@ -283,7 +283,11 @@ export function createSettings(): HTMLElement {
       kvRow("Version", `Sys-Conf ${__APP_VERSION__}`),
       kvRow("Windows", windowsLabel(state.windows)),
       kvRow("Öffentliche IP", "wird nur auf Klick über ipify.org abgefragt"),
-      kvRow("Tasten", "Strg+K Befehlspalette · Strg+1…7 Module · Strg+, Einstellungen · F5 neu laden", "Im Modul Netz: F1–F4, F6–F9 Bereiche · Strg +/−/0 Schriftgrösse"),
+      kvRow(
+        "Tasten",
+        "Strg+K Befehlspalette · Strg+1…7 Module · Strg+, Einstellungen · F5 neu laden · Strg +/−/0 Schriftgrösse",
+        "Netz: F1–F4, F6–F9 Bereiche · Infos: F1–F4, F6 Reiter · Temps und Checks: F5 neu messen bzw. prüfen",
+      ),
     );
   }
 

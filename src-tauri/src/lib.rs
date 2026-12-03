@@ -301,6 +301,7 @@ pub fn run() {
             system::get_hostname,
             system::is_admin,
             system::restart_as_admin,
+            system::get_start_view,
             icmp_ping,
             resolve_name,
             load_config,

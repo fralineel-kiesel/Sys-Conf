@@ -178,6 +178,7 @@ function main(): void {
     noteLocation();
   }
   nav.show = show;
+  nav.current = () => currentModule;
   nav.showInfo = (tab) => {
     show("infos");
     infos.show(tab);
@@ -283,6 +284,15 @@ function main(): void {
   // Start-Ansicht: aus den Einstellungen oder das zuletzt verwendete Modul
   const savedView = (settings.startView === "last" ? prefs.get("view", "overview") : settings.startView) as ModuleId;
   show(savedView in views ? savedView : "overview");
+  // Nach „Als Administrator neu starten“: dort weitermachen, wo man war (--view=…, feste Liste im Backend)
+  if (!gallery) {
+    void backend
+      .getStartView()
+      .then((v) => {
+        if (v && v in views) show(v as ModuleId);
+      })
+      .catch(() => {});
+  }
   if (gallery) {
     galleryOn = true;
     // Galerie statt Modul zeigen (Seitenleiste bleibt bedienbar)

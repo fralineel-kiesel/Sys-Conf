@@ -159,6 +159,11 @@
   --badge-warn-bg: linear-gradient(180deg, #fff6d6 0%, #f7dd8c 100%);
   --badge-warn-border: #c9a227;
   --badge-warn-text: #5a4300;
+  /* Hinweisfläche (noticeBox): Warnung bzw. Info */
+  --notice-warn-bg: linear-gradient(180deg, #fffaea 0%, #fff1c4 100%);
+  --notice-warn-border: #d4a72c;
+  --notice-info-bg: linear-gradient(180deg, #f4f8fe 0%, #e3edfb 100%);
+  --notice-info-border: #8fb0dd;
 
   /* Graphen (Ping, Traffic, WLAN-Signal) – liest latencygraph.ts */
   --graph-bar: #3f86e0;
@@ -2279,6 +2284,40 @@ body.compact-sim #app {
   display: flex;
   flex-direction: column;
   gap: calc(2rem / 12);
+  margin-top: var(--sp-2);
+}
+
+/* Hinweisfläche (noticeBox) */
+.notice {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  margin: var(--sp-2) 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--notice-warn-border);
+  border-radius: var(--card-radius);
+  background: var(--notice-warn-bg);
+}
+.notice-info {
+  border-color: var(--notice-info-border);
+  background: var(--notice-info-bg);
+}
+.notice-icon svg {
+  width: calc(26rem / 12);
+  height: calc(26rem / 12);
+}
+.warn-text {
+  color: var(--warn-text);
+}
+.notice-main {
+  flex: 1;
+  min-width: 0;
+}
+.notice-title {
+  font-weight: bold;
+  margin-bottom: calc(2rem / 12);
+}
+.notice-actions {
   margin-top: var(--sp-2);
 }
 

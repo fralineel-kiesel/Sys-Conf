@@ -101,7 +101,9 @@ const mod = (size: number, kind: string | null, soldered = false): MemModule => 
   slot: "x", sizeMb: size, kind, form: null, speed: 4800, configuredSpeed: 3200, manufacturer: { s: "ok", v: "x" }, partNumber: { s: "ok", v: "x" }, soldered,
 });
 eq(slotsText([mod(16384, "DDR4"), mod(0, null)]), "1 von 2 belegt", "Steckplätze");
-eq(slotsText([mod(16384, "LPDDR5", true)]), "1 von 1 belegt (verlötet)", "verlötet");
+eq(slotsText([mod(16384, "LPDDR5", true)]), "fest verbaut, nicht erweiterbar", "verlötet: keine Steckplätze");
+eq(slotsText(Array.from({ length: 8 }, () => mod(4096, "LPDDR5X", true))), "fest verbaut, nicht erweiterbar", "8 Kanäle im Prozessorgehäuse (Core Ultra 200V)");
+eq(slotsText([mod(16384, "LPDDR5", true), mod(0, null)]), "1 von 2 belegt (1 verlötet)", "leerer Eintrag dabei: unklar → Zählung bleibt");
 eq(slotsText([mod(8192, "DDR4", true), mod(8192, "DDR4")]), "2 von 2 belegt (1 verlötet)", "teilweise verlötet");
 eq(slotsText([]), null, "keine Riegel bekannt");
 eq(memoryTypeOf([mod(8192, "DDR4"), mod(0, null)]), "DDR4", "Speichertyp");

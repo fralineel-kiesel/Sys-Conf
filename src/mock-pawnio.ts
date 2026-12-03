@@ -20,6 +20,8 @@ const STATES: PawnioState[] = ["missing", "ready", "admin", "reboot", "error", "
 let state: PawnioState = start === "foreign" ? "ready" : (STATES as string[]).includes(start) ? (start as PawnioState) : "missing";
 let bySysconf = start === "ready" || start === "reboot";
 let cancelled = false;
+/** In dieser Mock-Sitzung installiert (dann gilt die Admin-Regel wie im echten Backend) */
+let installedHere = false;
 
 const MESSAGES: Partial<Record<PawnioState, string>> = {
   admin: "PawnIO ist installiert. Zum Auslesen braucht Sys-Conf Administratorrechte.",
@@ -28,13 +30,19 @@ const MESSAGES: Partial<Record<PawnioState, string>> = {
     "PawnIO ist installiert, aber der Treiber läuft nicht. Oft hilft ein Neustart; sonst blockiert ihn eventuell die Speicher-Integrität (Kernisolierung) oder ein Virenschutz.",
 };
 
-/** Für mock-temps: Zustand des Treibers (wie ihn cpu_temp.rs sehen würde). */
+/** Für mock-temps: Zustand des Treibers (wie ihn cpu_temp.rs sehen würde).
+ *  „admin“ heisst: installiert, aber ohne Adminrechte – mit ?admin=1 ist der Sensor lesbar. */
 export function mockPawnioState(): PawnioState {
+  if (state === "admin" && params.get("admin") === "1") return "ready";
+  // Nach einer Installation im Mock ohne Adminrechte (wie das echte Backend)
+  if (state === "ready" && installedHere && params.get("admin") !== "1") return "admin";
   return state;
 }
 
+
 export async function pawnioStatus(): Promise<PawnioStatus> {
   await delay(80);
+  const state = mockPawnioState();
   const installed = state !== "missing";
   return {
     state,
@@ -83,6 +91,7 @@ export async function pawnioInstall(local: boolean): Promise<PawnioResult> {
   }
   bySysconf = true;
   state = "ready";
+  installedHere = true;
   return { outcome: "done", message: "PawnIO ist installiert." };
 }
 

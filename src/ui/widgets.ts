@@ -14,6 +14,7 @@
 //   progress()      Fortschrittsbalken  ·  bar()/hashBar() kleiner Balken in einer Zeile
 //   badge()         kleines Etikett, adminBadge(), dangerBadge(), win11Badge()
 //   winOnly11()     Funktion als „Nur Windows 11“ ausgrauen
+//   noticeBox()     deutliche Hinweisfläche (Warnfarbe, Icon, Titel, Text, Buttons)
 //   valView()       Wert mit Zustand (Modul Infos): Wert · „nicht verfügbar“ · Badge
 //                   „nicht hinterlegt“ · „nur mit Adminrechten“ + Neustart-Angebot
 import { breakParts, isShortValue } from "../format";
@@ -181,7 +182,9 @@ export function kvRow(label: string, ...values: Child[]): HTMLElement {
     "div",
     { class: "kv-row" },
     h("span", { class: "kv-label", title: label }, label),
-    h("span", { class: "kv-values" }, ...values),
+    // Texte einzeln einpacken: Zwei Strings direkt nebeneinander würden in der Flex-Spalte
+    // sonst zu EINER Zeile verschmelzen („F5 neu ladenIm Modul Netz“).
+    h("span", { class: "kv-values" }, ...values.map((v) => (typeof v === "string" ? h("span", {}, v) : v))),
   );
 }
 
@@ -405,6 +408,27 @@ export function unavailable(why?: string): HTMLElement {
 /** Badge „nicht hinterlegt“: Der Hersteller hat einen Platzhalter eingetragen. */
 export function notSetBadge(raw?: string): HTMLElement {
   return badge(EMPTY_TEXT, "plain", valTip({ s: "empty", raw: raw ?? "" }));
+}
+
+/**
+ * Deutliche Hinweisfläche in der Warnfarbe der App: Icon, fetter Titel, ein, zwei Sätze,
+ * darunter Buttons. Für Dinge, die man nicht übersehen soll (z. B. „Für die CPU-Temperatur
+ * fehlen Adminrechte“). Status steht als Text im Titel – nie nur über die Farbe.
+ */
+export function noticeBox(opts: { title: string; text: Child; icon?: IconName; actions?: Child[]; kind?: "warn" | "info" }): HTMLElement {
+  const kind = opts.kind ?? "warn";
+  return h(
+    "div",
+    { class: `notice notice-${kind}`, role: "note" },
+    h("div", { class: `notice-icon ${kind === "warn" ? "warn-text" : "ic-blue"}` }, icon(opts.icon ?? "shield")),
+    h(
+      "div",
+      { class: "notice-main" },
+      h("div", { class: "notice-title" }, opts.title),
+      h("div", { class: "notice-text" }, opts.text),
+      opts.actions?.length ? h("div", { class: "panel-actions notice-actions" }, ...opts.actions) : null,
+    ),
+  );
 }
 
 /** „nur mit Adminrechten“ + Link „Als Administrator neu starten“. */
