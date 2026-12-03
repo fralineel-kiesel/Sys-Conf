@@ -7,6 +7,7 @@ import * as mock from "./mock";
 import { fetchLatestRelease, type ReleaseCheck } from "./update";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
 import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
+import type { CheckRun, CoolingAvailability, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
 import type {
   ActionId,
   AdapterInfo,
@@ -286,6 +287,29 @@ export const backend = {
   pawnioUninstall: (): Promise<PawnioResult> => (isTauri ? invoke<PawnioResult>("pawnio_uninstall") : mock.pawnioUninstall()),
   /** Offizielle Seite (pawnio.eu) im Browser – feste Adresse im Backend */
   pawnioOpenInfo: (): Promise<void> => (isTauri ? invoke<void>("pawnio_open_info") : mock.pawnioOpenInfo()),
+
+  // --- Modul Checks (Etappe 3, nur lesen) ---
+  /** Liste der Prüfungen (feste Reihenfolge im Backend) */
+  checksJobs: (): Promise<JobInfo[]> => (isTauri ? invoke<JobInfo[]>("checks_jobs") : mock.checksJobs()),
+  /** Eine Prüfung ausführen (eigener Thread + Zeitlimit im Backend). Leer = trifft nicht zu. */
+  checksRun: (id: string): Promise<Finding[]> => (isTauri ? invoke<Finding[]>("checks_run", { id }) : mock.checksRun(id)),
+  /** Windows-Stelle öffnen – nur eine ID aus der festen Liste (checks/open.rs) */
+  checksOpen: (id: string): Promise<void> => (isTauri ? invoke<void>("checks_open", { id }) : mock.checksOpen(id)),
+  /** Letztes Ergebnis DIESES Geräts (gebunden an die MachineGuid, nie das eines anderen PCs) */
+  checksLoadLast: (): Promise<LastResult> => (isTauri ? invoke<LastResult>("checks_load_last") : mock.checksLoadLast()),
+  checksSaveLast: (run: CheckRun): Promise<void> => (isTauri ? invoke<void>("checks_save_last", { run }) : mock.checksSaveLast(run)),
+  /** Nur im Browser-Mock: Prüfung beim Öffnen gleich starten (?checks=running) */
+  checksMockAutostart: (): boolean => (isTauri ? false : mock.checksMockAutostart()),
+
+  // --- Kühlungs-Check (nur auf ausdrücklichen Klick) ---
+  coolingStatus: (): Promise<CoolingAvailability> => (isTauri ? invoke<CoolingAvailability>("cooling_status") : mock.coolingStatus()),
+  coolingStart: (minutes: number): Promise<void> => (isTauri ? invoke<void>("cooling_start", { minutes }) : mock.coolingStart(minutes)),
+  /** Zustand ab Messung `since` – hält den Watchdog im Backend wach (sonst Stopp nach 5 s) */
+  coolingPoll: (since: number): Promise<CoolingState | null> => (isTauri ? invoke<CoolingState | null>("cooling_poll", { since }) : mock.coolingPoll(since)),
+  /** Sofort stoppen: "user" | "hidden" | "closing" */
+  /** Nur im Browser-Mock: Kühlungs-Check beim Öffnen gleich starten (?cooling=running) */
+  coolingMockAutostart: (): boolean => (isTauri ? false : mock.mockCoolingAutostart()),
+  coolingStop: (reason: "user" | "hidden" | "closing"): Promise<void> => (isTauri ? invoke<void>("cooling_stop", { reason }) : mock.coolingStop(reason)),
 
   /** Öffentliche IP über ipify.org – nur auf ausdrücklichen Klick aufrufen! */
   getPublicIp: (): Promise<PublicIp> => (isTauri ? fetchPublicIp() : mock.getPublicIp()),
