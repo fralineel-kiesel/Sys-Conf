@@ -131,6 +131,9 @@ export const OPEN_LABEL: Record<string, string> = {
   msinfo: "Systeminformationen öffnen",
   appsfeatures: "Installierte Apps öffnen",
   backgroundapps: "Hintergrund-Apps öffnen",
+  privacy: "Datenschutzeinstellungen öffnen",
+  language: "Spracheinstellungen öffnen",
+  appinstaller: "App Installer im Store öffnen",
 };
 
 /** Fortschritt „5 von 19“. */

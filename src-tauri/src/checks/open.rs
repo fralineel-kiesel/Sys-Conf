@@ -44,6 +44,11 @@ pub const TARGETS: &[Target] = &[
     // Settings app“; die Seite zeigt je nach Windows-Version nur das passende Ziel.
     Target { id: "appsfeatures", label: "Installierte Apps öffnen", kind: Kind::Uri("ms-settings:appsfeatures") },
     Target { id: "backgroundapps", label: "Hintergrund-Apps öffnen", kind: Kind::Uri("ms-settings:privacy-backgroundapps") },
+    // Einrichten (Etappe 5): URIs laut „Launch the Windows Settings app“; App Installer: Link, den
+    // Microsoft selbst auf der winget-Seite nennt (öffnet den Browser bzw. den Store – nur auf Klick).
+    Target { id: "privacy", label: "Datenschutzeinstellungen öffnen", kind: Kind::Uri("ms-settings:privacy") },
+    Target { id: "language", label: "Spracheinstellungen öffnen", kind: Kind::Uri("ms-settings:regionlanguage") },
+    Target { id: "appinstaller", label: "App Installer im Store öffnen", kind: Kind::Uri("https://apps.microsoft.com/detail/9nblggh4nns1") },
 ];
 
 pub fn target(id: &str) -> Option<&'static Target> {
@@ -133,7 +138,7 @@ mod tests {
             assert!(TARGETS[..i].iter().all(|o| o.id != t.id), "doppelt: {}", t.id);
             assert!(t.label.ends_with(" öffnen"));
             match t.kind {
-                Kind::Uri(u) => assert!(u.starts_with("ms-settings:") || u.starts_with("windowsdefender:"), "{u}"),
+                Kind::Uri(u) => assert!(u.starts_with("ms-settings:") || u.starts_with("windowsdefender:") || u == "https://apps.microsoft.com/detail/9nblggh4nns1", "{u}"),
                 Kind::System32(exe, args) => {
                     assert!(!exe.contains(['\\', '/', ' ']), "{exe}");
                     assert!(!args.contains(['&', '|', '>', '<', '"']), "{args}");

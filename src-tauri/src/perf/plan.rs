@@ -114,6 +114,15 @@ fn check_value(s: &SettingState, v: &PerfValue, origin: Origin) -> Result<Option
         (_, PerfValue::Bool(_)) if s.kind == Kind::Toggle => Ok(None),
         (Origin::User, PerfValue::Num(n)) if s.kind == Kind::Minutes && TIMEOUTS.contains(n) => Ok(None),
         (Origin::Restore, PerfValue::Num(n)) if s.kind == Kind::Minutes && *n <= TIMEOUT_RESTORE_MAX => Ok(None),
+        // Auswahl (Etappe 5): vom Frontend nur angebotene Werte, aus der Sicherung auch bekannte
+        (Origin::User, PerfValue::Num(n)) if s.kind == Kind::Choice => match super::def(&s.id).map(|d| d.store) {
+            Some(super::Store::RegChoice(c)) if c.offered.iter().any(|(x, _)| x == n) => Ok(None),
+            _ => bad("unerlaubter Wert."),
+        },
+        (Origin::Restore, PerfValue::Num(n)) if s.kind == Kind::Choice => match super::def(&s.id).map(|d| d.store) {
+            Some(super::Store::RegChoice(c)) if c.label(*n).is_some() => Ok(None),
+            _ => bad("unerlaubter Wert."),
+        },
         (_, PerfValue::Guid(g)) if s.kind == Kind::Mode && MODES.iter().any(|(m, _)| m == g) => Ok(None),
         (_, PerfValue::Guid(_)) if s.kind == Kind::Scheme => {
             if s.options.iter().any(|o| &o.value == v) {

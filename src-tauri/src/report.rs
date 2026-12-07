@@ -79,6 +79,17 @@ pub fn io_error_text(e: &std::io::Error) -> String {
     }
 }
 
+/// Hauptfenster als Besitzer eines Dialogs (auch für das Modul Einrichten).
+pub fn owner_window_pub(app: &tauri::AppHandle) -> isize {
+    imp::owner_window(app)
+}
+
+/// Nativer Öffnen-Dialog (Preset importieren). Ok(None) = abgebrochen. `filter` im
+/// OPENFILENAMEW-Format („Anzeige\0Muster\0…\0\0“).
+pub fn open_dialog(owner: isize, title: &str, filter: &str) -> Result<Option<PathBuf>, String> {
+    imp::open_dialog(owner, title, filter)
+}
+
 /// Atomar schreiben: erst `<datei>.tmp`, auf die Platte zwingen, dann umbenennen.
 /// Bricht etwas ab, bleibt eine vorhandene Datei heil und keine Temp-Datei zurück.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -172,6 +183,34 @@ mod imp {
         (hr == 0 && !s.is_empty()).then(|| PathBuf::from(s))
     }
 
+    /// Nativer Öffnen-Dialog: Datei muss existieren, nur lesen.
+    pub fn open_dialog(owner: isize, title: &str, filter: &str) -> Result<Option<PathBuf>, String> {
+        use windows_sys::Win32::UI::Controls::Dialogs::{
+            CommDlgExtendedError, GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+        };
+        let filter: Vec<u16> = filter.encode_utf16().collect();
+        let mut file = vec![0u16; 1024];
+        let title = wide(title);
+        // SAFETY: reines C-Struct; alle nicht gesetzten Felder sind 0/null (erlaubt).
+        let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
+        ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
+        ofn.hwndOwner = owner as *mut core::ffi::c_void;
+        ofn.lpstrFilter = filter.as_ptr();
+        ofn.nFilterIndex = 1;
+        ofn.lpstrFile = file.as_mut_ptr();
+        ofn.nMaxFile = file.len() as u32;
+        ofn.lpstrTitle = title.as_ptr();
+        ofn.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+        // SAFETY: alle Zeiger leben bis nach dem Aufruf; file hat nMaxFile Zeichen Platz.
+        if unsafe { GetOpenFileNameW(&mut ofn) } == 0 {
+            // SAFETY: einfacher Aufruf. 0 = Benutzer hat abgebrochen.
+            let code = unsafe { CommDlgExtendedError() };
+            return if code == 0 { Ok(None) } else { Err(format!("Der Öffnen-Dialog konnte nicht geöffnet werden (Fehler {code}).")) };
+        }
+        let path = from_wide(&file);
+        Ok((!path.is_empty()).then(|| PathBuf::from(path)))
+    }
+
     /// Nativer Speichern-Dialog. Ok(None) = abgebrochen.
     pub fn save_dialog(owner: isize, dir: Option<PathBuf>, name: &str, ext: &str) -> Result<Option<PathBuf>, String> {
         use windows_sys::Win32::UI::Controls::Dialogs::{
@@ -222,6 +261,9 @@ mod imp {
     }
     pub fn save_dialog(_owner: isize, _dir: Option<PathBuf>, _name: &str, _ext: &str) -> Result<Option<PathBuf>, String> {
         Err("Speichern gibt es nur unter Windows.".into())
+    }
+    pub fn open_dialog(_owner: isize, _title: &str, _filter: &str) -> Result<Option<PathBuf>, String> {
+        Err("Öffnen gibt es nur unter Windows.".into())
     }
 }
 
