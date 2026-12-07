@@ -10,6 +10,7 @@ import { groupBody } from "./checks";
 import { findingRow } from "./checks/finding";
 import { COOLING_INTRO, COOLING_SHORT_HINT, coolingBlocked, coolingLive, coolingResultView, coolingStartSheet } from "./checks/cooling";
 import type { Val } from "../infotypes";
+import { perfGallery } from "./power/gallery";
 import { h } from "../ui/dom";
 import { sensorView } from "./temps/sensor";
 import { ataTable, smartContent } from "./infos/smart";
@@ -393,6 +394,7 @@ export function createGallery(): HTMLElement {
           coolingStartSheet(1, true, () => status("Galerie: würde starten"), () => status("Galerie: abgebrochen")),
         ),
       ),
+      ...perfGallery(section),
       section("ICONS (EIGENE STRICH-SVGS)", h("div", { class: "gallery-row gallery-icons" }, ...ICONS.map((n) => h("span", { title: n }, icon(n, "dark"))))),
     ),
   );

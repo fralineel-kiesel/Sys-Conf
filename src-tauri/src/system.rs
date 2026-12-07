@@ -22,7 +22,7 @@ pub fn is_admin() -> bool {
 
 /// Ansichten, auf denen die neu gestartete App landen darf (`--view=<id>`).
 /// Feste Liste: Das Frontend wählt nur eine ID, das Backend baut das Argument.
-pub const START_VIEWS: &[&str] = &["overview", "infos", "temps", "net", "checks", "settings"];
+pub const START_VIEWS: &[&str] = &["overview", "infos", "temps", "net", "checks", "power", "settings"];
 
 /// Prüft eine gewünschte Start-Ansicht gegen die feste Liste.
 pub fn check_view(view: &str) -> Option<&'static str> {
@@ -142,6 +142,7 @@ mod tests {
         assert_eq!(view_from_args(args(&["--view=../../x"])), None);
         assert_eq!(view_from_args(args(&["--view=temps --evil"])), None);
         assert_eq!(view_from_args(args(&["--view"])), None);
-        assert_eq!(check_view("power"), None, "nicht gebaute Module nicht");
+        assert_eq!(check_view("power"), Some("power"));
+        assert_eq!(check_view("setup"), None, "nicht gebaute Module nicht");
     }
 }

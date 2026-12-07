@@ -13,12 +13,12 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 ## Module und Etappenplan
 | Modul | Inhalt | Etappe |
 |---|---|---|
-| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), 1 (System/Speicher/Akku), 2 (Temperaturen), 3 (Letzte Checks) – wird laufend ergänzt |
+| Übersicht | Dashboard mit den wichtigsten Infos aus allen Modulen | 0 (Gerüst), 1 (System/Speicher/Akku), 2 (Temperaturen), 3 (Letzte Checks), 4 (Leistung) – wird laufend ergänzt |
 | Netz | alle Funktionen von Net-Conf | **0 (fertig)** |
 | Infos | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **1 (fertig)** |
 | Temps | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD; SMART-Details in Infos | **2 (fertig)** |
 | Checks | Diagnose mit Ampel, Erklärung und „Was tun“, Kühlungs-Check | **3 (fertig)** |
-| Leistung | Leistungsprofile mit Snapshot und Rückgängig | 4 |
+| Leistung | Modi, Energie, visuelle Effekte, Autostart, Windows-Extras – mit Snapshot und Rückgängig | **4 (fertig)** |
 | Windows einrichten | Debloat, Einstellungen, Software über winget, Presets | 5 |
 
 - **Pro Etappe nur das Modul der Etappe bauen** – keine Funktionen späterer Etappen vorziehen.
@@ -56,7 +56,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     „nicht verfügbar“, Abschnittsauswahl, Datenschutz), **Temps** (`temps.test.ts`: Schwellen Rust ↔ TS gleich,
     Takt/Fälligkeit, Verlauf/Sparkline, SMART-Texte, Berichtsabschnitt, PawnIO-Texte/-Zustände),
     **Checks** (`checks.test.ts`: Zusammenfassung/Zählregel Windows 11, Sortieren/Einklappen, Übersicht, Bericht „Prüfungen“,
-    Öffnen-IDs/Gruppen/Schwellen/Kühlungs-Phasen TS ↔ Rust gleich, „ss“ statt „ß“).
+    Öffnen-IDs/Gruppen/Schwellen/Kühlungs-Phasen TS ↔ Rust gleich, „ss“ statt „ß“),
+    **Leistung** (`perf.test.ts`: Zeilen/uiGroup, Vormerken, Modus vormerken, Verlauf/Ergebnis-Texte, Bericht „Leistung &
+    Einstellungen“ ohne Argumente, Zeitlimits/Effekt-Tabellen Mock ↔ Rust gleich, „ss“ statt „ß“).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
   - `cd src-tauri && cargo test` – Rust-Tests (u. a. `paths` portabel ja/nein, `winver`, `webview2`, Validierung,
     Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs; Etappe 1:
@@ -65,7 +67,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     NVMe-/ATA-SMART-Parser, GPU-Helfer, SHA-256, PawnIO-URL-Allowlist/Weiterleitungen/Exit-Codes/Zustände/
     Deinstallations-Befehl, CPU-Formeln Intel/AMD, CPUID, Tctl-Versatz, Prüfsummen der eingebetteten Module;
     Etappe 3: alle Schwellen inkl. Grenzen, Supporttabelle, Update-Filter (CBS), Absturz-Zusammenfassung, Win-11-CPU-Zuordnung,
-    gerätegebundenes Ergebnis, unbekannte Öffnen-IDs, Zeitlimit/Panik eines Jobs, Kühlungs-Bewertung und Abbruchbedingungen).
+    gerätegebundenes Ergebnis, unbekannte Öffnen-IDs, Zeitlimit/Panik eines Jobs, Kühlungs-Bewertung und Abbruchbedingungen;
+    Etappe 4: Whitelist (IDs, erlaubte Orte), Planer (nichts zu tun, Richtlinie, Admin, fehlende Funktion, unerlaubte Werte),
+    Modus-Tabellen und -Erkennung, Snapshot hin/zurück inkl. „nicht gesetzt“, kaputte/zu neue Datei, Gerätebindung,
+    Verlauf max. 10, Abweichungen, Snapshot nicht schreibbar → keine Änderung, Zurücklesen, Abbrechen, StartupApproved-Kodierung).
     Unter Linux braucht das `libwebkit2gtk-4.1-dev` und `libayatana-appindicator3-dev`.
     `cargo test -- --ignored` macht echte DNS-Abfragen (braucht Netz).
   - `cd src-tauri && cargo clippy --target x86_64-pc-windows-msvc` – **typprüft den Windows-Code**
@@ -85,6 +90,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   Checks: `?checks=none|healthy|mixed|bad|noadmin|running` (Standard mixed; running = startet beim Öffnen) ·
   `?cooling=idle|running|good|warm|limit|blocked` (running braucht `?pawnio=ready&admin=1`) · `?win11=ready|no|unknown` ·
   `?ac=0` (Gerät auf Akku → Warnung im Start-Dialog des Kühlungs-Checks).
+  Leistung: `?perf=win11|win10|custom|policy|history|partial|fail|drift` (Standard win11; win10 = kein Energiemodus →
+  Plan-Rückfall; partial = Anwenden mit Teilerfolg; fail = Snapshot nicht schreibbar) · `?autostart=many|none|broken` ·
+  `?extras=win10|win11`. Der Mock schreibt nichts, er verändert nur einen Speicher im Frontend.
   WLAN-Mock: Passwort mit „falsch“ = falsches Passwort, Netz „Hotspot-Handy“ = Zeitüberschreitung.
   Kompaktmodus im Browser = Kasten 380×260 (`body.compact-sim`).
 - Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert), Mindestfenster 900×600.
@@ -133,6 +141,17 @@ src-tauri/src/
   checks/open.rs      feste Liste der Öffnen-Ziele (ms-settings:, windowsdefender:, System32-Programme)
   checks/store.rs     letztes Ergebnis pro Gerät (Hash der MachineGuid) in config.json, strenge Prüfung
   checks/fmt.rs       de-CH-Zahlen/Daten für Backend-Texte
+  -- Modul Leistung (Etappe 4, SCHREIBT – nur über die Whitelist) --
+  perf/mod.rs         Typen (PerfValue inkl. Unset), Def/Store (Whitelist-Eintrag), build_state, read_all, Befehle
+  perf/power.rs       Whitelist Energie: Plan, Energiemodus (dynamisch, Win 11), Zeitlimits, Schnellstart; GUIDs, TIMEOUTS
+  perf/visual.rs      Whitelist Effekte (SPI-Konstanten, SpiStyle je Doku), Transparenz, Tabellen REDUCED/STANDARD
+  perf/extras.rs      Whitelist Windows-Extras (nur Belegtes)
+  perf/startup.rs     Autostart lesen (Run, Startordner), StartupApproved-Kodierung (rein, getestet), schalten
+  perf/modes.rs       Modi (feste Zielwerte), Erkennung „Aktuell: …“ (rein, getestet)
+  perf/plan.rs        Planer: Ist + Wunsch → Schritte (rein, getestet), Beschriftung für den Verlauf
+  perf/snapshot.rs    perf-history.json: Format, Gerätebindung (MachineGuid + SID), atomar + zurücklesen, Abweichungen
+  perf/store.rs       dünne Windows-Schicht: lesen/schreiben je Store, Richtlinien erkennen (nur lesen)
+  perf/exec.rs        EINZIGER Schreibweg: Snapshot zuerst, Schritte mit Zurücklesen, Abbrechen, gespeicherter Plan
 src-tauri/pawnio-modules/  IntelMSR.bin, AMDFamily17.bin (signiert, unverändert, LGPL-2.1) + COPYING + README
 src/
   main.ts      Fenster-Gerüst: Chrome, Seitenleiste, Module, Verlauf (Zurück/Vorwärts), Tasten, Kompaktmodus
@@ -164,6 +183,10 @@ src/
   checktypes.ts / checksutil.ts (rein + getestet: Zählen, Sortieren, Öffnen-Texte, Berichtsabschnitt „Prüfungen“) /
   checkstore.ts (Läufer: PARALLEL_JOBS, Fortschritt, Abbrechen, letztes Ergebnis) · views/checks.ts (Modul Checks) +
   views/checks/finding.ts (Befund-Zeile) + views/checks/cooling.ts (Kühlungs-Check) · mock-checks.ts
+  perftypes.ts / perfutil.ts (rein + getestet: Zeilen, Vormerken, Texte, Bericht „Leistung & Einstellungen“) /
+  perfstore.ts (Zustand + Vormerkung) · views/power.ts (Modul Leistung) + views/power/parts.ts (Zeile, Modus, Leiste,
+  Abweichung) + views/power/startup.ts (Autostart-Tabelle) + views/power/sheet.ts (Vorschau, Anwenden, Ergebnis, Verlauf)
+  + views/power/gallery.ts · mock-perf.ts
 docs/design/uebersicht-mockup.html   freigegebene Design-Vorlage (massgebend)
 assets/logo.svg                      Logo-Quelle (Platzhalter), Icons daraus erzeugen
 ```
@@ -281,7 +304,9 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Etappe 1/2 werden wiederverwendet (Akku/RAM = `infoutil.ts`, Temperaturen = `temps.rs`, SMART = `smart::worst_mark`, eine Quelle
   für Infos und Checks). Spätere Etappen nutzen dieselben.
 - **Supporttabelle der Windows-Versionen** steht in `checks/windows.rs` (`WIN11_RELEASES`, `WIN10_*`, `TABLE_AS_OF`) und
-  **muss nachgeführt werden** (neue Releases, Enddaten; Quelle: Microsoft Lifecycle / Windows-Release-Information).
+  **muss nachgeführt werden** (neue Releases, Enddaten). **Massgebend ist die Release-Health-Tabelle** „Windows 11 release
+  information“ (Lifecycle-Seiten nennen dieselben Daten teils einen Tag später). Nur Versionen, die dort stehen; „End of
+  updates“ ohne Datum = `End::Ended`. Enterprise/Education/Enterprise multi-session nie mit dem Home/Pro-Datum prüfen.
   LTSC und unbekannte/neuere Builds gelten nie als abgelaufen → „nicht prüfbar“.
 - **Letztes Ergebnis gebunden an das Gerät:** `checks/store.rs`, Schlüssel = gekürzter SHA-256 der MachineGuid (nie die Guid,
   nie Seriennummern), höchstens 8 Geräte in config.json (`checksLast`, setzt nur das Backend). Nie das Ergebnis eines anderen PCs zeigen.
@@ -298,7 +323,45 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
      das Log-Bit wird ignoriert. Nie schreiben.
   6. Vom Benutzer abgebrochene Läufe werden nicht bewertet und nicht gespeichert.
 
-## Leistung
+## Modul Leistung (Etappe 4) – das erste Modul, das etwas verändert
+### Sicherheitsregeln fürs Schreiben (verbindlich, für alle Module, die etwas ändern)
+1. **Nichts ohne Klick.** Kein Anwenden beim Start, beim Beenden, beim Öffnen einer Seite oder aus dem Hintergrund. Kein Timer, kein Dienst, kein „Wächter“, der Einstellungen zurückschreibt.
+2. **Whitelist im Backend.** Jede veränderbare Einstellung ist ein fester Eintrag (ID → Schlüssel/API, Wertart, erlaubte Werte, Adminpflicht, Windows-Versionen). Das Frontend schickt **nur IDs und erlaubte Werte**. Es gibt **keinen** Befehl „schreibe beliebigen Registrywert“, keinen Pfad, keinen Befehlstext vom Frontend.
+3. **Erlaubte Orte:** HKCU (Einstellungen des Benutzers, StartupApproved), die `powrprof`-API, `SystemParametersInfoW` und genau **zwei** HKLM-Ziele: Schnellstart und HKLM-StartupApproved, beide nur mit Adminrechten. Sonst nichts. Keine Dienste, keine Prozesse beenden, keine Dateien löschen, keine Geplanten Aufgaben, kein Zugriff auf `HKLM\SOFTWARE\Policies`, ausser lesend zur Erkennung von Richtlinien.
+4. **Snapshot zuerst, immer** (Ziel 7). Kann er nicht geschrieben werden, wird nicht geändert.
+5. **Zurücklesen nach jedem Schreiben.** Stimmt der Wert nicht, gilt die Einstellung als „nicht angewendet“ mit Grund (z. B. Richtlinie oder Windows-Schutz), nicht als Erfolg.
+6. **Richtlinien haben Vorrang:** Erkennbar durch Richtlinie gesetzte Einstellungen sind gesperrt, Sys-Conf versucht nicht, sie zu umgehen.
+7. **Kein PowerShell, kein `powercfg.exe`, kein `reg.exe` zum Schreiben.** Nur native APIs. Muss ausnahmsweise etwas anderes her, lass die Einstellung weg und nenne sie im PR.
+8. **Kein Neustart von `explorer.exe`, keine erzwungene Abmeldung, kein Neustart.** Wirkt etwas erst später, sagt das Sheet es.
+9. **Jede Schreiboperation ist abbrechbar zwischen zwei Einstellungen** und die App darf dabei jederzeit beendet werden: Weil der Snapshot schon liegt, ist der Zustand immer wiederherstellbar. Das ist ein Testpunkt für mich.
+10. **Adminpflicht ist pro Einstellung** (Metadatum der Whitelist). Ohne Adminrechte wird übersprungen und erklärt, nie abgestürzt.
+11. **Berichte ändern nie etwas.** Der Bericht-Export liest nur.
+
+### Umsetzung
+- **Die Whitelist ist die einzige Schreibstelle:** `power::DEFS`, `visual::DEFS`, `extras::DEFS` (feste Einträge) und
+  Autostart-Einträge aus der aktuellen Liste (`startup.rs`, nur StartupApproved). Geschrieben wird ausschliesslich über
+  `perf/exec.rs` (Plan-ID vom Frontend → gespeicherter Plan → Snapshot → Schritte). Test `nur_erlaubte_orte` prüft Regel 3.
+- **Ein Schreibweg für alles:** Modi und Einzelschalter merken im Frontend nur vor (`perfstore.ts`). [Anwenden …] → `perf_plan`
+  (reine Funktion `plan::plan_steps`) → Sheet zeigt genau diese Schritte → `perf_apply(planId)` führt genau sie aus.
+  Vor jedem Schritt: abgebrochen? Wert seit der Vorschau verändert? Danach zurücklesen. Rückgängig/Verlauf = derselbe Weg
+  (`restore: <snapshotId>`), ein Wiederherstellen legt selbst wieder einen Snapshot an.
+- **Snapshots:** `perf-history.json` im Datenordner (portabel `Sys-Conf-Daten`, sonst `%APPDATA%\Sys-Conf`), versioniert
+  (`format`), atomar + zurückgelesen; kaputt → `.bak` + leerer Verlauf, zu neu → nie überschreiben (dann kein Anwenden).
+  Gesichert werden **alle** verwalteten Einstellungen inkl. „nicht gesetzt“ (`Unset` → Rückgängig löscht wieder).
+  Gebunden an Gerät **und** Windows-Benutzer (gekürzter SHA-256 aus MachineGuid + SID, nie Klartext), höchstens 10 pro
+  Gerät/Benutzer. Fremde Snapshots (USB-Stick) werden ausgeblendet, nur ihre Anzahl genannt, nie wiederherstellbar.
+- **`VisualFXSetting` ist nur zur Anzeige** (Raymond Chen, oldnewthing 20140123-00): umschreiben bewirkt nichts. Effekte nur über
+  `SystemParametersInfoW` (Werteübergabe je Konstante laut Doku: `SpiStyle`), `SPIF_UPDATEINIFILE` + eigenes
+  `WM_SETTINGCHANGE` mit `SendMessageTimeoutW(SMTO_ABORTIFHUNG)`. `UserPreferencesMask` nie von Hand. ClearType nur anzeigen.
+- **Modi** (`modes.rs`): feste Zielwerte nur für Energiemodus + Effekte + Transparenz; Erkennung „Aktuell“ nur, wenn alle
+  vergleichbaren Zielwerte passen und genau ein Modus passt. Ohne Energiemodus (Win 10) → vorhandener Plan als Rückfall.
+- **StartupApproved:** 12 Bytes, erstes DWORD 2/6 = an, 3/7 = aus (Bit 0), danach FILETIME; anderes Format = „unklar“, nie anfassen.
+  Beim Schalten ändern sich nur Statusbit und Zeitstempel. Geschützt: `SecurityHealth` (HKLM) und der eigene Eintrag „Sys-Conf“.
+- **Nur Belegtes einbauen:** Was sich nicht aus Microsoft-Doku oder mehreren starken Quellen belegen lässt, kommt nicht in die
+  Whitelist (Liste „weggelassen“ in den Modul-Kommentaren und im PR).
+- Öffnen-Ziele `appsfeatures`/`backgroundapps` (Hintergrund-Apps) und `taskmgr` aus `checks/open.rs`.
+
+## Leistung (Laufzeit)
 - **Nichts im Hintergrund messen, wenn die Seite nicht offen ist.** Seiten mit Timern bekommen `activate()/deactivate()`
   (Module über `lifecycle` in `main.ts`, Netz-Bereiche über `lifecycle` in `views/net.ts`, Kompaktansicht eigens).
   Timer als `setTimeout`-Kette mit Generationszähler.
@@ -326,7 +389,8 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - Im portablen Modus **kein Autostart** (Backend lehnt ab, UI zeigt Hinweis).
 - Berichte: Standardordner im portablen Modus `Sys-Conf-Daten\Berichte` (wird bei Bedarf angelegt), sonst „Dokumente“.
 - Daten, die mitreisen sollen, gehören in config.json (über `config.rs`, streng prüfen) oder localStorage – nie
-  irgendwo sonst ins Profil schreiben.
+  irgendwo sonst ins Profil schreiben. Einzige Ausnahme: der Verlauf des Moduls Leistung (`perf-history.json`, eigene
+  Datei im selben Datenordner, siehe `perf/snapshot.rs`).
 - Release: `Sys-Conf_<version>_portable.zip` mit `sys-conf.exe` + leerem `Sys-Conf-Daten`.
 
 ## Daten und Einstellungen
@@ -343,7 +407,8 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Alt+←/→ Verlauf · Strg +/−/0 Schrift. F1–F10 lösen nie WebView-Funktionen aus (preventDefault).
 - **F-Tasten gehören dem offenen Modul:** im Netz F1 Adapter, F2 Aktionen, F3 Tests, F4 Tabellen, F6 LAN, F7 WLAN,
   F8 Traffic, F9 Werkzeuge (nochmal = nächster Unter-Reiter). Infos: F1 System, F2 Hardware, F3 Laufwerke, F4 Akku,
-  F6 Software. Temps: F5 misst sofort neu (keine Reiter). Checks: F5 = „Prüfung starten“ (ausdrücklicher Tastendruck). Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
+  F6 Software. Temps: F5 misst sofort neu (keine Reiter). Checks: F5 = „Prüfung starten“ (ausdrücklicher Tastendruck).
+  Leistung: F5 liest den Zustand neu (ändert nie etwas); Palette „Modus … vormerken“ merkt nur vor, wendet nie an. Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
 - Registry (`src/registry.ts`): `registerCommand({ id, title, category, hint?, keywords?, param?, visible?, run })`,
   Kategorien `SEITE AKTION TEST TOOL EINSTELLUNG`. **Jede Seite meldet ihre Befehle selbst an.**
   `run` ruft dieselbe Funktion wie der Button (mit Admin-Hinweis und Bestätigung); die Palette schliesst sich vor `run`.

@@ -21,6 +21,8 @@ import { adminBadge, copyable, kvRow, linkButton, notSetBadge, pageHead, panel, 
 import { errorText } from "../api";
 import { temps } from "../tempstore";
 import { checks } from "../checkstore";
+import { perf } from "../perfstore";
+import { currentModeText, powerSummary, startupSummary } from "../perfutil";
 import { fmtRunTime, overallStatus, STATUS_LABEL, statusKind, summarize, summaryText, topFindings } from "../checksutil";
 import { CPU_ADMIN_SHORT, CPU_ADMIN_TEXT, CPU_DRIVER_TEXT, fmtTemp, levelKind, levelLabel } from "../tempsutil";
 import type { TempReading, TempsSnapshot } from "../temptypes";
@@ -69,6 +71,7 @@ export function createOverview(onReport?: () => void): OverviewView {
 
   const tempCard = panel("TEMPERATUREN", { cls: "kv-split" });
   const checksCard = panel("LETZTE CHECKS", { cls: "chk-ov" });
+  const perfCard = panel("LEISTUNG", { cls: "kv-split" });
   const grid = h(
     "div",
     { class: "dash-grid" },
@@ -78,6 +81,7 @@ export function createOverview(onReport?: () => void): OverviewView {
     storageCard.el,
     batteryCard.el,
     checksCard.el,
+    perfCard.el,
   );
   // Ohne Akku entfällt die Karte – das Raster ordnet sich neu
   batteryCard.el.hidden = true;
@@ -334,6 +338,23 @@ export function createOverview(onReport?: () => void): OverviewView {
   checks.onChange(renderChecks);
   renderChecks();
 
+  // --- Leistung (nur lesen: Modus, Energie, Autostart, letzte Änderung) ----------------------
+  const renderPerf = () => {
+    replaceChildren(perfCard.right, linkButton("Details →", () => nav.show("power"), "Im Modul Leistung öffnen"));
+    const st = perf.state();
+    if (!st) return replaceChildren(perfCard.body, h("span", { class: "dim" }, perf.error() ? "nicht verfügbar" : "lädt …"));
+    const last = st.history.entries[0];
+    replaceChildren(
+      perfCard.body,
+      kvRow("Modus", currentModeText(st)),
+      kvRow("Energie", powerSummary(st)),
+      kvRow("Autostart", startupSummary(st.startup)),
+      kvRow("Zuletzt", last ? h("span", { title: `Letzte Änderung durch Sys-Conf: ${last.label}` }, last.label) : h("span", { class: "dim" }, "keine Änderung")),
+    );
+  };
+  perf.onChange(renderPerf);
+  renderPerf();
+
   onStateChange(() => {
     renderHead();
     renderNet();
@@ -368,6 +389,7 @@ export function createOverview(onReport?: () => void): OverviewView {
     if (force && info.get("health")) info.load("health", true).catch(quiet);
     loadTemps();
     void checks.load();
+    void perf.load(force);
   };
 
   return {

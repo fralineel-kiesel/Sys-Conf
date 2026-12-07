@@ -45,28 +45,47 @@ pub const CRASH_CLUSTER_SECS: i64 = 15 * 60;
 // Support-Tabelle
 // ---------------------------------------------------------------------------
 
-/// Stand der Tabelle. Quelle: Microsoft „Windows 11 release information“ und die Lifecycle-
-/// Seiten der einzelnen Versionen. Neue Versionen hier nachtragen (Build, Name, Enddaten)!
+/// Stand der Tabelle. Quelle (massgebend): Microsoft „Windows 11 release information“
+/// (learn.microsoft.com/windows/release-health/windows11-release-information), Tabelle
+/// „Windows 11 current versions by servicing option“, Stand 19.11.2026.
+///
+/// Hinweis: Die Lifecycle-Seiten von Microsoft nennen dieselben Enddaten teils einen Tag später
+/// (Umrechnung der Zeitzone). Massgebend ist die Release-Health-Tabelle oben.
+///
+/// Es kommen nur Versionen hinein, die auf dieser Microsoft-Seite stehen. Ein Build, der hier
+/// fehlt (21H2, Insider, neuere Versionen), bleibt „nicht prüfbar“ – nie „abgelaufen“ geraten.
+/// Neue Versionen hier nachtragen (Build, Name, Enddaten)!
 pub const TABLE_AS_OF: &str = "Dezember 2026";
+
+/// Supportende einer Edition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    /// Letzter Tag mit Updates (Jahr, Monat, Tag)
+    Date(i64, u32, u32),
+    /// Microsoft führt die Version nur noch mit „End of updates“, ohne Datum.
+    Ended,
+}
 
 pub struct Release {
     pub build: u32,
     pub name: &'static str,
-    /// Supportende Home/Pro/Pro Education/Pro for Workstations (Jahr, Monat, Tag)
-    pub consumer_end: (i64, u32, u32),
-    /// Supportende Enterprise/Education/IoT Enterprise
-    pub enterprise_end: (i64, u32, u32),
+    /// Home/Pro/Pro Education/Pro for Workstations
+    pub consumer_end: End,
+    /// Enterprise/Education/IoT Enterprise/Enterprise multi-session
+    pub enterprise_end: End,
 }
 
 pub const WIN11_RELEASES: &[Release] = &[
-    Release { build: 22000, name: "21H2", consumer_end: (2023, 10, 10), enterprise_end: (2024, 10, 8) },
-    Release { build: 22621, name: "22H2", consumer_end: (2024, 10, 8), enterprise_end: (2025, 10, 14) },
-    Release { build: 22631, name: "23H2", consumer_end: (2025, 11, 11), enterprise_end: (2026, 11, 10) },
-    Release { build: 26100, name: "24H2", consumer_end: (2026, 10, 13), enterprise_end: (2027, 10, 12) },
-    Release { build: 26200, name: "25H2", consumer_end: (2027, 10, 12), enterprise_end: (2028, 10, 10) },
-    Release { build: 26300, name: "26H2", consumer_end: (2028, 10, 10), enterprise_end: (2029, 10, 9) },
-    // 26H1: nur auf neuen Geräten vorinstalliert (kein Update von 24H2/25H2)
-    Release { build: 28000, name: "26H1", consumer_end: (2028, 3, 14), enterprise_end: (2029, 3, 13) },
+    // 22H2 und 23H2: auf der Microsoft-Seite nur noch „End of updates“ (ohne Datum)
+    Release { build: 22621, name: "22H2", consumer_end: End::Ended, enterprise_end: End::Ended },
+    Release { build: 22631, name: "23H2", consumer_end: End::Ended, enterprise_end: End::Ended },
+    // 24H2 Home/Pro: „End of updates“, letzter Tag laut Microsoft 13.10.2026
+    Release { build: 26100, name: "24H2", consumer_end: End::Date(2026, 10, 13), enterprise_end: End::Date(2027, 10, 12) },
+    Release { build: 26200, name: "25H2", consumer_end: End::Date(2027, 10, 12), enterprise_end: End::Date(2028, 10, 10) },
+    Release { build: 26300, name: "26H2", consumer_end: End::Date(2028, 10, 10), enterprise_end: End::Date(2029, 10, 9) },
+    // 26H1: nur für neue Geräte ab Anfang 2026 (kein In-Place-Update von 24H2/25H2);
+    // steht so in der Microsoft-Tabelle (verfügbar 10.02.2026).
+    Release { build: 28000, name: "26H1", consumer_end: End::Date(2028, 3, 14), enterprise_end: End::Date(2029, 3, 13) },
 ];
 
 /// Windows 10 22H2: Supportende für alle Editionen ausser LTSC.
@@ -90,7 +109,8 @@ pub fn edition_class(label: &str) -> EditionClass {
     }
     match label {
         "Home" | "Pro" | "Pro for Workstations" | "Pro Education" => EditionClass::Consumer,
-        "Enterprise" | "Education" | "IoT Enterprise" => EditionClass::Enterprise,
+        // Spalte „Enterprise/Education/IoT Enterprise/Enterprise multi-session“ bei Microsoft
+        "Enterprise" | "Education" | "IoT Enterprise" | "Enterprise multi-session" => EditionClass::Enterprise,
         _ => EditionClass::Unknown,
     }
 }
@@ -108,11 +128,13 @@ pub fn eval_win11_support(build: u32, edition: &str, today: i64) -> Finding {
         return Finding::unknown(id, G, title, format!("{edition} hat einen eigenen, längeren Lebenszyklus – Sys-Conf bewertet ihn bewusst nicht."));
     }
     let Some(rel) = WIN11_RELEASES.iter().find(|r| r.build == build) else {
+        let min = WIN11_RELEASES.iter().map(|r| r.build).min().unwrap_or(0);
+        let guess = if build < min { "älter als alle Versionen darin" } else { "vermutlich neuer" };
         return Finding::unknown(
             id,
             G,
             title,
-            format!("Build {build} steht nicht in der Tabelle von Sys-Conf (Stand {TABLE_AS_OF}) – vermutlich neuer. Supportende bitte bei Microsoft nachsehen."),
+            format!("Build {build} steht nicht in der Tabelle von Sys-Conf (Stand {TABLE_AS_OF}) – {guess}. Supportende bitte bei Microsoft nachsehen."),
         );
     };
     let end = match class {
@@ -122,9 +144,21 @@ pub fn eval_win11_support(build: u32, edition: &str, today: i64) -> Finding {
             return Finding::unknown(id, G, title, format!("Für die Edition „{edition}“ kennt Sys-Conf das Supportende nicht."));
         }
     };
+    let name = format!("Windows 11 {} ({edition})", rel.name);
+    let end = match end {
+        End::Date(y, m, d) => (y, m, d),
+        End::Ended => {
+            return Finding::new(id, G, title, Status::Problem, format!("{name} – Support beendet"), "Diese Version bekommt laut Microsoft keine Sicherheitsupdates mehr.")
+                .steps(&[
+                    "Windows Update öffnen und das Funktionsupdate auf die aktuelle Version installieren.",
+                    "Erscheint kein Angebot: Gerät auf Kompatibilität prüfen (lassen).",
+                    super::IT_HINT,
+                ])
+                .open("windowsupdate");
+        }
+    };
     let left = days(end) - today;
     let end_txt = fmt::date_days(days(end));
-    let name = format!("Windows 11 {} ({edition})", rel.name);
     if left < 0 {
         Finding::new(id, G, title, Status::Problem, format!("{name} – Support endete am {end_txt}"), "Diese Version bekommt keine Sicherheitsupdates mehr.")
             .steps(&[
@@ -771,14 +805,21 @@ mod tests {
         assert_eq!(edition_class("Education"), EditionClass::Enterprise);
         assert_eq!(edition_class("Enterprise LTSC"), EditionClass::Ltsc);
         assert_eq!(edition_class("IoT Enterprise LTSC"), EditionClass::Ltsc);
-        assert_eq!(edition_class("ServerRdsh"), EditionClass::Unknown);
+        assert_eq!(edition_class("Enterprise multi-session"), EditionClass::Enterprise);
+        assert_eq!(edition_class("ServerRdsh"), EditionClass::Unknown, "Rohwert ohne Übersetzung");
+        assert_eq!(edition_class("SE"), EditionClass::Unknown);
     }
 
     #[test]
     fn tabelle_sauber() {
         for (i, r) in WIN11_RELEASES.iter().enumerate() {
             assert!(WIN11_RELEASES[..i].iter().all(|o| o.build != r.build));
-            assert!(days(r.enterprise_end) > days(r.consumer_end), "{}: Enterprise länger", r.name);
+            match (r.consumer_end, r.enterprise_end) {
+                (End::Date(a, b, c), End::Date(x, y, z)) => assert!(days((x, y, z)) > days((a, b, c)), "{}: Enterprise länger", r.name),
+                // Enterprise schon abgelaufen, Home/Pro noch nicht – unmöglich
+                (End::Date(..), End::Ended) => panic!("{}: Enterprise endet nie vor Home/Pro", r.name),
+                _ => {}
+            }
         }
     }
 
@@ -790,15 +831,31 @@ mod tests {
         assert_eq!(s(26100, "Pro", day(2026, 10, 13)), Status::Hint, "am letzten Tag noch nicht abgelaufen");
         assert_eq!(s(26100, "Pro", day(2026, 10, 13) - 89), Status::Hint);
         assert_eq!(s(26100, "Pro", day(2026, 10, 13) - 90), Status::Good, "genau 90 Tage vorher noch gut");
-        // Enterprise gleiche Version: bis 12.10.2027
-        assert_eq!(s(26100, "Enterprise", day(2026, 12, 3)), Status::Good);
+        // Enterprise/Education gleiche Version: bis 12.10.2027 – nie mit dem Home/Pro-Datum prüfen
+        assert_eq!(s(26100, "Enterprise", day(2026, 12, 7)), Status::Good);
+        assert_eq!(s(26100, "Education", day(2026, 12, 7)), Status::Good);
+        assert_eq!(s(26100, "Enterprise multi-session", day(2026, 12, 7)), Status::Good);
+        assert!(eval_win11_support(26100, "Education", day(2026, 12, 7)).value.contains("12.10.2027"));
         assert_eq!(s(26100, "Education", day(2027, 10, 13)), Status::Problem);
-        // 23H2 Home seit 11.11.2025 abgelaufen
-        assert!(eval_win11_support(22631, "Home", day(2026, 12, 3)).value.contains("11.11.2025"));
-        // 25H2/26H2/26H1
-        assert_eq!(s(26200, "Pro", day(2026, 12, 3)), Status::Good);
+        // 25H2: Home/Pro bis 12.10.2027, Enterprise bis 10.10.2028
+        assert_eq!(s(26200, "Pro", day(2027, 10, 12)), Status::Hint);
+        assert_eq!(s(26200, "Pro", day(2027, 10, 13)), Status::Problem);
+        assert_eq!(s(26200, "Enterprise", day(2027, 10, 13)), Status::Good);
+        assert_eq!(s(26200, "Enterprise", day(2028, 10, 11)), Status::Problem);
+        // 26H2: Home/Pro bis 10.10.2028, Enterprise bis 09.10.2029
+        assert_eq!(s(26300, "Pro", day(2026, 12, 7)), Status::Good);
         assert_eq!(s(26300, "Pro", day(2028, 10, 11)), Status::Problem);
+        assert_eq!(s(26300, "Education", day(2029, 10, 9)), Status::Hint);
+        assert_eq!(s(26300, "Education", day(2029, 10, 10)), Status::Problem);
+        // 26H1 (neue Geräte): Home/Pro bis 14.03.2028
         assert_eq!(s(28000, "Home", day(2028, 3, 1)), Status::Hint);
+        assert_eq!(s(28000, "Enterprise", day(2028, 3, 15)), Status::Good);
+        // 23H2/22H2: nur „End of updates“ ohne Datum → abgelaufen, aber ohne erfundenes Datum
+        let f = eval_win11_support(22631, "Home", day(2026, 12, 7));
+        assert_eq!(f.status, Status::Problem);
+        assert!(f.value.contains("Support beendet"));
+        assert_eq!(s(22631, "Enterprise", day(2026, 12, 7)), Status::Problem);
+        assert_eq!(s(22621, "Pro", day(2026, 12, 7)), Status::Problem);
     }
 
     #[test]
@@ -810,6 +867,11 @@ mod tests {
         let n = eval_win11_support(29999, "Pro", day(2040, 1, 1));
         assert_eq!(n.status, Status::Unknown, "neuer Build ist nie „abgelaufen“");
         assert!(n.explain.contains(TABLE_AS_OF));
+        assert!(n.explain.contains("neuer"));
+        // 21H2 steht nicht auf der Microsoft-Seite → nicht prüfbar statt geraten
+        let old = eval_win11_support(22000, "Pro", day(2026, 12, 7));
+        assert_eq!(old.status, Status::Unknown);
+        assert!(old.explain.contains("älter"));
         assert_eq!(eval_win11_support(26100, "SE", day(2026, 1, 1)).status, Status::Unknown);
         assert_eq!(eval_win10_support(19044, "Enterprise LTSC", None, None).status, Status::Unknown);
     }

@@ -61,6 +61,8 @@ mod paths;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod pawnio;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod perf;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod pdh;
 mod porttest;
 mod ps;
@@ -364,6 +366,10 @@ pub fn run() {
             temps::temps_read,
             temps::temps_release,
             smart::smart_details,
+            perf::perf_state,
+            perf::perf_plan,
+            perf::perf_apply,
+            perf::perf_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("Sys-Conf konnte nicht gestartet werden");
@@ -378,6 +384,8 @@ pub fn run() {
             app_handle.state::<lan::LanScanner>().cancel_all();
             // Kühlungs-Check: Last sofort beenden
             checks::cooling::stop_with(checks::cooling::End::Closing);
+            // Leistung: laufendes Anwenden zwischen zwei Einstellungen anhalten (Snapshot liegt schon)
+            perf::exec::cancel();
         }
     });
 }
