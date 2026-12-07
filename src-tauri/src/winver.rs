@@ -41,8 +41,10 @@ pub fn edition_label(edition_id: &str) -> String {
     let label = match edition_id.trim() {
         "Core" | "CoreSingleLanguage" | "CoreCountrySpecific" | "CoreN" => "Home",
         "Professional" | "ProfessionalN" => "Pro",
-        "ProfessionalWorkstation" => "Pro for Workstations",
-        "ProfessionalEducation" => "Pro Education",
+        "ProfessionalWorkstation" | "ProfessionalWorkstationN" => "Pro for Workstations",
+        "ProfessionalEducation" | "ProfessionalEducationN" => "Pro Education",
+        // Windows 10/11 Enterprise multi-session meldet sich mit dieser EditionID
+        "ServerRdsh" => "Enterprise multi-session",
         "Enterprise" | "EnterpriseN" => "Enterprise",
         "EnterpriseS" | "EnterpriseSN" => "Enterprise LTSC",
         "IoTEnterprise" => "IoT Enterprise",
@@ -161,6 +163,9 @@ mod tests {
         assert_eq!(edition_label("CoreSingleLanguage"), "Home");
         assert_eq!(edition_label("EnterpriseS"), "Enterprise LTSC");
         assert_eq!(edition_label("Education"), "Education");
+        assert_eq!(edition_label("EducationN"), "Education");
+        assert_eq!(edition_label("ServerRdsh"), "Enterprise multi-session");
+        assert_eq!(edition_label("ProfessionalEducationN"), "Pro Education");
         assert_eq!(edition_label("Unbekannt"), "Unbekannt", "Unbekanntes bleibt, wie es ist");
         assert_eq!(describe(10, 0, 26100, 0, "", "").name, "Windows 11", "ohne Edition nur der Name");
     }
