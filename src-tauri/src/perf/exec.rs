@@ -183,9 +183,16 @@ pub fn plan_notes(steps: &[Step], caps: &super::Caps, mode_request: bool, histor
     notes
 }
 
+/// Beschriftung beim Wiederherstellen – gekürzt, damit „Wiederherstellen einer Wiederherstellung“
+/// nicht immer länger wird (der Snapshot würde sonst die Längenprüfung nicht bestehen).
+pub fn restore_label(label: &str, at: i64) -> String {
+    let base = label.strip_prefix("Wiederherstellen: ").unwrap_or(label);
+    let base: String = if base.chars().count() > 100 { base.chars().take(99).chain(std::iter::once('…')).collect() } else { base.to_string() };
+    format!("Wiederherstellen: {base} vom {}", crate::checks::fmt::date(at))
+}
+
 pub fn make_plan(req: PlanRequest) -> Result<Plan, String> {
     let state = super::read_all(true);
-    let now = crate::checks::fmt::now_unix();
     let (wishes, origin, label, restore) = if let Some(sid) = &req.restore {
         let owner = snapshot::this_owner().ok_or("Gerät oder Benutzer lässt sich nicht erkennen.")?;
         let dir = snapshot::data_dir()?;
@@ -193,7 +200,7 @@ pub fn make_plan(req: PlanRequest) -> Result<Plan, String> {
         // Nur eigene Snapshots – nie den eines anderen PCs oder Benutzers
         let snap = snapshot::find(&file, &owner, sid).ok_or("Diese Sicherung gibt es nicht (oder sie stammt von einem anderen PC).")?;
         let wishes: Vec<(String, PerfValue)> = snap.items.iter().map(|i| (i.id.clone(), i.value.clone())).collect();
-        let label = format!("Wiederherstellen: {} vom {}", snap.label, crate::checks::fmt::date(snap.at));
+        let label = restore_label(&snap.label, snap.at);
         (wishes, Origin::Restore, label, true)
     } else {
         if req.changes.is_empty() {
@@ -206,7 +213,6 @@ pub fn make_plan(req: PlanRequest) -> Result<Plan, String> {
     };
     let steps = plan::plan_steps(&state.settings, &wishes, origin, super::now_filetime())?;
     let label = if restore { label } else { plan::label(&steps, req.mode) };
-    let _ = now;
     let notes = plan_notes(&steps, &state.caps, req.mode.is_some(), state.history.notice.as_deref());
     let changes = steps.iter().filter(|s| s.action == Action::Change).count();
     let plan = Plan { id: NEXT_ID.fetch_add(1, Ordering::SeqCst), label, restore, steps, notes, changes };
@@ -427,6 +433,17 @@ mod tests {
         assert_eq!(io.writes, vec!["a".to_string()], "nach dem Abbrechen wird nichts mehr geschrieben");
         assert_eq!(r.rows[1].result, Outcome::Skipped);
         assert_eq!(r.rows[2].result, Outcome::Skipped);
+    }
+
+    #[test]
+    fn beschriftung_waechst_nicht() {
+        let mut l = "Modus Leistung angewendet".to_string();
+        for _ in 0..20 {
+            l = restore_label(&l, 1_796_630_460);
+        }
+        assert!(l.chars().count() <= 160, "bleibt gültig für snapshot::valid");
+        assert!(l.starts_with("Wiederherstellen: "));
+        assert_eq!(l.matches("Wiederherstellen").count(), 1);
     }
 
     #[test]

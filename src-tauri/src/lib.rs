@@ -384,6 +384,8 @@ pub fn run() {
             app_handle.state::<lan::LanScanner>().cancel_all();
             // Kühlungs-Check: Last sofort beenden
             checks::cooling::stop_with(checks::cooling::End::Closing);
+            // Leistung: laufendes Anwenden zwischen zwei Einstellungen anhalten (Snapshot liegt schon)
+            perf::exec::cancel();
         }
     });
 }

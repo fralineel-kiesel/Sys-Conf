@@ -11,12 +11,12 @@ Offiziell unterstützt: **Windows 10 22H2 (x64)** und **Windows 11**.
 
 | Modul | Inhalt | Stand |
 |---|---|---|
-| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk, Temperaturen, letzte Checks |
+| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk, Temperaturen, letzte Checks, Leistung |
 | **Infos** | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **fertig** (Etappe 1) |
 | **Temps** | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | **fertig** (Etappe 2) |
 | **Netz** | alle Funktionen von Net-Conf (siehe unten) | **fertig** |
 | **Checks** | Diagnose mit Ampel, Erklärung und „Was tun“, Kühlungs-Check | **fertig** (Etappe 3) |
-| **Leistung** | Leistungsprofile mit Snapshot und Rückgängig | kommt in Etappe 4 |
+| **Leistung** | Modi, Energie, visuelle Effekte, Autostart, Windows-Extras – mit Snapshot und Rückgängig | **fertig** (Etappe 4) |
 | **Windows einrichten** | Debloat, Einstellungen, Software über winget, Presets | kommt in Etappe 5 |
 
 ### Infos (nur lesen)
@@ -81,11 +81,27 @@ Eigene Karte unten im Modul, eigener Knopf – nie Teil von „Prüfung starten�
 - Die Support-Tabelle der Windows-Versionen hat ein Stand-Datum; neuere Builds und LTSC-Versionen gelten nie als abgelaufen, sondern als „nicht prüfbar“.
 - Die Windows-11-Bereitschaft ist eine vorsichtige Einschätzung, keine offizielle Freigabe – im Zweifel „unklar“.
 
+### Leistung (ändert Einstellungen – immer mit Vorschau und Rückgängig)
+
+Das erste Modul, das etwas verändert. Darum gilt: **Ein Klick merkt nur vor.** Geändert wird erst nach **„Anwenden …“** – vorher zeigt ein Sheet genau, was sich ändert (jetzt → neu, mit Hinweisen wie „braucht Adminrechte“, „wirkt nach erneuter Anmeldung“, „durch Richtlinie gesperrt“).
+
+- **Modi** Sparsam · Ausgewogen · Leistung – eine feste Liste von Zielwerten für **Energiemodus und visuelle Effekte**, sonst nichts. „Leistung“ gilt bewusst auch im Akkubetrieb (Hinweis auf Laptops). Unter „Aktuell:“ steht, welchem Modus die Einstellungen entsprechen, sonst „Benutzerdefiniert“.
+- **Energie** – Windows-Energiemodus (Windows 11), Energiesparplan (nur Auswahl unter vorhandenen Plänen), Bildschirm aus / Standby nach (Netz und Akku), Schnellstart (nur mit Adminrechten). Unter Windows 10 gibt es den Energiemodus nicht – dort stellen die Modi den Energiesparplan um (wenn es ihn gibt; Sys-Conf legt keine Pläne an).
+- **Visuelle Effekte** – Animationen, Schatten, Ein-/Ausblenden, Fensterinhalt beim Ziehen, Transparenz. Geändert über die offizielle Windows-Funktion (`SystemParametersInfo`), nie über `VisualFXSetting` oder `UserPreferencesMask`. Gilt nur für dein Konto. „Schriftarten glätten“ wird nur angezeigt.
+- **Autostart-Programme** – was beim Anmelden startet (Run-Schlüssel und Startordner), mit Hersteller, Quelle und Hinweis „Datei fehlt“. Aus-/Einschalten **wie im Task-Manager** – es wird nie etwas gelöscht. Einträge für alle Benutzer brauchen Adminrechte; Windows-Sicherheit und Sys-Conf selbst sind geschützt. Geplante Aufgaben, Store-Apps und Dienste zeigt der Task-Manager (Knopf).
+- **Windows-Extras** – „Vorgeschlagene Inhalte in den Einstellungen“ und Spielmodus (Windows 11). Hintergrund-Apps: nur ein Knopf zur Windows-Einstellung.
+
+**Was Sys-Conf nicht ändert:** keine Dienste, keine Prozesse, keine Dateien, keine geplanten Aufgaben, keine Richtlinien, kein Ruhezustand, keine Prozessor-Energieverwaltung, keine Energiepläne anlegen/löschen. Kein PowerShell, kein `powercfg`, kein `reg.exe`. Sys-Conf startet den Explorer nie neu und meldet nie ab.
+
+**Rückgängig:** Vor jeder Änderung sichert Sys-Conf **alle** Einstellungen, die es verwaltet (auch „nicht gesetzt“) – klappt die Sicherung nicht, wird nichts geändert. Nach dem Anwenden: Ergebnis je Einstellung und **[Rückgängig]**; im Kopf „Rückgängig: … vom …“ und **[Verlauf]** mit den letzten 10 Änderungen. Auch Wiederherstellen zeigt zuerst eine Vorschau und legt selbst wieder eine Sicherung an. Sys-Conf merkt sich nur die Einstellungen, die es selbst ändern kann – das ist kein Windows-Wiederherstellungspunkt. Die Sicherungen liegen in `perf-history.json` im Datenordner und gelten nur für **dieses Gerät und diesen Windows-Benutzer** (auf dem USB-Stick sieht PC 2 die Sicherungen von PC 1 nicht). Hat sich seit der letzten Änderung etwas verstellt (Windows, Update, Richtlinie, du selbst), erscheint ein Hinweis – Sys-Conf korrigiert nichts von sich aus.
+
+> **Firmen-PCs:** Viele Einstellungen sind dort per Gruppenrichtlinie festgelegt – solche Zeilen sind gesperrt, Sys-Conf versucht nie, sie zu umgehen. Energiesparplan und Zeitlimits gelten für den ganzen PC (so speichert Windows sie). Im Zweifel vorher mit der IT abklären.
+
 ### Bericht-Export
 
-„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke inkl. SMART, Akku, Temperaturen, Prüfungen, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
+„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke inkl. SMART, Akku, Temperaturen, Prüfungen, Leistung & Einstellungen, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
 
-> **Datenschutz:** Der Bericht enthält Seriennummer, Computername und Netzwerkdaten – vor dem Weitergeben prüfen. Nie enthalten sind die öffentliche IP, WLAN-Passwörter/-Schlüssel und der Produktschlüssel (auch nicht teilweise).
+> **Datenschutz:** Der Bericht enthält Seriennummer, Computername und Netzwerkdaten – vor dem Weitergeben prüfen. Nie enthalten sind die öffentliche IP, WLAN-Passwörter/-Schlüssel, der Produktschlüssel (auch nicht teilweise) und Befehlszeilen von Autostart-Programmen (nur der Programmpfad). Der Export ändert nie etwas.
 
 ### Netz (aus Net-Conf übernommen)
 
@@ -101,7 +117,7 @@ Eigene Karte unten im Modul, eigener Knopf – nie Teil von „Prüfung starten�
 
 ### Rund um die App
 
-- **Befehlspalette** – **Strg+K** (oder Klick ins Suchfeld oben rechts) durchsucht alle Module, Netz-Bereiche, Aktionen, Tests und Einstellungen. Auch mit Parametern: `ping 1.1.1.1`, `traceroute example.com`, `nslookup example.com`, `wol NAS`, `subnet 10.0.0.0/22`, `profil Labor`, `software Office` (Softwareliste filtern).
+- **Befehlspalette** – **Strg+K** (oder Klick ins Suchfeld oben rechts) durchsucht alle Module, Netz-Bereiche, Aktionen, Tests und Einstellungen („Modus Leistung vormerken“ merkt nur vor, angewendet wird nie aus der Palette). Auch mit Parametern: `ping 1.1.1.1`, `traceroute example.com`, `nslookup example.com`, `wol NAS`, `subnet 10.0.0.0/22`, `profil Labor`, `software Office` (Softwareliste filtern).
 - **Kompaktmodus** – kleines Fenster (immer im Vordergrund) mit Hostname, IP, Gateway, DNS und Live-Ping. Über „Kompakt“ in der Toolbar, das Tray-Menü oder Strg+K.
 - **Tray** – Symbol im Infobereich mit „Öffnen“, „Kompaktmodus“, „Beenden“; auf Wunsch minimiert das Schliessen in den Tray.
 - **Portabler Modus** – siehe unten.
@@ -194,6 +210,8 @@ Ergebnis:
 | `?checks=none\|healthy\|mixed\|bad\|noadmin\|running` | Modul Checks: nie geprüft, alles gut, gemischt (Standard), viele Probleme, ohne Adminrechte, Prüfung startet sofort |
 | `?cooling=idle\|running\|good\|warm\|limit\|blocked` | Kühlungs-Check: bereit, läuft (mit `?pawnio=ready&admin=1`), letztes Ergebnis gut/am Limit/Grenze erreicht, gesperrt |
 | `?win11=ready\|no\|unknown` · `?ac=0` | Ergebnis der Windows-11-Bereitschaft · Gerät auf Akku (Kühlungs-Check warnt) |
+| `?perf=win11\|win10\|custom\|policy\|history\|partial\|fail\|drift` | Modul Leistung: Standard, ohne Energiemodus (Plan-Rückfall), „Benutzerdefiniert“, Zeilen durch Richtlinie gesperrt, mit Verlauf, Anwenden mit Teilerfolg, Sicherung nicht schreibbar, Abweichung seit der letzten Änderung. Im Browser wird nichts geschrieben – nur ein Speicher im Frontend |
+| `?autostart=many\|none\|broken` · `?extras=win10\|win11` | Autostart: viele / keine / Datei fehlt, Netzpfad, unklares Format · Windows-Extras wie unter Windows 10/11 |
 
 **Prüfen ohne Windows:** `npm run build` (Typecheck + Build), `npm test` (Tests der Logik und des Design-Systems), `cd src-tauri && cargo test` und `cargo clippy --target x86_64-pc-windows-msvc` (typprüft den Windows-Code).
 
