@@ -24,6 +24,7 @@ import { createGallery } from "./views/gallery";
 import { createInfos } from "./views/infos";
 import { createTemps } from "./views/temps";
 import { createChecks } from "./views/checks";
+import { createPower } from "./views/power";
 import { createNet } from "./views/net";
 import { createOverview } from "./views/overview";
 import { createPlaceholder } from "./views/placeholder";
@@ -51,6 +52,7 @@ function main(): void {
   const infos = createInfos();
   const tempsView = createTemps();
   const checksView = createChecks();
+  const powerView = createPower();
   const overview = createOverview(() => void openReportDialog());
   const views: Record<ModuleId, HTMLElement> = {
     overview: overview.el,
@@ -58,7 +60,7 @@ function main(): void {
     temps: tempsView.el,
     net: net.el,
     checks: checksView.el,
-    power: createPlaceholder(MODULES[5]),
+    power: powerView.el,
     setup: createPlaceholder(MODULES[6]),
     settings: createSettings(),
   };
@@ -69,7 +71,8 @@ function main(): void {
   // Checks: der Kühlungs-Check stoppt sofort, wenn die Seite nicht mehr sichtbar ist
   // Einstellungen: Zustand von PawnIO erst beim Öffnen abfragen (nicht beim Start)
   const settingsLife = { activate: () => void refreshPawnio(), deactivate: () => {} };
-  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview, temps: tempsView, checks: checksView, settings: settingsLife };
+  // Leistung: liest beim Öffnen nur den Ist-Zustand (kein Timer, nichts im Hintergrund)
+  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview, temps: tempsView, checks: checksView, power: powerView, settings: settingsLife };
 
   /** „Aktualisieren“ (Toolbar, F5): im Modul Infos den offenen Reiter neu lesen, sonst Adapter usw. */
   async function reload(): Promise<void> {
@@ -84,6 +87,11 @@ function main(): void {
     // Checks: F5 = „Prüfung starten“ (ausdrücklicher Tastendruck, nie automatisch)
     if (currentModule === "checks") {
       checksView.start();
+      return;
+    }
+    // Leistung: F5 liest den Zustand neu (ändert nie etwas)
+    if (currentModule === "power") {
+      powerView.refresh();
       return;
     }
     if (currentModule === "overview") overview.refresh();

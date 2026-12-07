@@ -208,6 +208,11 @@
   --r-small: 4px;
   --r-pill: 999px;
   --t-fast: 80ms; /* einzige erlaubte Bewegung: kurze Farbübergänge */
+
+  /* ---- Modul Leistung (Etappe 4) -------------------------------------- */
+  --perf-pending-bg: #fff6dc; /* vorgemerkte Zeile (warm, wie ein Notizzettel) */
+  --perf-pending-mark: #d9a400; /* Strich links an vorgemerkten Zeilen */
+  --perf-bar-shadow: 0 -1px 4px rgba(0, 0, 0, 0.14);
   --console-lines: 8;
   color-scheme: light;
 }
@@ -2591,4 +2596,232 @@ body.compact-sim #app {
 body.compact .sb-admin,
 body.compact .sb-admin + .sb-sep {
   display: none;
+}
+
+/* ---- Modul Leistung (Etappe 4) ------------------------------------------------------ */
+
+.perf-stack {
+  max-width: calc(980rem / 12);
+}
+.perf-head-actions {
+  margin-left: auto;
+}
+.perf-notices:empty,
+.chk-admin-note[hidden] {
+  display: none;
+}
+.perf-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-2);
+  border-top: 1px solid var(--table-grid);
+  border-left: 3px solid transparent;
+}
+.card-body > .perf-row:first-child,
+.card-body > div:first-child + .perf-row {
+  border-top: 0;
+}
+.perf-row.pending {
+  background: var(--perf-pending-bg);
+  border-left-color: var(--perf-pending-mark);
+}
+.perf-row.locked .tcheck {
+  color: var(--text-disabled);
+}
+.perf-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2rem / 12);
+}
+.perf-help {
+  padding-left: calc(20rem / 12);
+}
+.perf-label {
+  padding-top: calc(3rem / 12);
+}
+.perf-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1) var(--sp-2);
+  max-width: 60%;
+  text-align: right;
+}
+.perf-info-row .perf-main {
+  padding-top: calc(3rem / 12);
+}
+.perf-mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.perf-mode-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+.perf-mode-now {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+.perf-mode-sum {
+  margin: var(--sp-1) 0 0;
+}
+.perf-bar-host:empty {
+  display: none;
+}
+.perf-bar-host {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--sp-3);
+  max-width: calc(980rem / 12);
+}
+.perf-pending {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--perf-bar-shadow);
+}
+.perf-pending svg {
+  width: calc(16rem / 12);
+  height: calc(16rem / 12);
+  color: var(--icon-orange);
+}
+.perf-pending-text {
+  flex: 1;
+  font-weight: bold;
+}
+.perf-drift {
+  margin: var(--sp-1) 0 0;
+  padding-left: calc(18rem / 12);
+  font-size: var(--fs-small);
+}
+.perf-st-sum {
+  font-weight: bold;
+}
+.perf-st-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.perf-startup .trow:not(.thead) > .cell {
+  overflow: hidden;
+}
+.perf-st-name > span:first-child,
+.perf-st-path,
+.perf-st-clip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.perf-st-name > span:first-child {
+  display: inline-block;
+}
+.perf-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+/* Sheet „Das wird geändert“ / Ergebnis / Verlauf */
+.sheet.perf-sheet {
+  width: min(calc(620rem / 12), calc(100vw - 2rem));
+}
+.perf-preview,
+.perf-result-view,
+.perf-history-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.perf-plan {
+  border: 1px solid var(--table-head-border);
+  border-radius: 4px;
+  max-height: calc(260rem / 12);
+  overflow: auto;
+  font-size: var(--fs-small);
+}
+.perf-plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--sp-2);
+  padding: calc(3rem / 12) var(--sp-2);
+}
+.perf-plan-row:nth-child(odd) {
+  background: var(--table-stripe);
+}
+.perf-plan-head {
+  background: var(--table-head-bg);
+  border-bottom: 1px solid var(--table-head-border);
+  font-weight: bold;
+  color: var(--text-muted);
+}
+.perf-plan-row:nth-child(odd).perf-plan-head {
+  background: var(--table-head-bg);
+}
+.perf-plan-note {
+  display: block;
+}
+.perf-skip {
+  font-size: var(--fs-small);
+}
+.perf-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.perf-result-sum {
+  font-weight: bold;
+}
+.perf-result,
+.perf-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(280rem / 12);
+  overflow: auto;
+  border-top: 1px solid var(--table-grid);
+}
+.perf-result li,
+.perf-history li {
+  display: grid;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: calc(3rem / 12) 0;
+  border-bottom: 1px solid var(--table-grid);
+  font-size: var(--fs-small);
+}
+.perf-result li {
+  grid-template-columns: calc(110rem / 12) minmax(0, 1fr) minmax(0, 1.2fr);
+}
+.perf-history li {
+  grid-template-columns: calc(120rem / 12) minmax(0, 1fr) auto;
+}
+.perf-result-label,
+.perf-hist-label {
+  overflow-wrap: anywhere;
+}
+/* Übersicht: Karte Leistung */
+.perf-ov-line {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: baseline;
 }

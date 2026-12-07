@@ -12,6 +12,7 @@ import type {
   StepEvent,
 } from "./types";
 import type { PawnioProgress } from "./temptypes";
+import type { PerfProgress } from "./perftypes";
 
 type Handler<T> = (event: T) => void;
 
@@ -44,4 +45,6 @@ export const events = {
   compact: new Emitter<boolean>(),
   // Etappe 2: Fortschritt beim Herunterladen/Installieren von PawnIO
   pawnioProgress: new Emitter<PawnioProgress>(),
+  // Etappe 4: Fortschritt beim Anwenden (Leistung)
+  perfProgress: new Emitter<PerfProgress>(),
 };

@@ -129,6 +129,8 @@ export const OPEN_LABEL: Record<string, string> = {
   bitlocker: "BitLocker-Verwaltung öffnen",
   tpm: "TPM-Verwaltung öffnen",
   msinfo: "Systeminformationen öffnen",
+  appsfeatures: "Installierte Apps öffnen",
+  backgroundapps: "Hintergrund-Apps öffnen",
 };
 
 /** Fortschritt „5 von 19“. */

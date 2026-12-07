@@ -39,6 +39,11 @@ pub const TARGETS: &[Target] = &[
     Target { id: "bitlocker", label: "BitLocker-Verwaltung öffnen", kind: Kind::System32("control.exe", "/name Microsoft.BitLockerDriveEncryption") },
     Target { id: "tpm", label: "TPM-Verwaltung öffnen", kind: Kind::System32("tpm.msc", "") },
     Target { id: "msinfo", label: "Systeminformationen öffnen", kind: Kind::System32("msinfo32.exe", "") },
+    // Leistung (Etappe 4): Hintergrund-Apps – Windows 11 pro App (Installierte Apps), Windows 10
+    // globaler Schalter (Datenschutz → Hintergrund-Apps). URIs laut Microsoft „Launch the Windows
+    // Settings app“; die Seite zeigt je nach Windows-Version nur das passende Ziel.
+    Target { id: "appsfeatures", label: "Installierte Apps öffnen", kind: Kind::Uri("ms-settings:appsfeatures") },
+    Target { id: "backgroundapps", label: "Hintergrund-Apps öffnen", kind: Kind::Uri("ms-settings:privacy-backgroundapps") },
 ];
 
 pub fn target(id: &str) -> Option<&'static Target> {

@@ -8,6 +8,7 @@ import { fetchLatestRelease, type ReleaseCheck } from "./update";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
 import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type { CheckRun, CoolingAvailability, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
+import type { ApplyResult, PerfProgress, PerfState, Plan, PlanRequest } from "./perftypes";
 import type {
   ActionId,
   AdapterInfo,
@@ -69,6 +70,7 @@ export async function initBackend(): Promise<void> {
     listen<IpProfileEvent>("ip-profile", (e) => events.ipProfile.emit(e.payload)),
     listen<boolean>("compact-changed", (e) => events.compact.emit(e.payload)),
     listen<PawnioProgress>("pawnio-progress", (e) => events.pawnioProgress.emit(e.payload)),
+    listen<PerfProgress>("perf-progress", (e) => events.perfProgress.emit(e.payload)),
   ]);
 }
 
@@ -300,6 +302,16 @@ export const backend = {
   checksSaveLast: (run: CheckRun): Promise<void> => (isTauri ? invoke<void>("checks_save_last", { run }) : mock.checksSaveLast(run)),
   /** Nur im Browser-Mock: Prüfung beim Öffnen gleich starten (?checks=running) */
   checksMockAutostart: (): boolean => (isTauri ? false : mock.checksMockAutostart()),
+
+  // ---- Etappe 4: Leistung (einziger Schreibweg: Plan → Sheet → Anwenden) ----
+  /** Alles lesen, was Sys-Conf verwaltet – ändert nichts */
+  perfState: (): Promise<PerfState> => (isTauri ? invoke<PerfState>("perf_state") : mock.perfState()),
+  /** Vorschau planen (nur IDs + erlaubte Werte oder Snapshot-ID) – ändert nichts */
+  perfPlan: (request: PlanRequest): Promise<Plan> => (isTauri ? invoke<Plan>("perf_plan", { request }) : mock.perfPlan(request)),
+  /** Den gezeigten Plan ausführen – es geht nur seine ID über die Brücke */
+  perfApply: (planId: number): Promise<ApplyResult> => (isTauri ? invoke<ApplyResult>("perf_apply", { planId }) : mock.perfApply(planId)),
+  /** Zwischen zwei Einstellungen anhalten */
+  perfCancel: (): Promise<void> => (isTauri ? invoke<void>("perf_cancel") : mock.perfCancel()),
 
   // --- Kühlungs-Check (nur auf ausdrücklichen Klick) ---
   coolingStatus: (): Promise<CoolingAvailability> => (isTauri ? invoke<CoolingAvailability>("cooling_status") : mock.coolingStatus()),
