@@ -227,6 +227,76 @@ pub fn program_path(cmd: &str) -> String {
     c.split_whitespace().next().unwrap_or("").to_string()
 }
 
+/// Anzeige, wenn ein rundll32-Eintrag keine eindeutige DLL hat.
+pub const RUNDLL_UNKNOWN: &str = "unbekannt (über rundll32)";
+
+/// Startet die Befehlszeile `rundll32.exe`? (Nur der Dateiname zählt, Gross/Klein egal.)
+pub fn is_rundll32(program: &str) -> bool {
+    let name = program.rsplit(['\\', '/']).next().unwrap_or("");
+    name.eq_ignore_ascii_case("rundll32.exe") || name.eq_ignore_ascii_case("rundll32")
+}
+
+/// Bei `rundll32.exe <dll>,<Einsprung>`: die DLL, deren Hersteller angezeigt werden soll (rein, getestet).
+///
+/// Warum: Sonst zeigt die Autostart-Karte den Hersteller von rundll32.exe („Microsoft Corporation“)
+/// statt den der eigentlichen DLL (z. B. Logitech Download Assistant).
+///
+/// * Das Argument wird **nur zum Auffinden** der DLL gelesen – nie angezeigt, gespeichert oder in
+///   einen Bericht übernommen.
+/// * Nur eindeutige Fälle: vollständiger Pfad (`C:\…\x.dll`, auch mit `%Umgebungsvariablen%`) oder
+///   ein reiner Dateiname, der in System32 liegt (rundll32 liegt selbst dort, Windows sucht DLLs
+///   zuerst im Ordner des Programms). Relative Pfade (`..\x.dll`, `sub\x.dll`) hängen vom
+///   Arbeitsordner ab → None. Andere Endung als `.dll` → None.
+/// * `expand` setzt Umgebungsvariablen ein, `exists` prüft, ob die Datei da ist (in Tests ersetzt).
+pub fn rundll_dll(cmd: &str, expand: &dyn Fn(&str) -> String, system_dir: Option<&str>, exists: &dyn Fn(&str) -> bool) -> Option<String> {
+    let c = cmd.trim();
+    if !is_rundll32(&program_path(c)) {
+        return None;
+    }
+    // Rest nach dem Programm (mit oder ohne Anführungszeichen)
+    let rest = if let Some(r) = c.strip_prefix('"') {
+        let end = r.find('"')?;
+        &r[end + 1..]
+    } else {
+        let p = program_path(c);
+        c.get(p.len()..)?
+    };
+    let rest = rest.trim_start();
+    if rest.is_empty() {
+        return None;
+    }
+    // Erstes Argument: in Anführungszeichen bis zum schliessenden, sonst bis Komma oder Leerzeichen
+    let arg = if let Some(r) = rest.strip_prefix('"') {
+        let end = r.find('"')?;
+        &r[..end]
+    } else {
+        rest.split([',', ' ', '\t']).next().unwrap_or("")
+    };
+    // „datei.dll,Einsprung“ in Anführungszeichen kommt auch vor
+    let arg = arg.split(',').next().unwrap_or("").trim();
+    if arg.is_empty() || arg.len() > 260 || arg.chars().any(char::is_control) {
+        return None;
+    }
+    let full = expand(arg);
+    if full.contains('%') || !full.to_ascii_lowercase().ends_with(".dll") || full.contains('/') {
+        return None; // Variable nicht auflösbar, andere Endung oder ungewöhnliche Schreibweise
+    }
+    let b = full.as_bytes();
+    let absolute = b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
+    let path = if absolute {
+        if full.contains(r"\..\") || full.contains(r"\.\") {
+            return None;
+        }
+        full
+    } else if !full.contains('\\') && !full.contains(':') {
+        // Reiner Dateiname → nur System32 (dort sucht rundll32 zuerst)
+        format!(r"{}\{full}", system_dir?)
+    } else {
+        return None; // relativ oder UNC (Netzwerk wird nie geprüft)
+    };
+    exists(&path).then_some(path)
+}
+
 /// Zustand des Eintrags als `SettingState` (für Plan, Snapshot und Modus-unabhängige Logik).
 pub fn state(e: &StartupEntry, caps: &Caps) -> SettingState {
     let approved = approved_of(&e.raw);
@@ -510,7 +580,16 @@ mod imp {
                 }
                 let Some(cmd) = key.string(&name) else { continue };
                 let (full, missing) = resolve(&cmd);
-                let publ = if missing == Some(false) { publisher(&full) } else { None };
+                let publ = if missing != Some(false) {
+                    None
+                } else if is_rundll32(&full) {
+                    // Hersteller der DLL, nicht von rundll32.exe; Argument wird sonst nirgends verwendet
+                    let sys = system_dir();
+                    let dll = rundll_dll(&cmd, &expand, sys.as_deref(), &|p| !is_remote_or_odd(p) && std::path::Path::new(p).is_file());
+                    Some(dll.and_then(|d| publisher(&d)).unwrap_or_else(|| RUNDLL_UNKNOWN.to_string()))
+                } else {
+                    publisher(&full)
+                };
                 let raw = approved(src, &name);
                 entries.push(make_entry(src, name, cmd, full, publ, missing, raw));
             }
@@ -678,6 +757,51 @@ mod tests {
         assert_eq!(program_path("ctfmon"), "ctfmon");
         assert_eq!(program_path("   "), "");
         assert_eq!(program_path(r#""C:\nie geschlossen.exe"#), r"C:\nie geschlossen.exe");
+    }
+
+    fn env(s: &str) -> String {
+        s.replace("%SystemRoot%", r"C:\Windows").replace("%windir%", r"C:\Windows").replace("%ProgramFiles%", r"C:\Program Files")
+    }
+
+    fn dll(cmd: &str, files: &[&str]) -> Option<String> {
+        let ex = |p: &str| files.iter().any(|f| f.eq_ignore_ascii_case(p));
+        rundll_dll(cmd, &env, Some(r"C:\Windows\System32"), &ex)
+    }
+
+    #[test]
+    fn rundll32_hersteller_der_dll() {
+        let lda = r"C:\Windows\System32\LogiLDA.dll";
+        // Logitech Download Assistant: ohne Anführungszeichen
+        assert_eq!(dll(r"C:\Windows\system32\rundll32.exe C:\Windows\System32\LogiLDA.dll,LogiFetch", &[lda]).as_deref(), Some(lda));
+        // mit Anführungszeichen ums Programm und um die DLL
+        assert_eq!(dll(r#""C:\Windows\System32\rundll32.exe" "C:\Program Files\Hersteller\x y.dll",Start /flag"#, &[r"C:\Program Files\Hersteller\x y.dll"]).as_deref(), Some(r"C:\Program Files\Hersteller\x y.dll"));
+        // DLL und Einsprung zusammen in Anführungszeichen
+        assert_eq!(dll(r#"rundll32.exe "C:\Tools\a.dll,Run""#, &[r"C:\Tools\a.dll"]).as_deref(), Some(r"C:\Tools\a.dll"));
+        // Umgebungsvariablen
+        assert_eq!(dll(r"%SystemRoot%\System32\rundll32.exe %ProgramFiles%\App\app.dll,Go", &[r"C:\Program Files\App\app.dll"]).as_deref(), Some(r"C:\Program Files\App\app.dll"));
+        // nicht auflösbare Variable
+        assert_eq!(dll(r"rundll32.exe %UNBEKANNT%\a.dll,Go", &[]), None);
+        // reiner Dateiname → System32
+        assert_eq!(dll("rundll32.exe LogiLDA.dll,LogiFetch", &[lda]).as_deref(), Some(lda));
+        assert_eq!(dll("RUNDLL32 LogiLDA.dll,LogiFetch", &[lda]).as_deref(), Some(lda), "ohne .exe, Grossbuchstaben");
+        // relative Pfade: hängen vom Arbeitsordner ab
+        assert_eq!(dll(r"rundll32.exe ..\x.dll,Go", &[]), None);
+        assert_eq!(dll(r"rundll32.exe sub\x.dll,Go", &[r"C:\Windows\System32\sub\x.dll"]), None);
+        assert_eq!(dll(r"rundll32.exe C:\a\..\b.dll,Go", &[r"C:\a\..\b.dll"]), None);
+        // Netzwerkpfad: nie
+        assert_eq!(dll(r"rundll32.exe \\server\share\x.dll,Go", &[r"\\server\share\x.dll"]), None);
+        // DLL fehlt
+        assert_eq!(dll(r"rundll32.exe C:\weg\x.dll,Go", &[]), None);
+        // kein Argument
+        assert_eq!(dll("rundll32.exe", &[]), None);
+        assert_eq!(dll(r#""C:\Windows\System32\rundll32.exe"   "#, &[]), None);
+        // andere Endung / kein rundll32
+        assert_eq!(dll(r"rundll32.exe shell32.cpl,Control_RunDLL", &[r"C:\Windows\System32\shell32.cpl"]), None);
+        assert_eq!(dll(r"C:\Tools\x.exe C:\a.dll,Go", &[r"C:\a.dll"]), None);
+        // offene Anführungszeichen
+        assert_eq!(dll(r#"rundll32.exe "C:\a.dll,Go"#, &[r"C:\a.dll"]), None);
+        assert!(is_rundll32(r"C:\WINDOWS\System32\RunDll32.exe"));
+        assert!(!is_rundll32(r"C:\x\notrundll32.exe"));
     }
 
     #[test]
