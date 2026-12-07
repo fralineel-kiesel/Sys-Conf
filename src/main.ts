@@ -25,9 +25,9 @@ import { createInfos } from "./views/infos";
 import { createTemps } from "./views/temps";
 import { createChecks } from "./views/checks";
 import { createPower } from "./views/power";
+import { createSetup } from "./views/setup";
 import { createNet } from "./views/net";
 import { createOverview } from "./views/overview";
-import { createPlaceholder } from "./views/placeholder";
 import { refreshPawnio } from "./views/pawnio";
 import { createSettings } from "./views/settings";
 
@@ -53,6 +53,7 @@ function main(): void {
   const tempsView = createTemps();
   const checksView = createChecks();
   const powerView = createPower();
+  const setupView = createSetup();
   const overview = createOverview(() => void openReportDialog());
   const views: Record<ModuleId, HTMLElement> = {
     overview: overview.el,
@@ -61,7 +62,7 @@ function main(): void {
     net: net.el,
     checks: checksView.el,
     power: powerView.el,
-    setup: createPlaceholder(MODULES[6]),
+    setup: setupView.el,
     settings: createSettings(),
   };
   // Module mit Timern: nur aktiv, solange sichtbar (das Netz-Modul reicht es an seine Bereiche weiter)
@@ -72,7 +73,7 @@ function main(): void {
   // Einstellungen: Zustand von PawnIO erst beim Öffnen abfragen (nicht beim Start)
   const settingsLife = { activate: () => void refreshPawnio(), deactivate: () => {} };
   // Leistung: liest beim Öffnen nur den Ist-Zustand (kein Timer, nichts im Hintergrund)
-  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview, temps: tempsView, checks: checksView, power: powerView, settings: settingsLife };
+  const lifecycle: Partial<Record<ModuleId, { activate(): void; deactivate(): void }>> = { net, infos, overview, temps: tempsView, checks: checksView, power: powerView, setup: setupView, settings: settingsLife };
 
   /** „Aktualisieren“ (Toolbar, F5): im Modul Infos den offenen Reiter neu lesen, sonst Adapter usw. */
   async function reload(): Promise<void> {
@@ -92,6 +93,11 @@ function main(): void {
     // Leistung: F5 liest den Zustand neu (ändert nie etwas)
     if (currentModule === "power") {
       powerView.refresh();
+      return;
+    }
+    // Einrichten: F5 liest den Zustand neu (ändert nie etwas)
+    if (currentModule === "setup") {
+      setupView.refresh();
       return;
     }
     if (currentModule === "overview") overview.refresh();
@@ -356,6 +362,7 @@ function main(): void {
       if (e.key === "F5") void reload();
       else if (currentModule === "net" && !compactOn) net.handleKey(e.key);
       else if (currentModule === "infos" && !compactOn) infos.handleKey(e.key);
+      else if (currentModule === "setup" && !compactOn) setupView.handleKey(e.key);
     },
     true,
   );

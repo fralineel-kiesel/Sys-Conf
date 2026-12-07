@@ -359,7 +359,7 @@ mod tests {
             assert!(!APPS[..i].iter().any(|b| b.id == a.id), "doppelt: {}", a.id);
             assert!(a.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'), "{}", a.id);
             assert!(!a.packages.is_empty());
-            assert!(!a.label.contains('ß') && !a.summary.contains('ß'), "ss statt ß");
+            assert!(!a.label.contains('\u{df}') && !a.summary.contains('\u{df}'), "ss statt Eszett");
             for p in a.packages {
                 assert!(!p.contains('_'), "{p}: nur der Name, nie Version/Familie");
             }
@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(k, RemoveKind::Failed);
         assert!(t.contains("0x80004005"), "unbekannt: Code als Hex");
         for c in [0x8007_3CF1u32, 0x8007_0005, 0x8007_3CFA, 0x8007_3D02, 0xDEAD_BEEF] {
-            assert!(!removal_error(c).1.contains('ß'));
+            assert!(!removal_error(c).1.contains('\u{df}'));
         }
     }
 

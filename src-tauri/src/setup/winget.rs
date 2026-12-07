@@ -361,7 +361,7 @@ mod tests {
         for (i, p) in CURATED.iter().enumerate() {
             assert!(valid_custom_id(p.id), "{}", p.id);
             assert!(!CURATED[..i].iter().any(|q| q.id.eq_ignore_ascii_case(p.id)), "doppelt: {}", p.id);
-            assert!(!p.summary.contains('ß') && !p.name.contains('ß'));
+            assert!(!p.summary.contains('\u{df}') && !p.name.contains('\u{df}'));
         }
         assert!(curated("7zip.7zip").is_some());
         assert!(curated("7ZIP.7ZIP").is_some(), "winget-IDs sind nicht gross/klein-empfindlich");
@@ -449,7 +449,7 @@ mod tests {
         assert!(exit_outcome(0x8A15_9999u32 as i32).1.contains("0x8A159999"));
         assert!(exit_outcome(5).1.contains("0x00000005"));
         for c in [0, -1, 0x8A15_0101u32 as i32, 0x8A15_0105u32 as i32] {
-            assert!(!exit_outcome(c).1.contains('ß'));
+            assert!(!exit_outcome(c).1.contains('\u{df}'));
         }
     }
 

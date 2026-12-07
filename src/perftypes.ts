@@ -10,8 +10,10 @@ export type PerfValue =
   /** Registry-Wert fehlt (Windows-Standard) */
   | { k: "unset" };
 
-export type PerfGroup = "power" | "visual" | "startup" | "extras";
-export type PerfKind = "toggle" | "minutes" | "mode" | "scheme" | "info";
+/** privacy/shell: Einstellungen des Moduls Einrichten (Etappe 5) – dieselbe Whitelist */
+export type PerfGroup = "power" | "visual" | "startup" | "extras" | "privacy" | "shell";
+/** choice: Auswahl aus festen Zahlenwerten (z. B. Suche in der Taskleiste) */
+export type PerfKind = "toggle" | "minutes" | "mode" | "scheme" | "info" | "choice";
 export type Avail = "ok" | "admin" | "policy" | "missing" | "unreadable" | "readonly";
 export type ModeId = "saver" | "balanced" | "performance";
 

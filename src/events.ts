@@ -13,6 +13,7 @@ import type {
 } from "./types";
 import type { PawnioProgress } from "./temptypes";
 import type { PerfProgress } from "./perftypes";
+import type { SetupProgress } from "./setuptypes";
 
 type Handler<T> = (event: T) => void;
 
@@ -47,4 +48,6 @@ export const events = {
   pawnioProgress: new Emitter<PawnioProgress>(),
   // Etappe 4: Fortschritt beim Anwenden (Leistung)
   perfProgress: new Emitter<PerfProgress>(),
+  // Etappe 5: Fortschritt beim Anwenden (Einrichten)
+  setupProgress: new Emitter<SetupProgress>(),
 };

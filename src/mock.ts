@@ -544,3 +544,4 @@ export * from "./mock-temps";
 export * from "./mock-pawnio";
 export * from "./mock-checks";
 export * from "./mock-perf";
+export * from "./mock-setup";

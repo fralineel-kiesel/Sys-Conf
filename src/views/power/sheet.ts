@@ -12,13 +12,13 @@ import { icon, type IconName } from "../../ui/icons";
 import { status } from "../../ui/statusbar";
 import { needsAdmin, progress, statusText, tbutton } from "../../ui/widgets";
 
-interface Shell {
+export interface Shell {
   main: HTMLElement;
   close(): void;
   busy(on: boolean): void;
 }
 
-function openShell(ic: IconName, label: string, onClose: () => void): Shell {
+export function openShell(ic: IconName, label: string, onClose: () => void): Shell {
   let busy = false;
   const main = h("div", { class: "sheet-main" });
   const box = h("div", { class: "sheet sheet-wide perf-sheet", role: "dialog", "aria-modal": "true", "aria-label": label }, h("div", { class: "sheet-icon ic-dark" }, icon(ic)), main);
@@ -52,7 +52,7 @@ function mergeSteps(steps: PlanStep[]): PlanStep[] {
   return out;
 }
 
-const GROUP_NAME: Record<string, string> = { power: "Energie", visual: "Effekte", startup: "Autostart", extras: "Extras" };
+const GROUP_NAME: Record<string, string> = { power: "Energie", visual: "Effekte", startup: "Autostart", extras: "Extras", privacy: "Datenschutz", shell: "Explorer" };
 
 /** Vorschau-Inhalt (auch für die Galerie). */
 export function planPreview(plan: Plan): HTMLElement {
