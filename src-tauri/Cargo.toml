@@ -44,6 +44,8 @@ features = [
   "Win32_Security_Cryptography_Catalog",
   "Win32_Security_Cryptography_Sip",
   "Win32_Security_Authentication_Identity",
+  # Leistung: Benutzer-SID für die Gerätebindung der Snapshots (ConvertSidToStringSidW)
+  "Win32_Security_Authorization",
   "Win32_Security_WinTrust",
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
@@ -55,6 +57,8 @@ features = [
   "Win32_System_Diagnostics_Debug",
   # Checks: Abstürze aus dem Ereignisprotokoll „System“ (EvtQuery)
   "Win32_System_EventLog",
+  # Leistung: Umgebungsvariablen in Autostart-Pfaden auflösen (ExpandEnvironmentStringsW)
+  "Win32_System_Environment",
   # Checks: Virenschutz/Firewall (WscGetSecurityProviderHealth)
   "Win32_System_SecurityCenter",
   "Win32_System_IO",

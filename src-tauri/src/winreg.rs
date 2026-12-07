@@ -8,13 +8,15 @@
 //! * WebView2-Prüfung beim Start: Versionsnummer "pv" der Runtime (nur lesen)
 //! * Modul Infos (nur lesen): Uninstall-Schlüssel (Software), Grafiktreiber,
 //!   Secure Boot, Installationsdatum, Tastaturlayouts – über `RegKey`
+//! * Modul Leistung (Etappe 4): DWORD/Binärwerte schreiben und löschen. Aufgerufen wird das
+//!   **nur** aus `perf/` mit festen Pfaden aus der Whitelist – das Frontend schickt nie einen Pfad.
 
 use std::ffi::c_void;
 use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegDeleteValueW, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-    HKEY_LOCAL_MACHINE, KEY_ENUMERATE_SUB_KEYS, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_BINARY, REG_DWORD, REG_EXPAND_SZ,
-    REG_QWORD, REG_SZ, RRF_NOEXPAND, RRF_RT_ANY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW, HKEY,
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ENUMERATE_SUB_KEYS, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_BINARY, REG_DWORD,
+    REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_QWORD, REG_SZ, RRF_NOEXPAND, RRF_RT_ANY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -40,19 +42,120 @@ impl Drop for Key {
     }
 }
 
-fn open(root: Root, path: &str, access: u32) -> Result<Key, String> {
-    let root = match root {
+fn hkey(root: Root) -> HKEY {
+    match root {
         Root::CurrentUser => HKEY_CURRENT_USER,
         Root::LocalMachine => HKEY_LOCAL_MACHINE,
-    };
+    }
+}
+
+/// Öffnen mit Fehlercode (für „Schlüssel fehlt“ ≠ „Fehler“).
+fn open_code(root: Root, path: &str, access: u32) -> Result<Key, u32> {
     let path_w = wide(path);
     let mut key: HKEY = std::ptr::null_mut();
     // SAFETY: path_w ist nullterminiert und lebt bis nach dem Aufruf; key wird beschrieben.
-    let r = unsafe { RegOpenKeyExW(root, path_w.as_ptr(), 0, access, &mut key) };
+    let r = unsafe { RegOpenKeyExW(hkey(root), path_w.as_ptr(), 0, access, &mut key) };
     if r != ERROR_SUCCESS {
-        return Err(format!("Registry-Schlüssel nicht lesbar (Fehler {r})."));
+        return Err(r);
     }
     Ok(Key(key))
+}
+
+fn open(root: Root, path: &str, access: u32) -> Result<Key, String> {
+    open_code(root, path, access).map_err(|r| format!("Registry-Schlüssel nicht lesbar (Fehler {r})."))
+}
+
+/// Fehlertext beim Schreiben: „Zugriff verweigert“ (5) eigens benennen.
+fn write_error(r: u32) -> String {
+    if r == 5 {
+        "Zugriff verweigert (Fehler 5).".into()
+    } else {
+        format!("Registry-Wert konnte nicht geschrieben werden (Fehler {r}).")
+    }
+}
+
+/// Schlüssel zum Schreiben öffnen; fehlt er, wird er angelegt (nur für feste Pfade aus `perf/`).
+fn open_or_create(root: Root, path: &str) -> Result<Key, String> {
+    let path_w = wide(path);
+    let mut key: HKEY = std::ptr::null_mut();
+    // SAFETY: path_w nullterminiert; Klasse/Sicherheit/Disposition dürfen null sein.
+    let r = unsafe {
+        RegCreateKeyExW(
+            hkey(root),
+            path_w.as_ptr(),
+            0,
+            std::ptr::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE | KEY_QUERY_VALUE,
+            std::ptr::null(),
+            &mut key,
+            std::ptr::null_mut(),
+        )
+    };
+    if r != ERROR_SUCCESS {
+        return Err(write_error(r));
+    }
+    Ok(Key(key))
+}
+
+/// Zahl (REG_DWORD) schreiben; der Schlüssel wird bei Bedarf angelegt.
+pub fn set_dword(root: Root, path: &str, value: &str, data: u32) -> Result<(), String> {
+    let key = open_or_create(root, path)?;
+    let name = wide(value);
+    let bytes = data.to_le_bytes();
+    // SAFETY: bytes lebt bis nach dem Aufruf, Länge 4 passt zu REG_DWORD.
+    let r = unsafe { RegSetValueExW(key.0, name.as_ptr(), 0, REG_DWORD, bytes.as_ptr(), 4) };
+    if r != ERROR_SUCCESS {
+        return Err(write_error(r));
+    }
+    Ok(())
+}
+
+/// Binärwert (REG_BINARY) schreiben; der Schlüssel wird bei Bedarf angelegt.
+pub fn set_binary(root: Root, path: &str, value: &str, data: &[u8]) -> Result<(), String> {
+    let key = open_or_create(root, path)?;
+    let name = wide(value);
+    // SAFETY: data lebt bis nach dem Aufruf, die Länge stimmt.
+    let r = unsafe { RegSetValueExW(key.0, name.as_ptr(), 0, REG_BINARY, data.as_ptr(), data.len() as u32) };
+    if r != ERROR_SUCCESS {
+        return Err(write_error(r));
+    }
+    Ok(())
+}
+
+/// Wert löschen, auch wenn der Schlüssel fehlt (dann gibt es den Wert ja nicht).
+pub fn delete_value_if_any(root: Root, path: &str, value: &str) -> Result<(), String> {
+    let key = match open_code(root, path, KEY_SET_VALUE) {
+        Ok(k) => k,
+        Err(ERROR_FILE_NOT_FOUND) => return Ok(()),
+        Err(r) => return Err(write_error(r)),
+    };
+    let name = wide(value);
+    // SAFETY: name ist nullterminiert.
+    let r = unsafe { RegDeleteValueW(key.0, name.as_ptr()) };
+    if r != ERROR_SUCCESS && r != ERROR_FILE_NOT_FOUND {
+        return Err(write_error(r));
+    }
+    Ok(())
+}
+
+/// Lesen mit Unterscheidung: Ok(None) = Schlüssel oder Wert fehlt, Err = nicht lesbar.
+pub fn read_dword_opt(root: Root, path: &str, value: &str) -> Result<Option<u32>, String> {
+    match open_code(root, path, KEY_QUERY_VALUE) {
+        Err(ERROR_FILE_NOT_FOUND) => Ok(None),
+        Err(r) => Err(format!("Registry-Schlüssel nicht lesbar (Fehler {r}).")),
+        Ok(_) => read_dword(root, path, value),
+    }
+}
+
+/// Binärwert lesen: Ok(None) = Schlüssel oder Wert fehlt.
+pub fn read_binary_opt(root: Root, path: &str, value: &str) -> Result<Option<Vec<u8>>, String> {
+    let key = match open_code(root, path, KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS) {
+        Ok(k) => RegKey(k),
+        Err(ERROR_FILE_NOT_FOUND) => return Ok(None),
+        Err(r) => return Err(format!("Registry-Schlüssel nicht lesbar (Fehler {r}).")),
+    };
+    Ok(key.raw(value).map(|(_, b)| b))
 }
 
 /// Zeichenkette lesen. Ok(None) = Wert existiert nicht.
@@ -228,6 +331,42 @@ impl RegKey {
                     break;
                 }
             }
+        }
+        out
+    }
+
+    /// Schlüssel öffnen, wenn er existiert: Ok(None) = fehlt.
+    pub fn open_opt(root: Root, path: &str) -> Result<Option<RegKey>, String> {
+        match open_code(root, path, KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS) {
+            Ok(k) => Ok(Some(RegKey(k))),
+            Err(ERROR_FILE_NOT_FOUND) => Ok(None),
+            Err(r) => Err(format!("Registry-Schlüssel nicht lesbar (Fehler {r}).")),
+        }
+    }
+
+    /// Namen aller Werte (höchstens 2000; Namen bis 16 383 Zeichen laut Doku).
+    pub fn value_names(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut buf = vec![0u16; 16_384];
+        for index in 0..2000u32 {
+            let mut len = buf.len() as u32;
+            // SAFETY: buf hat `len` Zeichen Platz; Typ/Daten werden nicht abgefragt (null).
+            let r = unsafe {
+                RegEnumValueW(
+                    self.0 .0,
+                    index,
+                    buf.as_mut_ptr(),
+                    &mut len,
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            };
+            if r != ERROR_SUCCESS {
+                break; // ERROR_NO_MORE_ITEMS oder Fehler
+            }
+            out.push(String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]));
         }
         out
     }
