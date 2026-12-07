@@ -19,7 +19,7 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 | Temps | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD; SMART-Details in Infos | **2 (fertig)** |
 | Checks | Diagnose mit Ampel, Erklärung und „Was tun“, Kühlungs-Check | **3 (fertig)** |
 | Leistung | Modi, Energie, visuelle Effekte, Autostart, Windows-Extras – mit Snapshot und Rückgängig | **4 (fertig)** |
-| Windows einrichten | Debloat, Einstellungen, Software über winget, Presets | 5 |
+| Einrichten | Apps entfernen, Einstellungen & Datenschutz, Programme über winget, Windows Update anstossen, Presets | **5 (fertig)** |
 
 - **Pro Etappe nur das Modul der Etappe bauen** – keine Funktionen späterer Etappen vorziehen.
 - Module stehen in `src/modules.ts` (Reihenfolge = Seitenleiste = Strg+1…7, `stage`, Ein-Satz-Beschreibung).
@@ -36,6 +36,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   **Kein HTTP-/TLS-Crate:** HTTPS-Abfragen (öffentliche IP, Update-Check) macht das WebView per `fetch`;
   einzige Ausnahme ist der PawnIO-Installer (WinHTTP im Backend, siehe unten).
   Kein Opener-/Autostart-Plugin: Browser/Explorer öffnen (ShellExecuteW) und Registry (`winreg.rs`) über windows-sys.
+  **Etappe 5:** zusätzlich `windows` 0.62 (nur Windows; Features `ApplicationModel`, `Foundation`, `Foundation_Collections`,
+  `Management_Deployment`, `Win32_System_Com`, `Win32_System_UpdateAgent`, `Win32_System_Variant`) und `windows-core` 0.62
+  (für `#[implement]`) – für WinRT `PackageManager` und die COM-API des Windows Update Agent, was mit windows-sys nicht
+  bequem geht. Dieselbe Version bringen Tauri/WebView2 schon mit.
   Neue Abhängigkeiten nur mit gutem Grund und Begründung im PR.
 - Ziel: **kleine .exe, wenig RAM, Start < 1 s**, keine unnötigen Abhängigkeiten, keine Web-Fonts (offline!).
 
@@ -58,7 +62,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     **Checks** (`checks.test.ts`: Zusammenfassung/Zählregel Windows 11, Sortieren/Einklappen, Übersicht, Bericht „Prüfungen“,
     Öffnen-IDs/Gruppen/Schwellen/Kühlungs-Phasen TS ↔ Rust gleich, „ss“ statt „ß“),
     **Leistung** (`perf.test.ts`: Zeilen/uiGroup, Vormerken, Modus vormerken, Verlauf/Ergebnis-Texte, Bericht „Leistung &
-    Einstellungen“ ohne Argumente, Zeitlimits/Effekt-Tabellen Mock ↔ Rust gleich, „ss“ statt „ß“).
+    Einstellungen“ ohne Argumente, Zeitlimits/Effekt-Tabellen Mock ↔ Rust gleich, „ss“ statt „ß“),
+    **Einrichten** (`setup.test.ts`: Vormerken, Preset übernehmen, Gruppen-Sperren im Sheet, Ergebnis-Texte, Updates-Anzeige
+    de-CH, Bericht „Einrichtung“ mit Escaping, ID-Regel TS ↔ Rust, Apps/Programme/Einstellungs-IDs Mock ↔ Rust gleich,
+    jede ID in `docs/einrichten-quellen.md`, „ss“ statt „ß“).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
   - `cd src-tauri && cargo test` – Rust-Tests (u. a. `paths` portabel ja/nein, `winver`, `webview2`, Validierung,
     Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs; Etappe 1:
@@ -70,7 +77,11 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     gerätegebundenes Ergebnis, unbekannte Öffnen-IDs, Zeitlimit/Panik eines Jobs, Kühlungs-Bewertung und Abbruchbedingungen;
     Etappe 4: Whitelist (IDs, erlaubte Orte), Planer (nichts zu tun, Richtlinie, Admin, fehlende Funktion, unerlaubte Werte),
     Modus-Tabellen und -Erkennung, Snapshot hin/zurück inkl. „nicht gesetzt“, kaputte/zu neue Datei, Gerätebindung,
-    Verlauf max. 10, Abweichungen, Snapshot nicht schreibbar → keine Änderung, Zurücklesen, Abbrechen, StartupApproved-Kodierung).
+    Verlauf max. 10, Abweichungen, Snapshot nicht schreibbar → keine Änderung, Zurücklesen, Abbrechen, StartupApproved-Kodierung,
+    Hersteller bei rundll32-Einträgen; Etappe 5: Planer (nichts zu tun, Richtlinie, Admin, fehlende API, gemischte Gruppen,
+    Reihenfolge), Ablauf (Snapshot zuerst, Häkchen, Snapshot scheitert, Anhalten), Whitelist, Negativliste, Auflösung
+    ID → Paket, Fehlercodes beim Entfernen, winget-Argumente/ID-Regel/Exit-Codes/Ausgabe-Bereinigung, Preset-Parser und
+    Dateinamen, Protokoll (200, kaputte Datei, Gerätebindung, keine Pfade), Updates-Einordnung/DECIMAL).
     Unter Linux braucht das `libwebkit2gtk-4.1-dev` und `libayatana-appindicator3-dev`.
     `cargo test -- --ignored` macht echte DNS-Abfragen (braucht Netz).
   - `cd src-tauri && cargo clippy --target x86_64-pc-windows-msvc` – **typprüft den Windows-Code**
@@ -93,6 +104,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   Leistung: `?perf=win11|win10|custom|policy|history|partial|fail|drift` (Standard win11; win10 = kein Energiemodus →
   Plan-Rückfall; partial = Anwenden mit Teilerfolg; fail = Snapshot nicht schreibbar) · `?autostart=many|none|broken` ·
   `?extras=win10|win11`. Der Mock schreibt nichts, er verändert nur einen Speicher im Frontend.
+  Einrichten: `?setup=win11|win10|nowinget|nostore|partial|fail|denied|policy|reboot|slow` (Standard win11; nowinget = winget fehlt,
+  nostore = PackageManager fehlt, partial = Teilerfolg, fail = Snapshot nicht schreibbar, denied = Windows lehnt Entfernen ab,
+  policy = Zeilen durch Richtlinie gesperrt, reboot = Neustart nötig/ausstehend, slow = lange Installation) ·
+  `?updates=none|some|many|error|long` (Standard some) · `?preset=ok|bad|new|big` (was „Importieren …“ liefert).
   WLAN-Mock: Passwort mit „falsch“ = falsches Passwort, Netz „Hotspot-Handy“ = Zeitüberschreitung.
   Kompaktmodus im Browser = Kasten 380×260 (`body.compact-sim`).
 - Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert), Mindestfenster 900×600.
@@ -152,6 +167,14 @@ src-tauri/src/
   perf/snapshot.rs    perf-history.json: Format, Gerätebindung (MachineGuid + SID), atomar + zurücklesen, Abweichungen
   perf/store.rs       dünne Windows-Schicht: lesen/schreiben je Store, Richtlinien erkennen (nur lesen)
   perf/exec.rs        EINZIGER Schreibweg: Snapshot zuerst, Schritte mit Zurücklesen, Abbrechen, gespeicherter Plan
+  -- Modul Einrichten (Etappe 5, SCHREIBT/ENTFERNT/INSTALLIERT – nur über feste Listen) --
+  setup/mod.rs        Typen (StepKind, RowResult), Planer `plan_setup` (rein), Ablauf `run` (Hands-Trait, getestet), Befehle
+  setup/settings.rs   Whitelist-Erweiterung (HKCU: Datenschutz, Explorer, Taskleiste) – hängt an perf::defs(), Wirkungs-Hinweise
+  setup/appx.rs       feste Apps-Liste APPS (ID → Paketnamen), Negativliste NEVER, Auflösung, Fehlertexte, PackageManager
+  setup/winget.rs     kuratierte Liste CURATED, ID-Regel, Argumentbau (ALLOWED_FLAGS/FORBIDDEN), Exit-Codes, Ausgabe, Prozess
+  setup/updates.rs    Windows Update Agent: nur suchen (BeginSearch/RequestAbort), Einordnung (rein)
+  setup/presets.rs    Preset-Format, strenger Parser, Dateinamen, eingebautes Beispiel, Ordner „Presets“
+  setup/log.rs        Protokoll setup-log.json: gerätegebunden, max. 200, bereinigt
 src-tauri/pawnio-modules/  IntelMSR.bin, AMDFamily17.bin (signiert, unverändert, LGPL-2.1) + COPYING + README
 src/
   main.ts      Fenster-Gerüst: Chrome, Seitenleiste, Module, Verlauf (Zurück/Vorwärts), Tasten, Kompaktmodus
@@ -187,6 +210,10 @@ src/
   perfstore.ts (Zustand + Vormerkung) · views/power.ts (Modul Leistung) + views/power/parts.ts (Zeile, Modus, Leiste,
   Abweichung) + views/power/startup.ts (Autostart-Tabelle) + views/power/sheet.ts (Vorschau, Anwenden, Ergebnis, Verlauf)
   + views/power/gallery.ts · mock-perf.ts
+  setuptypes.ts / setuputil.ts (rein + getestet: Vormerken, Preset übernehmen, Sperren, Texte, Updates, Bericht „Einrichtung“) /
+  setupstore.ts (Zustand + Vormerkung) · views/setup.ts (Modul Einrichten) + views/setup/parts.ts (App-/Programm-Zeile,
+  Ergebnis) + views/setup/sheet.ts (drei Gruppen, Häkchen, Ablauf) + views/setup/updates.ts + views/setup/presets.ts
+  (Preset-Leiste, Speichern, Protokoll) + views/setup/gallery.ts · mock-setup.ts
 docs/design/uebersicht-mockup.html   freigegebene Design-Vorlage (massgebend)
 assets/logo.svg                      Logo-Quelle (Platzhalter), Icons daraus erzeugen
 ```
@@ -361,6 +388,65 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Whitelist (Liste „weggelassen“ in den Modul-Kommentaren und im PR).
 - Öffnen-Ziele `appsfeatures`/`backgroundapps` (Hintergrund-Apps) und `taskmgr` aus `checks/open.rs`.
 
+## Modul Einrichten (Etappe 5) – entfernt Apps und installiert Programme
+Riskanter als Leistung: Apps entfernen und Programme installieren kann kein Snapshot zurückdrehen. Die 11 Regeln aus
+Etappe 4 gelten weiter (wörtlich), dazu:
+
+### Sicherheitsregeln 12 bis 20 (verbindlich)
+12. Apps entfernen nur aus der festen Liste (ID → Paketname im Backend). Die Negativliste (Ziel 2) wird immer geprüft, auch bei gültiger ID. Das Frontend schickt nie einen Paketnamen.
+13. Kein Entfernen von Frameworks, Systempaketen, dem Store oder dem App Installer. (Der App Installer enthält winget; ohne ihn bricht der Bereich „Programme“.)
+14. winget nur mit festem Pfad, festem Argument-Array, ohne Shell. Erlaubte Bausteine und Verbote wie in Ziel 4. Quelle immer `winget`, immer `--exact`.
+15. Lizenzzustimmung nur mit dem Häkchen im Sheet. Ohne Häkchen kein `--accept-…`.
+16. Presets sind Daten. Kein Befehl, kein Pfad, keine URL, keine freie Zeichenkette erreicht je `CreateProcess`, die Registry oder das Dateisystem ausser über eine Whitelist-ID oder die ID-Regel für winget. Unbekanntes wird übersprungen.
+17. Nicht rückgängig zu machende Schritte (Apps entfernen, Programme installieren) sind im Sheet gekennzeichnet und bestätigungspflichtig (Häkchen je Gruppe).
+18. Kein Eingriff in Richtlinien, Sicherheitsfunktionen und Windows Update: nichts unter `HKLM\SOFTWARE\Policies`, nichts an Defender, Firewall, UAC, SmartScreen, Windows-Update-Einstellungen.
+19. Kein eigener Netzwerkcode. Sys-Conf macht selbst keine HTTP-Anfragen. Netzwerk nur über winget und die Windows Update Agent API, beides nur auf Klick.
+20. Kein erzwungener Neustart und keine Abmeldung, auch nicht nach `0x8A150109`. Das Ergebnis sagt „Neustart nötig“.
+
+**Erweiterung von Regel 3 (erlaubte Orte), genau diese Orte:** `PackageManager` (nur Entfernen aus der Liste), `winget.exe`
+(Regel 14), Windows Update Agent (nur Suchen) und neue HKCU-Whitelist-Einträge (`setup/settings.rs`). Regel 7 bleibt:
+**`winget.exe` ist die einzige Ausnahme für ein externes Programm** – Begründung: Für das Installieren gibt es keine native,
+dokumentierte API, die ohne weitere Abhängigkeiten auskommt (die winget-COM-API bräuchte ein eigenes Paket und Registrierung).
+
+### Belegstufen (verbindlich für jeden Whitelist-, Apps- und Programm-Eintrag)
+- **A** – von Microsoft dokumentiert (Learn, Policy CSP, Win32-/WinRT-Referenz): darf rein.
+- **B** – undokumentiert, aber von mindestens zwei unabhängigen, etablierten Quellen gleich beschrieben und per Zurücklesen
+  prüfbar: darf rein, Vermerk „undokumentiert“.
+- **C** – nur Forenwissen, eine einzige Quelle oder widersprüchlich: kommt **nicht** rein (Liste „weggelassen“ im PR).
+- Tabelle aller Einträge mit Ort, Stufe und Quelle: `docs/einrichten-quellen.md` (Test prüft, dass jede ID dort steht).
+  Neue Einträge: zuerst dort belegen, dann einbauen.
+
+### Umsetzung
+- **Ein Ablauf:** Vormerken (Frontend, `setupstore.ts`) → `setup_plan` (rein: `plan_setup`; Einstellungen über
+  `perf::plan::plan_steps`) → Sheet mit drei Gruppen und Kopfsätzen → `setup_apply(planId, ack)` → `setup::run`:
+  Snapshot (wie Etappe 4) → Gruppe 1 über `perf::exec::execute` → Gruppe 2 → Gruppe 3. Gelingt der Snapshot nicht: Gruppe 1
+  wird nicht geändert, 2 und 3 laufen, wenn bestätigt. Abbrechen zwischen zwei Schritten, nie mitten in einer (De-)Installation.
+  Nur ein Schreibvorgang gleichzeitig (dasselbe Schloss wie Leistung: `perf::exec::APPLYING`).
+- **Einstellungen** sind Einträge derselben Whitelist (Gruppen `privacy`/`shell`, nur HKCU, nie Admin, nie Policies); dieselbe
+  Rückgängig-Logik und derselbe Verlauf wie Leistung. `Kind::Choice` + `Store::RegChoice` = DWORD mit festen Werten
+  (`offered` schreibbar, `known` nur Anzeige/Wiederherstellen). Keine Änderungsmeldung (nicht dokumentiert) – das Sheet sagt
+  „wirkt im nächsten Explorer-Fenster“ bzw. „nach erneuter Anmeldung“.
+- **Apps:** `appx::APPS` (Paketnamen = `Package.Id.Name`), `appx::NEVER_EXACT`/`NEVER_PREFIX` + `IsFramework` + `SignatureKind=System`.
+  Auflösung und Negativliste noch einmal direkt vor `RemovePackageAsync`. „Für alle Konten“ = `RemoveForAllUsers`
+  (ab Win 10 2004) + `DeprovisionPackageForAllUsersAsync` (Adminpflicht laut Doku). Fehlercodes → Sätze (`removal_error`).
+- **Programme:** `winget::CURATED` (IDs in microsoft/winget-pkgs belegt), eigene IDs nur aus Presets und nur nach
+  `valid_custom_id`. Argumente nur aus `ALLOWED_FLAGS`, nie `FORBIDDEN` (geprüft im Test **und** zur Laufzeit).
+  Ergebnis nur über den Exit-Code (`exit_outcome`, Codes aus winget-cli `returnCodes.md`), Ausgabe nur bereinigt angezeigt,
+  nie gespeichert/protokolliert. Zeitlimit 15 Min pro Paket.
+- **Updates:** nur `BeginSearch("IsInstalled=0 and IsHidden=0")` + `RequestAbort`; nie Download/Installation.
+  `ms-settings:windowsupdate-action` wird nicht verwendet (Wirkung unter Windows 11 nicht belegt).
+- **Presets:** `setup/presets.rs` – Format `format` (Pflicht, versioniert), `name`, `beschreibung`, `einstellungen [{id, wert}]`,
+  `apps_entfernen [id]`, `programme [{id}]`. Max. 256 KB / 500 Einträge; Unbekanntes → `skipped`. Ordner `Presets` im Datenordner,
+  Dateinamen nur Buchstaben/Ziffern/Leerzeichen/`. _ -`, nie überschreiben ohne Rückfrage, Import schreibt die geprüfte Fassung neu.
+  Erlaubt: Einstellungen von Einrichten und Windows-Extras (`settings::allowed_in_setup`) – nie Energie, Effekte, Autostart, Modi.
+- **Protokoll:** `setup-log.json`, Gerät + Benutzer (gleicher Hash wie Snapshots), max. 200 pro Besitzer, fremde Einträge ausgeblendet
+  und gezählt, Texte bereinigt (`log::sanitize`: keine Pfade/Befehle). Jeder ausgeführte Schritt wird sofort eingetragen.
+- **Bericht „Einrichtung“** (order 55): verwaltete Einstellungen, installierte Apps der Liste, winget (Version), letzte Einträge des
+  Protokolls ohne Gründe und ohne Sekunden. Liest nur.
+- **Öffnen-Ziele** neu in `checks/open.rs`: `privacy`, `language`, `appinstaller` (Store-Link von der Learn-Seite zu winget).
+- Nicht Teil von Sys-Conf: Büro-Sperren (Spiele/Social Media/Spotify blockieren, Browser privat, Standardbenutzer), Richtlinien,
+  Windows-Features, Standard-Apps, Tastaturlayout/Region, Hersteller-Software, OneDrive/Edge/Defender entfernen.
+
 ## Leistung (Laufzeit)
 - **Nichts im Hintergrund messen, wenn die Seite nicht offen ist.** Seiten mit Timern bekommen `activate()/deactivate()`
   (Module über `lifecycle` in `main.ts`, Netz-Bereiche über `lifecycle` in `views/net.ts`, Kompaktansicht eigens).
@@ -389,8 +475,9 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - Im portablen Modus **kein Autostart** (Backend lehnt ab, UI zeigt Hinweis).
 - Berichte: Standardordner im portablen Modus `Sys-Conf-Daten\Berichte` (wird bei Bedarf angelegt), sonst „Dokumente“.
 - Daten, die mitreisen sollen, gehören in config.json (über `config.rs`, streng prüfen) oder localStorage – nie
-  irgendwo sonst ins Profil schreiben. Einzige Ausnahme: der Verlauf des Moduls Leistung (`perf-history.json`, eigene
-  Datei im selben Datenordner, siehe `perf/snapshot.rs`).
+  irgendwo sonst ins Profil schreiben. Ausnahmen (eigene Dateien im selben Datenordner): der Verlauf des Moduls Leistung
+  (`perf-history.json`, siehe `perf/snapshot.rs`), das Protokoll von Einrichten (`setup-log.json`, `setup/log.rs`) und der
+  Ordner `Presets` (`*.sysconf-preset.json`, `setup/presets.rs`).
 - Release: `Sys-Conf_<version>_portable.zip` mit `sys-conf.exe` + leerem `Sys-Conf-Daten`.
 
 ## Daten und Einstellungen
@@ -408,7 +495,9 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - **F-Tasten gehören dem offenen Modul:** im Netz F1 Adapter, F2 Aktionen, F3 Tests, F4 Tabellen, F6 LAN, F7 WLAN,
   F8 Traffic, F9 Werkzeuge (nochmal = nächster Unter-Reiter). Infos: F1 System, F2 Hardware, F3 Laufwerke, F4 Akku,
   F6 Software. Temps: F5 misst sofort neu (keine Reiter). Checks: F5 = „Prüfung starten“ (ausdrücklicher Tastendruck).
-  Leistung: F5 liest den Zustand neu (ändert nie etwas); Palette „Modus … vormerken“ merkt nur vor, wendet nie an. Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
+  Leistung: F5 liest den Zustand neu (ändert nie etwas); Palette „Modus … vormerken“ merkt nur vor, wendet nie an.
+  Einrichten: F1 Apps entfernen, F2 Einstellungen, F3 Programme, F4 Updates, F5 liest neu; Palette „Preset vormerken …“ merkt
+  nur vor, wendet nie an. Spätere Module dürfen F-Tasten für ihre Reiter nutzen (F5 bleibt „Aktualisieren“).
 - Registry (`src/registry.ts`): `registerCommand({ id, title, category, hint?, keywords?, param?, visible?, run })`,
   Kategorien `SEITE AKTION TEST TOOL EINSTELLUNG`. **Jede Seite meldet ihre Befehle selbst an.**
   `run` ruft dieselbe Funktion wie der Button (mit Admin-Hinweis und Bestätigung); die Palette schliesst sich vor `run`.
