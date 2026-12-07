@@ -41,7 +41,7 @@ pub const STANDBY_TIMEOUT: u128 = 0x29f6c1db_86da_48c5_9fdb_f2b67b1f44da;
 
 pub const FASTSTART_PATH: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Power";
 
-/// Erlaubte Zeitlimits in Sekunden (0 = nie): 1, 2, 3, 5, 10, 15, 20, 30 Min, 1, 2, 3 Std.
+/// Erlaubte Zeitlimits in Sekunden (0 = nie): 1, 2, 3, 5, 10, 15, 20, 30 Min, 1, 2, 3 Std
 pub const TIMEOUTS: [u32; 12] = [60, 120, 180, 300, 600, 900, 1200, 1800, 3600, 7200, 10800, 0];
 /// Rückgängig darf auch ungewöhnliche Werte zurückschreiben, aber nichts Absurdes (max. 7 Tage).
 pub const TIMEOUT_RESTORE_MAX: u32 = 7 * 86_400;
@@ -168,13 +168,13 @@ pub fn add_current_option(s: &mut SettingState) {
     s.options.push(Opt { value: v, label });
 }
 
-/// Sekunden → „5 Min“, „1 Std.“, „nie“.
+/// Sekunden → „5 Min“, „1 Std“, „nie“ (wie fmtUptime im Frontend).
 pub fn timeout_text(secs: u32) -> String {
     match secs {
         0 => "nie".into(),
         s if s < 60 => format!("{s} s"),
-        s if s % 3600 == 0 => format!("{} Std.", s / 3600),
-        s if s > 3600 => format!("{} Std. {} Min", s / 3600, (s % 3600) / 60),
+        s if s % 3600 == 0 => format!("{} Std", s / 3600),
+        s if s > 3600 => format!("{} Std {} Min", s / 3600, (s % 3600) / 60),
         s => format!("{} Min", s / 60),
     }
 }
@@ -188,9 +188,9 @@ mod tests {
         assert_eq!(timeout_text(0), "nie");
         assert_eq!(timeout_text(60), "1 Min");
         assert_eq!(timeout_text(1800), "30 Min");
-        assert_eq!(timeout_text(3600), "1 Std.");
-        assert_eq!(timeout_text(10800), "3 Std.");
-        assert_eq!(timeout_text(5400), "1 Std. 30 Min");
+        assert_eq!(timeout_text(3600), "1 Std");
+        assert_eq!(timeout_text(10800), "3 Std");
+        assert_eq!(timeout_text(5400), "1 Std 30 Min");
         assert_eq!(timeout_text(240), "4 Min");
         assert_eq!(TIMEOUTS.len(), 12);
         assert!(TIMEOUTS.contains(&0), "„nie“ ist wählbar");
