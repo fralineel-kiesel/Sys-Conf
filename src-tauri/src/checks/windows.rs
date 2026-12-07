@@ -540,6 +540,11 @@ pub fn last_update() -> Vec<Finding> {
     }
 }
 
+/// Neustart ausstehend? (CBS, Windows Update) – auch für das Modul Einrichten (Etappe 5).
+pub fn reboot_flags() -> (bool, bool) {
+    sys::reboot_flags()
+}
+
 pub fn reboot_pending() -> Vec<Finding> {
     let (cbs, wu) = sys::reboot_flags();
     vec![eval_reboot(cbs, wu)]

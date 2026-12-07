@@ -58,7 +58,7 @@ export function createPower(): PowerModule {
   const notices = h("div", { class: "perf-notices" });
   const adminNote = h("div", { class: "chk-admin-note dim small" });
   const modeCard = panel("MODUS", { cls: "perf-card perf-mode-card" });
-  const cards: Record<PerfGroup, ReturnType<typeof panel>> = {
+  const cards: Record<"power" | "visual" | "startup" | "extras", ReturnType<typeof panel>> = {
     power: panel(GROUP_TITLE.power, { cls: "perf-card" }),
     visual: panel(GROUP_TITLE.visual, { cls: "perf-card" }),
     startup: panel(GROUP_TITLE.startup, { cls: "perf-card perf-card-wide" }),

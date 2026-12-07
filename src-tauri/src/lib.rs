@@ -69,6 +69,7 @@ mod ps;
 mod report;
 mod runner;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod setup;
 mod sha256;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod smart;
@@ -370,6 +371,15 @@ pub fn run() {
             perf::perf_plan,
             perf::perf_apply,
             perf::perf_cancel,
+            setup::setup_state,
+            setup::setup_plan,
+            setup::setup_apply,
+            setup::setup_cancel,
+            setup::setup_updates_search,
+            setup::setup_updates_cancel,
+            setup::setup_preset_load,
+            setup::setup_preset_import,
+            setup::setup_preset_save,
         ])
         .build(tauri::generate_context!())
         .expect("Sys-Conf konnte nicht gestartet werden");

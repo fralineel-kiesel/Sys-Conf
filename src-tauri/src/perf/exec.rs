@@ -150,7 +150,8 @@ struct Stored {
 static PLAN: Mutex<Option<Stored>> = Mutex::new(None);
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 static CANCEL: AtomicBool = AtomicBool::new(false);
-static APPLYING: Mutex<()> = Mutex::new(());
+/// Nur ein Schreibvorgang gleichzeitig – auch das Modul Einrichten (Etappe 5) nimmt dieses Schloss.
+pub(crate) static APPLYING: Mutex<()> = Mutex::new(());
 
 pub fn cancel() {
     CANCEL.store(true, Ordering::SeqCst);
@@ -221,7 +222,7 @@ pub fn make_plan(req: PlanRequest) -> Result<Plan, String> {
 }
 
 /// Lesen/Schreiben über die Whitelist (Windows).
-struct RealIo;
+pub(crate) struct RealIo;
 
 impl Io for RealIo {
     fn read(&mut self, id: &str) -> Option<PerfValue> {

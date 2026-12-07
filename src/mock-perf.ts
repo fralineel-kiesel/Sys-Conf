@@ -142,11 +142,31 @@ const DEFS: Def[] = [
     }),
   ),
   { id: "extras.gamemode", group: "extras", label: "Spielmodus", help: "Windows bevorzugt laufende Spiele und hält Hintergrundarbeit zurück. Auf Arbeitsgeräten meist ohne Nutzen.", kind: "toggle", value: B(true), win11: true, defaultOn: true },
+  // --- Modul Einrichten (Etappe 5): dieselbe Whitelist, dieselben IDs wie setup/settings.rs ---
+  { id: "privacy.advertising_id", group: "privacy", label: "Werbe-ID für personalisierte Werbung", help: "Apps dürfen eine Werbe-ID nutzen, um dir passende Werbung zu zeigen.", kind: "toggle", value: B(true) },
+  { id: "privacy.tailored", group: "privacy", label: "Individuelle Erlebnisse mit Diagnosedaten", help: "Microsoft nutzt deine Diagnosedaten für persönliche Tipps, Werbung und Empfehlungen.", kind: "toggle", value: UNSET },
+  { id: "privacy.inking", group: "privacy", label: "Freihand- und Eingabeerkennung verbessern", help: "Windows schickt Freihand- und Tippdaten an Microsoft, um die Erkennung zu verbessern.", kind: "toggle", value: B(true) },
+  { id: "privacy.language_list", group: "privacy", label: "Websites dürfen meine Sprachliste abrufen", help: "Websites erfahren, welche Sprachen du eingestellt hast, um Inhalte passend anzuzeigen.", kind: "toggle", value: UNSET, defaultOn: true },
+  { id: "privacy.track_progs", group: "privacy", label: "App-Starts für Start und Suche merken", help: "Windows merkt sich, welche Apps du startest, und passt Startmenü und Suche daran an.", kind: "toggle", value: B(true) },
+  { id: "explorer.file_ext", group: "shell", label: "Dateiendungen anzeigen", help: "Der Explorer zeigt Endungen wie .pdf oder .exe – so erkennt man getarnte Dateien.", kind: "toggle", value: UNSET, defaultOn: false },
+  { id: "explorer.hidden", group: "shell", label: "Versteckte Dateien und Ordner anzeigen", help: "Geschützte Systemdateien bleiben trotzdem ausgeblendet (die fasst Sys-Conf nie an).", kind: "toggle", value: B(false), defaultOn: false },
+  { id: "explorer.launch_this_pc", group: "shell", label: "Explorer öffnet „Dieser PC“", help: "Ein neues Explorer-Fenster zeigt die Laufwerke statt „Start“ bzw. „Schnellzugriff“.", kind: "toggle", value: UNSET, defaultOn: false },
+  { id: "taskbar.align_left", group: "shell", label: "Taskleiste links ausrichten", help: "Startknopf und Apps stehen links statt in der Mitte – wie bei Windows 10.", kind: "toggle", value: UNSET, win11: true, defaultOn: false },
+  { id: "taskbar.search", group: "shell", label: "Suche in der Taskleiste", help: "Wie die Suche in der Taskleiste erscheint.", kind: "choice", value: N(2), win11: true, options: [{ value: N(0), label: "ausgeblendet" }, { value: N(1), label: "nur Symbol" }, { value: N(2), label: "Suchfeld" }] },
+  { id: "taskbar.taskview", group: "shell", label: "Knopf „Aufgabenansicht“ in der Taskleiste", help: "Zeigt den Knopf für die Übersicht aller Fenster und Desktops.", kind: "toggle", value: B(true), win11: true },
+  { id: "start.recommendations", group: "shell", label: "Empfehlungen im Startmenü (Tipps, neue Apps)", help: "Windows zeigt im Startmenü Tipps, Verknüpfungen und neue Apps. Wirkung je nach Build verschieden.", kind: "toggle", value: B(true), win11: true },
 ];
+
+/** IDs der Mock-Einstellungen (Test: gleich wie die Whitelist in Rust) */
+export const MOCK_SETTING_IDS = (): string[] => DEFS.map((d) => d.id);
 
 /** aktuelle Rohwerte (das „System“ des Mocks) */
 const values = new Map<string, PerfValue>(DEFS.map((d) => [d.id, d.value]));
-const POLICY = new Set(scenario === "policy" ? ["power.faststart", "power.display.ac", "extras.suggested.338393", "extras.suggested.353694", "extras.suggested.353696"] : []);
+const POLICY = new Set([
+  ...(scenario === "policy" ? ["power.faststart", "power.display.ac", "extras.suggested.338393", "extras.suggested.353694", "extras.suggested.353696"] : []),
+  // Einrichten: ?setup=policy sperrt Datenschutz- und Taskleisten-Zeilen (Richtlinie, nur gelesen)
+  ...(params.get("setup") === "policy" ? ["privacy.advertising_id", "privacy.tailored", "taskbar.search"] : []),
+]);
 
 // --- Autostart ---------------------------------------------------------------------------------
 const OFF_RAW = (ts: number) => `03000000${(BigInt(ts + 11_644_473_600) * 10_000_000n).toString(16).padStart(16, "0").match(/../g)!.reverse().join("")}`;
@@ -178,6 +198,7 @@ function baseEntries(): MockEntry[] {
     { source: "hkcu", name: "Sys-Conf", command: '"D:\\Tools\\sys-conf.exe" --tray', path: "D:\\Tools\\sys-conf.exe", publisher: null, protected: "Autostart von Sys-Conf – wird in den Einstellungen geschaltet." },
     { source: "hklm", name: "SecurityHealth", command: "%windir%\\system32\\SecurityHealthSystray.exe", path: "C:\\Windows\\system32\\SecurityHealthSystray.exe", publisher: "Microsoft Corporation", protected: "Windows-Komponente (Windows-Sicherheit) – nicht ändern." },
     { source: "hklm", name: "RtkAudUService", command: '"C:\\Windows\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_1a2b\\RtkAudUService64.exe" -background', path: "C:\\Windows\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_1a2b\\RtkAudUService64.exe", publisher: "Realtek Semiconductor" },
+    { source: "hklm", name: "Logitech Download Assistant", command: "C:\\Windows\\system32\\rundll32.exe C:\\Windows\\System32\\LogiLDA.dll,LogiFetch", path: "C:\\Windows\\system32\\rundll32.exe", publisher: "Logitech, Inc." },
     { source: "hklm32", name: "Adobe Acrobat Synchronizer", command: '"C:\\Program Files (x86)\\Adobe\\Acrobat DC\\Acrobat\\AdobeCollabSync.exe"', path: "C:\\Program Files (x86)\\Adobe\\Acrobat DC\\Acrobat\\AdobeCollabSync.exe", publisher: "Adobe Inc." },
     { source: "userfolder", name: "Zoom.lnk", command: "C:\\Users\\lino\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Zoom.lnk", path: "C:\\Users\\lino\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Zoom.lnk", publisher: null, missing: false },
     { source: "commonfolder", name: "Logitech Options.lnk", command: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\StartUp\\Logitech Options.lnk", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\StartUp\\Logitech Options.lnk", publisher: null, missing: false },
@@ -551,4 +572,42 @@ export async function perfApply(planId: number): Promise<ApplyResult> {
 
 export async function perfCancel(): Promise<void> {
   cancelled = true;
+}
+
+// --- Für den Einrichten-Mock: derselbe „Schreibweg“ (Snapshot im Verlauf, Werte im Speicher) ---
+
+/** Plan nur für Einstellungen (wie perf::plan::plan_steps). */
+export async function mockSettingsPlan(changes: { id: string; value: PerfValue }[]): Promise<PlanStep[]> {
+  if (!changes.length) return [];
+  const p = await perfPlan({ changes, mode: null, restore: null });
+  lastPlan = null;
+  return p.steps;
+}
+
+/** Snapshot + Schreiben. `fail` = Snapshot nicht schreibbar (dann nichts geändert). */
+export function mockWriteSettings(steps: PlanStep[], label: string, fail: boolean): { snapshotId: string; rows: OutcomeRow[]; error: string | null } {
+  const changes = steps.filter((s) => s.action === "change");
+  const row = (s: PlanStep, result: OutcomeRow["result"], reason = ""): OutcomeRow => ({
+    id: s.id,
+    label: s.label,
+    group: s.group,
+    result,
+    reason,
+    fromText: s.fromText,
+    toText: s.toText,
+    needsAdmin: reason.includes("Adminrechte"),
+    relogin: false,
+    uiGroup: s.uiGroup,
+  });
+  if (!changes.length) return { snapshotId: "", rows: steps.map((s) => row(s, s.action === "same" ? "same" : "skipped", s.reason)), error: null };
+  if (fail) return { snapshotId: "", rows: [], error: "Mock: Der Datenordner ist schreibgeschützt." };
+  const snapshotId = `m-${Date.now()}`;
+  history.unshift({ id: snapshotId, at: now(), label, items: values.size, values: [...values], after: null });
+  history.splice(10);
+  const rows = steps.map((s) => {
+    if (s.action !== "change") return row(s, s.action === "same" ? "same" : "skipped", s.reason);
+    values.set(s.id, s.to);
+    return row(s, "changed");
+  });
+  return { snapshotId, rows, error: null };
 }

@@ -17,7 +17,7 @@ Offiziell unterstützt: **Windows 10 22H2 (x64)** und **Windows 11**.
 | **Netz** | alle Funktionen von Net-Conf (siehe unten) | **fertig** |
 | **Checks** | Diagnose mit Ampel, Erklärung und „Was tun“, Kühlungs-Check | **fertig** (Etappe 3) |
 | **Leistung** | Modi, Energie, visuelle Effekte, Autostart, Windows-Extras – mit Snapshot und Rückgängig | **fertig** (Etappe 4) |
-| **Windows einrichten** | Debloat, Einstellungen, Software über winget, Presets | kommt in Etappe 5 |
+| **Einrichten** | Apps entfernen, Datenschutz- und Komforteinstellungen, Programme über winget, Windows Update anstossen, Presets | **fertig** (Etappe 5) |
 
 ### Infos (nur lesen)
 
@@ -97,9 +97,45 @@ Das erste Modul, das etwas verändert. Darum gilt: **Ein Klick merkt nur vor.** 
 
 > **Firmen-PCs:** Viele Einstellungen sind dort per Gruppenrichtlinie festgelegt – solche Zeilen sind gesperrt, Sys-Conf versucht nie, sie zu umgehen. Energiesparplan und Zeitlimits gelten für den ganzen PC (so speichert Windows sie). Im Zweifel vorher mit der IT abklären.
 
+### Einrichten (für frisch aufgesetzte Rechner)
+
+Vorinstallierte Apps entfernen, Datenschutz- und Komforteinstellungen setzen, Programme installieren, Windows Update anstossen – und das Ganze als **Preset** (Datei, auch auf dem USB-Stick) auf jedem neuen Laptop mit einem Klick **vormerken**. Wie bei Leistung gilt: **Nichts passiert, bis du auf „Anwenden“ klickst.** Ein Sheet zeigt vorher alles, in drei Gruppen:
+
+| Gruppe | Was | Rückgängig? |
+|---|---|---|
+| **Einstellungen** | Werbe-ID, individuelle Erlebnisse, Freihand-/Eingabeerkennung, Sprachliste für Websites, App-Starts merken; Dateiendungen, versteckte Dateien, Explorer öffnet „Dieser PC“; unter Windows 11 Taskleiste links, Suche in der Taskleiste, Aufgabenansicht-Knopf, Empfehlungen im Startmenü | **ja** – derselbe Snapshot und Verlauf wie Leistung |
+| **Apps entfernen** | nur Apps einer festen Liste (z. B. Solitaire, News, Wetter, Tipps, Clipchamp, Teams privat, Feedback-Hub, Xbox, Copilot) | **nein** – im Microsoft Store wieder installierbar |
+| **Programme installieren** | kuratierte Liste über winget (7-Zip, VLC, Firefox, Chrome, Thunderbird, Notepad++, Acrobat Reader, LibreOffice, PowerToys, Windows Terminal, WinDirStat, HWiNFO) und eigene winget-IDs aus Presets | **nein** – über „Installierte Apps“ deinstallieren |
+
+Für Apps und Programme braucht es je ein **Häkchen** („Ich weiss, dass dies nicht über Sys-Conf rückgängig gemacht wird“), für Programme zusätzlich die **Zustimmung zu den Lizenzbedingungen** – nur dann gibt Sys-Conf winget `--accept-package-agreements --accept-source-agreements` mit. Ausgeführt wird in dieser Reihenfolge, abbrechbar zwischen zwei Schritten (nie mitten in einer Installation). Danach: Ergebnis je Schritt (erledigt, schon erledigt, übersprungen, fehlgeschlagen, Neustart nötig) und ein Eintrag im **Protokoll**.
+
+**Was Sys-Conf nicht ändert:** keine Richtlinien (nichts unter `HKLM\SOFTWARE\Policies`), nichts an Defender, Firewall, UAC, SmartScreen oder den Windows-Update-Einstellungen, keine Standard-Apps, kein Tastaturlayout, keine Region. Nie entfernt werden Microsoft Store, App Installer (enthält winget), Windows-Sicherheit, Terminal, Einstellungen, Edge/WebView2, Frameworks und Systempakete. Keine Hersteller-Software, kein OneDrive. Sys-Conf startet den Explorer nie neu, meldet nie ab und startet nie neu – auch nicht, wenn ein Programm einen Neustart verlangt.
+
+- **Mehrere Benutzerkonten:** Die Einstellungen gelten nur für das Konto, unter dem Sys-Conf läuft. Apps entfernt Sys-Conf standardmässig **nur für dein Konto**; „Für alle Konten und neue Konten verhindern“ braucht Adminrechte. **Grosse Windows-Updates (Funktionsupdates) können einzelne Apps wieder bereitstellen.** Lehnt Windows das Entfernen ab (z. B. Copilot auf manchen Versionen), steht das ehrlich im Ergebnis.
+- **winget und der App Installer:** winget gehört zum „App Installer“ aus dem Microsoft Store und ist pro Benutzer registriert. Er fehlt z. B. unter Windows 10 ohne App Installer, in der Windows-Sandbox oder in einem Konto, das sich noch nie angemeldet hat. Läuft Sys-Conf unter einem anderen Administratorkonto (Passwort-Abfrage statt Bestätigung), gilt das winget dieses Kontos. Sys-Conf installiert den App Installer nicht selbst – es gibt nur einen Knopf zur Store-Seite. Das Netzwerk benutzt allein winget; Sys-Conf macht selbst keine Anfragen.
+- **Updates:** Sys-Conf **sucht nur** (Windows Update Agent, nur auf Klick, abbrechbar) und zeigt Titel, KB-Nummer, Art, ungefähre Grösse und „Neustart nötig“. Installieren übernimmt Windows Update – dafür gibt es [Windows Update öffnen] und [Updateverlauf öffnen].
+- **Firmen-PCs:** Durch Richtlinie festgelegte Einstellungen sind gesperrt; winget kann durch Richtlinien blockiert sein (dann steht das im Ergebnis). Im Zweifel vorher mit der IT abklären.
+
+**Presets** sind kleine JSON-Dateien (`*.sysconf-preset.json`) im Ordner **`Presets`** im Datenordner (portabel `Sys-Conf-Daten\Presets`, sonst `%APPDATA%\Sys-Conf\Presets`). **Ein Preset führt nie etwas aus** – „Preset vormerken“ füllt nur die Vorgemerkt-Leiste, das Sheet zeigt danach alles, inklusive der winget-IDs. Presets enthalten nur IDs aus den Listen von Sys-Conf, keine Gerätekennung, keinen Benutzernamen, keine Pfade. Format:
+
+```json
+{
+  "format": 1,
+  "name": "Frischer Laptop",
+  "beschreibung": "Kurzer Satz",
+  "einstellungen": [ { "id": "privacy.advertising_id", "wert": false }, { "id": "taskbar.search", "wert": 1 } ],
+  "apps_entfernen": [ "solitaire", "clipchamp" ],
+  "programme": [ { "id": "7zip.7zip" } ]
+}
+```
+
+Streng geprüft: höchstens 256 KB und 500 Einträge; unbekannte Felder, IDs und Werte (auch Pfade, Befehle, URLs) werden **nie ausgeführt**, sondern als „unbekannt, übersprungen“ gemeldet. Eigene winget-IDs müssen der Regel `Hersteller.Programm` genügen (Buchstaben, Ziffern, `. _ + -`) und sind im Sheet als „aus dem Preset, nicht von Sys-Conf geprüft“ markiert. Mitgeliefert: „Frischer Laptop (Vorschlag)“. Einstellungen der Windows-Extras aus Leistung dürfen in Presets vorkommen, Leistungsmodi und Autostart nicht (geräteabhängig).
+
+**Protokoll:** `setup-log.json` im Datenordner, die letzten 200 Einträge pro Gerät und Benutzer, ohne Befehlszeilen, Pfade oder Ausgaben. Einträge eines anderen PCs (USB-Stick) werden ausgeblendet und nur gezählt. Quellen und Belegstufen jeder Einstellung, App und winget-ID: [`docs/einrichten-quellen.md`](docs/einrichten-quellen.md).
+
 ### Bericht-Export
 
-„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke inkl. SMART, Akku, Temperaturen, Prüfungen, Leistung & Einstellungen, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
+„Bericht“ in der Toolbar, „Bericht exportieren …“ in der Übersicht oder Strg+K: Abschnitte wählen (System, Hardware, Laufwerke inkl. SMART, Akku, Temperaturen, Prüfungen, Leistung & Einstellungen, Einrichtung, Netzwerk, Software), Format **HTML** (eine Datei, druckbar, ohne externe Inhalte) oder **Text** (für Tickets und Mails), dann in die Zwischenablage oder **Speichern …** (Windows-Speichern-Dialog; portabel in `Sys-Conf-Daten\Berichte`, sonst „Dokumente“).
 
 > **Datenschutz:** Der Bericht enthält Seriennummer, Computername und Netzwerkdaten – vor dem Weitergeben prüfen. Nie enthalten sind die öffentliche IP, WLAN-Passwörter/-Schlüssel, der Produktschlüssel (auch nicht teilweise) und Befehlszeilen von Autostart-Programmen (nur der Programmpfad). Der Export ändert nie etwas.
 
@@ -147,6 +183,7 @@ Viele Aktionen brauchen Administratorrechte – sie tragen das Badge **Admin**. 
 - Ohne diesen Ordner: `%APPDATA%\Sys-Conf` bzw. für den WebView2 `%LOCALAPPDATA%\app.sysconf.desktop`.
 - Ist der Ordner nicht beschreibbar (z. B. schreibgeschützter Stick), meldet Sys-Conf das und speichert in `%APPDATA%\Sys-Conf`.
 - Im portablen Modus ist der Autostart gesperrt (ein USB-Stick steckt nicht immer).
+- Presets (`Sys-Conf-Daten\Presets`), der Verlauf von Leistung und das Protokoll von Einrichten reisen mit. Verlauf und Protokoll eines anderen PCs bzw. Benutzers sind auf PC 2 nie wiederherstellbar und werden ausgeblendet; Presets funktionieren überall.
 - Einstellungen → **Daten** zeigt, wo die Daten liegen, mit „Ordner öffnen“.
 
 ### Hinweise

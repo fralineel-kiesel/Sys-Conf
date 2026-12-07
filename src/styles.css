@@ -2825,3 +2825,129 @@ body.compact .sb-admin + .sb-sep {
   gap: var(--sp-1);
   align-items: baseline;
 }
+
+/* --- Modul Einrichten (Etappe 5) – baut auf den Bausteinen von Leistung auf ------------- */
+.setup-preset-host:empty {
+  display: none;
+}
+.setup-presetbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+}
+.setup-preset-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.setup-preset-label {
+  font-weight: bold;
+}
+.setup-preset-line .select-wrap {
+  flex: 1 1 calc(220rem / 12);
+  min-width: 0;
+}
+.setup-preset-line .tselect {
+  width: 100%;
+}
+.setup-lock-note {
+  font-size: var(--fs-small);
+  color: var(--warn-text);
+}
+.setup-locked .setup-body,
+.setup-locked .setup-preset-host {
+  pointer-events: none;
+  opacity: 0.6;
+}
+.setup-id {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.setup-cat {
+  margin-top: var(--sp-2);
+}
+.setup-note {
+  padding-top: var(--sp-1);
+}
+/* Sheet: drei Gruppen, Häkchen, Konto-Wahl */
+.setup-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--table-grid);
+}
+.setup-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: bold;
+}
+.setup-group-title svg {
+  width: calc(14rem / 12);
+  height: calc(14rem / 12);
+  flex: none;
+}
+.setup-group-head.irreversible .setup-group-title svg {
+  color: var(--warn-text);
+}
+.setup-preview .perf-plan-row code {
+  justify-self: end;
+}
+.setup-acks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  background: var(--perf-pending-bg);
+  border-radius: 4px;
+}
+.setup-scope {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2rem / 12);
+}
+.setup-field .tinput {
+  width: 100%;
+}
+/* Ergebnis: winget-Ausgabe einklappbar, immer als Text */
+.setup-output {
+  grid-column: 1 / -1;
+}
+.setup-output pre {
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-1) var(--sp-2);
+  max-height: calc(140rem / 12);
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  background: var(--table-stripe);
+  border: 1px solid var(--table-grid);
+  border-radius: 4px;
+}
+/* Updates */
+.setup-searching {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.setup-upd-sum {
+  font-weight: bold;
+}
+.setup-upd-title {
+  overflow-wrap: anywhere;
+}

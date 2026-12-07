@@ -3207,12 +3207,14 @@ dependencies = [
 
 [[package]]
 name = "sys-conf"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "windows",
+ "windows-core",
  "windows-sys 0.61.2",
 ]
 

@@ -1,6 +1,6 @@
 [package]
 name = "sys-conf"
-version = "0.5.0"
+version = "0.6.0"
 description = "Sys-Conf – Schweizer Taschenmesser für Windows-PCs"
 authors = ["Sys-Conf"]
 edition = "2021"
@@ -79,6 +79,25 @@ features = [
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ]
+
+# Etappe 5 (Einrichten): WinRT/COM, was in windows-sys nicht bequem geht – PackageManager
+# (Apps entfernen) und Windows Update Agent (nur suchen). Dieselbe Version, die Tauri/WebView2
+# ohnehin schon mitbringen (windows 0.62) – darum kaum zusätzliche Grösse. Nur die nötigen Features.
+# windows-core: nötig für das #[implement]-Makro (Rückruf der Update-Suche).
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+  "ApplicationModel",
+  "Foundation",
+  "Foundation_Collections",
+  "Management_Deployment",
+  "Win32_System_Com",
+  "Win32_System_UpdateAgent",
+  "Win32_System_Variant",
+]
+
+[target.'cfg(windows)'.dependencies.windows-core]
+version = "0.62"
 
 # Release-Build auf kleine Dateigrösse trimmen.
 [profile.release]

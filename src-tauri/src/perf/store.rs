@@ -302,6 +302,12 @@ mod imp {
                 Ok(Some(x)) => Read::Error(format!("Unerwarteter Wert {x} – wird nicht angefasst.")),
                 Err(e) => Read::Error(e),
             },
+            Store::RegChoice(c) => match read_dword_opt(root(c.hive), c.path, c.name) {
+                Ok(None) => Read::Value(PerfValue::Unset),
+                Ok(Some(x)) if c.label(x).is_some() => Read::Value(PerfValue::Num(x)),
+                Ok(Some(x)) => Read::Error(format!("Unerwarteter Wert {x} – wird nicht angefasst.")),
+                Err(e) => Read::Error(e),
+            },
             Store::Spi(s) => match spi_get(s) {
                 Ok(b) => Read::Value(PerfValue::Bool(b)),
                 Err(e) => Read::Error(e),
@@ -371,6 +377,9 @@ mod imp {
                 }
                 Ok(())
             }
+            // Nur bekannte Werte (der Plan hat sie schon geprüft – hier ein zweites Mal)
+            (Store::RegChoice(c), PerfValue::Num(n)) if c.label(*n).is_some() => set_dword(root(c.hive), c.path, c.name, *n),
+            (Store::RegChoice(c), PerfValue::Unset) => delete_value_if_any(root(c.hive), c.path, c.name),
             (Store::Spi(s), PerfValue::Bool(b)) => spi_set(s, *b),
             (Store::PowerMode { ac }, PerfValue::Guid(gs)) => set_mode(ac, gs),
             (Store::Scheme, PerfValue::Guid(gs)) => {

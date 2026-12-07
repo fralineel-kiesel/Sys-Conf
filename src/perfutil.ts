@@ -26,6 +26,8 @@ export const GROUP_TITLE: Record<PerfGroup, string> = {
   visual: "VISUELLE EFFEKTE",
   startup: "AUTOSTART-PROGRAMME",
   extras: "WINDOWS-EXTRAS",
+  privacy: "DATENSCHUTZ",
+  shell: "EXPLORER, TASKLEISTE UND START",
 };
 
 export const MODE_LABEL: Record<ModeId, string> = { saver: "Sparsam", balanced: "Ausgewogen", performance: "Leistung" };
@@ -57,7 +59,8 @@ export function valueLabel(s: Pick<SettingState, "group" | "options">, v: PerfVa
     case "bool":
       return s.group === "startup" ? (v.v ? "eingeschaltet" : "ausgeschaltet") : v.v ? "an" : "aus";
     case "num":
-      return timeoutText(v.v);
+      // Auswahl (Etappe 5) hat eigene Beschriftungen; Zeitlimits fallen auf den Zeit-Text zurück
+      return s.options.find((o) => sameValue(o.value, v))?.label ?? timeoutText(v.v);
     case "guid":
       return s.options.find((o) => sameValue(o.value, v))?.label ?? "unbekannt";
     case "raw":

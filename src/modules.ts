@@ -24,7 +24,7 @@ export const MODULES: ModuleDef[] = [
   { id: "net", label: "Netz", icon: "globe", color: "blue", group: "GERÄT", stage: 0, summary: "Adapter, Aktionen, Tests, Tabellen, LAN, WLAN, Traffic und Werkzeuge." },
   { id: "checks", label: "Checks", icon: "check", color: "green", group: "WERKZEUGE", stage: 3, summary: "Diagnose mit Ampel, verständlicher Erklärung und „Was tun“." },
   { id: "power", label: "Leistung", icon: "gauge", color: "orange", group: "WERKZEUGE", stage: 4, summary: "Leistungsprofile mit Snapshot und Rückgängig." },
-  { id: "setup", label: "Windows einrichten", icon: "window", color: "blue", group: "WERKZEUGE", stage: 5, summary: "Debloat, Einstellungen, Software über winget und Presets." },
+  { id: "setup", label: "Einrichten", icon: "window", color: "blue", group: "WERKZEUGE", stage: 5, summary: "Apps entfernen, Einstellungen, Programme über winget, Updates und Presets." },
 ];
 
 export const SETTINGS_MODULE: ModuleDef = {

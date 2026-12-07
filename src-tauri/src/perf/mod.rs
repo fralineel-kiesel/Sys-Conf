@@ -103,6 +103,10 @@ pub enum Group {
     Visual,
     Startup,
     Extras,
+    /// Modul Einrichten (Etappe 5): Datenschutz-Schalter (nur HKCU)
+    Privacy,
+    /// Modul Einrichten (Etappe 5): Explorer, Taskleiste, Startmenü (nur HKCU)
+    Shell,
 }
 
 /// Art der Einstellung (bestimmt erlaubte Werte und das Bedienelement).
@@ -119,6 +123,8 @@ pub enum Kind {
     Scheme,
     /// nur Anzeige (z. B. ClearType)
     Info,
+    /// Auswahl aus festen Zahlenwerten (`Store::RegChoice`, z. B. Suche in der Taskleiste)
+    Choice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,6 +147,23 @@ pub struct RegValue {
     pub default_on: Option<bool>,
 }
 
+/// DWORD-Wert mit mehreren festen Werten (Auswahl). `offered` darf Sys-Conf schreiben,
+/// `known` kennt es zusätzlich nur zum Anzeigen/Wiederherstellen; alles andere = „nicht lesbar“.
+#[derive(Debug, Clone, Copy)]
+pub struct RegChoice {
+    pub hive: Hive,
+    pub path: &'static str,
+    pub name: &'static str,
+    pub offered: &'static [(u32, &'static str)],
+    pub known: &'static [(u32, &'static str)],
+}
+
+impl RegChoice {
+    pub fn label(&self, v: u32) -> Option<&'static str> {
+        self.offered.iter().chain(self.known.iter()).find(|(x, _)| *x == v).map(|(_, l)| *l)
+    }
+}
+
 /// Richtlinie, die eine Einstellung sperrt (nur gelesen!).
 #[derive(Debug, Clone, Copy)]
 pub struct Policy {
@@ -155,6 +178,8 @@ pub struct Policy {
 #[derive(Debug, Clone, Copy)]
 pub enum Store {
     Reg(RegValue),
+    /// DWORD mit festen Zahlenwerten (nur HKCU, Etappe 5)
+    RegChoice(RegChoice),
     /// `SystemParametersInfoW` mit BOOL (siehe visual.rs)
     Spi(visual::Spi),
     /// Energiemodus (powrprof, ab Windows 11)
@@ -188,8 +213,10 @@ pub struct Def {
 }
 
 /// Alle festen Einträge in Anzeige- und Schreibreihenfolge (Plan vor Modus!).
+/// Die Einträge des Moduls Einrichten (Etappe 5) hängen hinten an: dieselbe Whitelist, derselbe
+/// Schreibweg, derselbe Snapshot – „die Whitelist wächst, die Regeln nicht“.
 pub fn defs() -> impl Iterator<Item = &'static Def> {
-    power::DEFS.iter().chain(visual::DEFS.iter()).chain(extras::DEFS.iter())
+    power::DEFS.iter().chain(visual::DEFS.iter()).chain(extras::DEFS.iter()).chain(crate::setup::settings::DEFS.iter())
 }
 
 pub fn def(id: &str) -> Option<&'static Def> {
@@ -284,9 +311,10 @@ pub fn build_state(d: &Def, read: Read, caps: &Caps, locked: Option<String>, opt
         avail = Avail::Missing;
         why = "Gibt es erst ab Windows 11.".into();
     }
-    let unsettable = matches!(d.store, Store::Reg(_));
+    let unsettable = matches!(d.store, Store::Reg(_) | Store::RegChoice(_));
     let effective = match (&value, d.store) {
         (Some(PerfValue::Unset), Store::Reg(r)) => r.default_on.map(PerfValue::Bool),
+        (Some(PerfValue::Unset), Store::RegChoice(_)) => None,
         (v, _) => v.clone(),
     };
     if avail == Avail::Ok {
@@ -325,6 +353,13 @@ pub fn value_text(s: &SettingState, v: &PerfValue) -> String {
     match v {
         PerfValue::Bool(b) if s.group == Group::Startup => if *b { "eingeschaltet" } else { "ausgeschaltet" }.into(),
         PerfValue::Bool(b) => if *b { "an" } else { "aus" }.into(),
+        PerfValue::Num(n) if s.kind == Kind::Choice => match s.options.iter().find(|o| &o.value == v) {
+            Some(o) => o.label.clone(),
+            None => match def(&s.id).map(|d| d.store) {
+                Some(Store::RegChoice(c)) => c.label(*n).map(String::from).unwrap_or_else(|| format!("Wert {n}")),
+                _ => format!("Wert {n}"),
+            },
+        },
         PerfValue::Num(n) => power::timeout_text(*n),
         PerfValue::Guid(g) => s.options.iter().find(|o| &o.value == v).map(|o| o.label.clone()).unwrap_or_else(|| format!("unbekannt ({g})")),
         PerfValue::Raw(r) => match unhex(r).map(|b| startup::decode(Some(&b))) {
@@ -398,7 +433,10 @@ pub fn read_all(with_history: bool) -> PerfState {
         }
         let read = store::read(d, &power_info);
         let locked = store::policy_lock(d);
-        let options = power::options(d, &power_info);
+        let options = match d.store {
+            Store::RegChoice(c) => c.offered.iter().map(|&(v, l)| Opt { value: PerfValue::Num(v), label: l.into() }).collect(),
+            _ => power::options(d, &power_info),
+        };
         settings.push(build_state(d, read, &caps, locked, options));
     }
     // Optionen, die vom gelesenen Wert abhängen (z. B. ungewöhnliches Zeitlimit „4 Min“)
@@ -476,7 +514,7 @@ mod tests {
         let ids: Vec<_> = defs().map(|d| d.id).collect();
         for (i, id) in ids.iter().enumerate() {
             assert!(!ids[..i].contains(id), "doppelt: {id}");
-            assert!(id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.'), "{id}");
+            assert!(id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'_'), "{id}");
             assert!(!id.starts_with("startup:"), "startup: ist für Autostart-Einträge reserviert");
         }
         assert!(def("power.scheme").is_some());
@@ -496,6 +534,11 @@ mod tests {
     #[test]
     fn nur_erlaubte_orte() {
         for d in defs() {
+            if let Store::RegChoice(c) = d.store {
+                assert!(!c.path.to_ascii_lowercase().contains("policies"), "{}: nie in Policies schreiben", d.id);
+                assert_eq!(c.hive, Hive::User, "{}: Auswahl-Werte nur unter HKCU", d.id);
+                assert!(!d.admin, "{}", d.id);
+            }
             if let Store::Reg(r) = d.store {
                 assert!(!r.path.to_ascii_lowercase().contains("policies"), "{}: nie in Policies schreiben", d.id);
                 match r.hive {

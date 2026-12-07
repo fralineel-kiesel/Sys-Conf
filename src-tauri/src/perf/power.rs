@@ -157,10 +157,15 @@ pub fn options(d: &Def, info: &PowerInfo) -> Vec<Opt> {
 /// Ungewöhnlicher aktueller Wert (z. B. 4 Min) erscheint als eigene Option „(aktuell)“.
 pub fn add_current_option(s: &mut SettingState) {
     let Some(v) = s.value.clone() else { return };
-    if !matches!(s.kind, Kind::Minutes | Kind::Scheme | Kind::Mode) || s.options.iter().any(|o| o.value == v) {
+    if !matches!(s.kind, Kind::Minutes | Kind::Scheme | Kind::Mode | Kind::Choice) || s.options.iter().any(|o| o.value == v) {
         return;
     }
     let label = match &v {
+        // Auswahl: bekannter, aber nicht angebotener Wert (z. B. Suche „Symbol und Beschriftung“)
+        PerfValue::Num(n) if s.kind == Kind::Choice => match super::def(&s.id).map(|d| d.store) {
+            Some(super::Store::RegChoice(c)) => format!("{} (aktuell)", c.label(*n).unwrap_or("unbekannt")),
+            _ => return,
+        },
         PerfValue::Num(n) => format!("{} (aktuell)", timeout_text(*n)),
         PerfValue::Guid(g) => format!("unbekannt ({})", &g[..8.min(g.len())]),
         _ => return,

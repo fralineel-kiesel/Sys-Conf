@@ -9,6 +9,7 @@ import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, Syste
 import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type { CheckRun, CoolingAvailability, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
 import type { ApplyResult, PerfProgress, PerfState, Plan, PlanRequest } from "./perftypes";
+import type { Ack, ImportResult, Preset, PresetInfo, PresetSelection, SetupPlan, SetupProgress, SetupRequest, SetupResult, SetupState, UpdateResult } from "./setuptypes";
 import type {
   ActionId,
   AdapterInfo,
@@ -71,6 +72,7 @@ export async function initBackend(): Promise<void> {
     listen<boolean>("compact-changed", (e) => events.compact.emit(e.payload)),
     listen<PawnioProgress>("pawnio-progress", (e) => events.pawnioProgress.emit(e.payload)),
     listen<PerfProgress>("perf-progress", (e) => events.perfProgress.emit(e.payload)),
+    listen<SetupProgress>("setup-progress", (e) => events.setupProgress.emit(e.payload)),
   ]);
 }
 
@@ -312,6 +314,26 @@ export const backend = {
   perfApply: (planId: number): Promise<ApplyResult> => (isTauri ? invoke<ApplyResult>("perf_apply", { planId }) : mock.perfApply(planId)),
   /** Zwischen zwei Einstellungen anhalten */
   perfCancel: (): Promise<void> => (isTauri ? invoke<void>("perf_cancel") : mock.perfCancel()),
+
+  // ---- Etappe 5: Einrichten (Vormerken → Plan → Sheet → Anwenden; Presets merken nur vor) ----
+  /** Apps der Liste, winget, Programme, Protokoll, Presets lesen – ändert nichts */
+  setupState: (): Promise<SetupState> => (isTauri ? invoke<SetupState>("setup_state") : mock.setupState()),
+  /** Vorschau planen (nur IDs + erlaubte Werte) – ändert nichts */
+  setupPlan: (request: SetupRequest): Promise<SetupPlan> => (isTauri ? invoke<SetupPlan>("setup_plan", { request }) : mock.setupPlan(request)),
+  /** Den gezeigten Plan ausführen – nur seine ID und die Häkchen gehen über die Brücke */
+  setupApply: (planId: number, ack: Ack): Promise<SetupResult> => (isTauri ? invoke<SetupResult>("setup_apply", { planId, ack }) : mock.setupApply(planId, ack)),
+  /** Nach dem laufenden Schritt anhalten (nie mitten in einer Installation) */
+  setupCancel: (): Promise<void> => (isTauri ? invoke<void>("setup_cancel") : mock.setupCancel()),
+  /** Windows Update: ausstehende Updates suchen – nur lesen, nur auf Klick */
+  setupUpdatesSearch: (): Promise<UpdateResult> => (isTauri ? invoke<UpdateResult>("setup_updates_search") : mock.setupUpdatesSearch()),
+  setupUpdatesCancel: (): Promise<void> => (isTauri ? invoke<void>("setup_updates_cancel") : mock.setupUpdatesCancel()),
+  /** Preset laden – zum Vormerken, führt nie etwas aus */
+  setupPresetLoad: (file: string): Promise<Preset> => (isTauri ? invoke<Preset>("setup_preset_load", { file }) : mock.setupPresetLoad(file)),
+  /** Preset-Datei wählen, prüfen, in den Preset-Ordner kopieren (null = abgebrochen) */
+  setupPresetImport: (): Promise<ImportResult | null> => (isTauri ? invoke<ImportResult | null>("setup_preset_import") : mock.setupPresetImport()),
+  /** Vorgemerktes als Preset speichern; Fehler „EXISTS:…“ = Datei vorhanden (nachfragen) */
+  setupPresetSave: (name: string, description: string, selection: PresetSelection, overwrite: boolean): Promise<PresetInfo> =>
+    isTauri ? invoke<PresetInfo>("setup_preset_save", { name, description, selection, overwrite }) : mock.setupPresetSave(name, description, selection, overwrite),
 
   // --- Kühlungs-Check (nur auf ausdrücklichen Klick) ---
   coolingStatus: (): Promise<CoolingAvailability> => (isTauri ? invoke<CoolingAvailability>("cooling_status") : mock.coolingStatus()),
