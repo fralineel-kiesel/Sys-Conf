@@ -152,6 +152,7 @@ function main(): void {
     // Im Browser (Mock) lässt sich das Fenster nicht verkleinern – Kasten in Zielgrösse zeigen
     if (!isTauri) document.body.classList.toggle("compact-sim", on);
     chrome.setCompact(on);
+    chrome.setCompactVisible(on || currentModule === "net");
     // Timer der verdeckten Seite pausieren bzw. wieder starten
     if (on) {
       if (currentModule) lifecycle[currentModule]?.deactivate();
@@ -198,12 +199,18 @@ function main(): void {
     }
     // Konsole nur im Netz-Modul (dort laufen Befehle mit Ausgabe)
     app.classList.toggle("with-console", module === "net");
+    // „Kompakt“ zeigt nur Netz-Werte – der Knopf steht darum nur im Netz (Etappe 6)
+    chrome.setCompactVisible(module === "net" || compactOn);
     prefs.set("view", module);
     mainEl.scrollTop = 0;
     noteLocation();
   }
   nav.show = show;
   nav.current = () => currentModule;
+  nav.startChecks = () => {
+    show("checks");
+    checksView.start();
+  };
   nav.showInfo = (tab) => {
     show("infos");
     infos.show(tab);

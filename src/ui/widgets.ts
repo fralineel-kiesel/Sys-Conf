@@ -3,12 +3,13 @@
 // an einer Stelle. (Die Namen panel/tbutton/tag … stammen noch aus Net-Conf und
 // bleiben, damit die Netz-Ansichten unverändert weiterlaufen.)
 //
-//   panel()/card()  Karte: weisser Kasten, Titel oben links, Badges oben rechts
+//   panel()/card()  Karte: weisser Kasten, Titel oben links (optional als Link), Badges oben rechts
+//   pageHead()      Seitenkopf aller Module (Icon-Kachel, Titel, Unterzeile, Aktionen)
 //   tbutton()       Button (Pille), primary = Standard-Button (Aqua-Blau)
 //   texButton()     Toolbar-Button (textured) mit Icon
 //   checkbox()      Checkbox  ·  radio() Radio-Gruppe
 //   choice()        Segmented Control (Auswahl)  ·  tabs() Reiter als Segmented Control
-//   kvRow()         Zeile "Label   Wert"
+//   kvRow()         Zeile "Label   Wert"  ·  kvLine() Wertzeile der Karten (eine Zeile, kürzt mit „…“)
 //   tag()           Status: Punkt + Wort ("[ONLINE]" → ● ONLINE), Badge oder Text
 //   table()         Tabelle mit abwechselnd gefärbten Zeilen
 //   progress()      Fortschrittsbalken  ·  bar()/hashBar() kleiner Balken in einer Zeile
@@ -31,9 +32,15 @@ export interface Panel {
   body: HTMLElement;
 }
 
-/** Karte (früher Panel): Titel oben links, `right` (Badges, Buttons) oben rechts. */
-export function panel(title: Child, opts: { cls?: string; right?: Child[] } = {}, ...children: Child[]): Panel {
-  const titleEl = h("div", { class: "card-title" }, title);
+/**
+ * Karte (früher Panel): Titel oben links, `right` (Badges, Buttons) oben rechts.
+ * `link`: der Titel selbst führt ins Modul (Übersicht, Etappe 6) – sichtbar beim Darüberfahren,
+ * per Tastatur erreichbar (Tab + Enter), `linkTitle` = Tooltip.
+ */
+export function panel(title: Child, opts: { cls?: string; right?: Child[]; link?: () => void; linkTitle?: string } = {}, ...children: Child[]): Panel {
+  const titleEl = opts.link
+    ? h("button", { class: "card-title card-title-link", type: "button", onclick: opts.link, title: opts.linkTitle }, title)
+    : h("div", { class: "card-title" }, title);
   const right = h("div", { class: "card-right" }, ...(opts.right ?? []));
   const body = h("div", { class: "card-body" }, ...children);
   const el = h("section", { class: `card ${opts.cls ?? ""}` }, h("header", { class: "card-head" }, titleEl, right), body);
@@ -175,6 +182,18 @@ export function tabs<T extends string>(
   };
   set(value);
   return { el, set };
+}
+
+/**
+ * Wertzeile der Karten (Etappe 6): Label links, Wert rechtsbündig in EINER Zeile. Ist der Wert zu
+ * lang, wird er mit „…“ gekürzt (nie umgebrochen, nie über den Kartenrand); voller Text im Tooltip.
+ * `big` = grosser Wert (22 px) wie „52 °C“ in der Vorlage.
+ */
+export function kvLine(label: string, value: Child, opts: { title?: string; big?: boolean; cls?: string } = {}): HTMLElement {
+  const v = h("span", { class: `kv-line-value${opts.big ? " big-value" : ""}` }, value);
+  const tip = opts.title ?? (typeof value === "string" ? value : value instanceof HTMLElement ? value.title || value.textContent || "" : "");
+  if (tip) v.title = tip;
+  return h("div", { class: `kv-line${opts.cls ? ` ${opts.cls}` : ""}` }, h("span", { class: "kv-line-label", title: label }, label), v);
 }
 
 /** Zeile "Label   Wert". Mehrere Werte stehen untereinander. */
@@ -407,14 +426,17 @@ export function hashBar(fraction: number, width = 10): HTMLElement {
   return bar(fraction, width);
 }
 
-/** Kopf einer Seite: grosses Icon, Titel, Untertitel (wie in der Design-Vorlage). */
+/**
+ * Kopf einer Seite – EIN Baustein für alle Module (Etappe 6): Icon-Kachel 46 px, Titel 17 px fett,
+ * eine Unterzeile 11 px grau, Aktionen rechts (brechen bei schmalem Fenster geordnet um).
+ */
 export function pageHead(ic: IconName, title: Child, sub: Child[] = [], right: Child[] = [], color?: IconColor): HTMLElement {
   return h(
     "header",
     { class: "page-head" },
     h("div", { class: "page-icon" }, icon(ic, color ?? "dark")),
     h("div", { class: "page-head-text" }, h("div", { class: "page-title" }, title), h("div", { class: "page-sub" }, ...sub)),
-    ...right,
+    right.length ? h("div", { class: "page-actions" }, ...right) : null,
   );
 }
 

@@ -19,6 +19,8 @@ export const nav = {
   startHealth: (): void => {},
   // Etappe 1: Modul Infos direkt auf einem Reiter öffnen (Übersicht „Details →“)
   showInfo: (_tab: "system" | "hardware" | "drives" | "battery" | "software"): void => {},
+  // Etappe 6: Übersicht „Checks starten“ – ins Modul Checks wechseln und dort die Prüfung starten
+  startChecks: (): void => {},
 };
 
 /** Zum Ping-Test springen und dort `target` anpingen (z. B. aus dem LAN-Scanner). */
