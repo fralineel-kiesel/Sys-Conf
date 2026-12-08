@@ -112,7 +112,7 @@ export function createChecks(): ChecksModule {
   );
 
   const groupsHost = h("div", { class: "stack" });
-  const el = h("section", { class: "view checks", "data-view": "checks" }, head, summary, adminNote, h("div", { class: "stack chk-stack" }, groupsHost, cooling.el));
+  const el = h("section", { class: "view checks page-narrow", "data-view": "checks" }, head, summary, adminNote, h("div", { class: "stack chk-stack" }, groupsHost, cooling.el));
 
   // --- Darstellung ----------------------------------------------------------------------
   function render(): void {
@@ -198,8 +198,8 @@ export function createChecks(): ChecksModule {
     status("Prüfung läuft …");
     try {
       const run = await checks.start();
-      if (run) status(`Prüfung fertig: ${summaryText(summarize(run.findings, isWin11()))}`, "ok");
-      else if (checks.progress()?.cancelled) status("Prüfung abgebrochen.");
+      if (run) status(`Prüfung fertig: ${summaryText(summarize(run.findings, isWin11()))}`, "ok", "checks");
+      else if (checks.progress()?.cancelled) status("Prüfung abgebrochen.", "info", "checks");
     } catch (e) {
       status(errorText(e), "error");
     }

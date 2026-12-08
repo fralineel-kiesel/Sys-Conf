@@ -215,7 +215,7 @@ const APPS = [row("solitaire", { recommended: true }), row("xbox"), row("bing_ne
   const rustProgs = ids(wingetRs.slice(wingetRs.indexOf("pub const CURATED"), wingetRs.indexOf("pub fn curated")), /Program \{ id: "([^"]+)"/g);
   const mockProgs = ids(mock.slice(mock.indexOf("MOCK_PROGRAMS"), mock.indexOf("const installed")), /\{ id: "([^"]+)", name/g);
   eq(mockProgs, rustProgs, "Programme: Mock = Rust");
-  eq(rustProgs.length, 12, "12 kuratierte Programme");
+  eq(rustProgs.length, 15, "15 kuratierte Programme (Etappe 6: + WizTree, Everything, iTunes)");
   const settingsRs = read("../src-tauri/src/setup/settings.rs");
   const rustSettings = ids(settingsRs.slice(settingsRs.indexOf("pub const DEFS"), settingsRs.indexOf("pub const NOTE_EXPLORER")), /"((?:privacy|explorer|taskbar|start)\.[a-z_]+)"/g);
   const mockPerf = read("../src/mock-perf.ts");

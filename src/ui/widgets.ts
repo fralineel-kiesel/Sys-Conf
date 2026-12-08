@@ -3,18 +3,20 @@
 // an einer Stelle. (Die Namen panel/tbutton/tag … stammen noch aus Net-Conf und
 // bleiben, damit die Netz-Ansichten unverändert weiterlaufen.)
 //
-//   panel()/card()  Karte: weisser Kasten, Titel oben links, Badges oben rechts
+//   panel()/card()  Karte: weisser Kasten, Titel oben links (optional als Link), Badges oben rechts
+//   pageHead()      Seitenkopf aller Module (Icon-Kachel, Titel, Unterzeile, Aktionen)
 //   tbutton()       Button (Pille), primary = Standard-Button (Aqua-Blau)
 //   texButton()     Toolbar-Button (textured) mit Icon
-//   checkbox()      Checkbox  ·  radio() Radio-Gruppe
+//   checkbox()      Checkbox  ·  radio() Radio-Gruppe  ·  listRow() Listenzeile (ganze Zeile schaltet)
 //   choice()        Segmented Control (Auswahl)  ·  tabs() Reiter als Segmented Control
-//   kvRow()         Zeile "Label   Wert"
+//   kvRow()         Zeile "Label   Wert"  ·  kvLine() Wertzeile der Karten (eine Zeile, kürzt mit „…“)
 //   tag()           Status: Punkt + Wort ("[ONLINE]" → ● ONLINE), Badge oder Text
 //   table()         Tabelle mit abwechselnd gefärbten Zeilen
 //   progress()      Fortschrittsbalken  ·  bar()/hashBar() kleiner Balken in einer Zeile
 //   badge()         kleines Etikett, adminBadge(), dangerBadge(), win11Badge()
 //   winOnly11()     Funktion als „Nur Windows 11“ ausgrauen
 //   noticeBox()     deutliche Hinweisfläche (Warnfarbe, Icon, Titel, Text, Buttons)
+//   clipValue()     langer Wert, mit „…“ gekürzt, voller Wert im Tooltip, Klick kopiert
 //   valView()       Wert mit Zustand (Modul Infos): Wert · „nicht verfügbar“ · Badge
 //                   „nicht hinterlegt“ · „nur mit Adminrechten“ + Neustart-Angebot
 import { breakParts, isShortValue } from "../format";
@@ -30,9 +32,15 @@ export interface Panel {
   body: HTMLElement;
 }
 
-/** Karte (früher Panel): Titel oben links, `right` (Badges, Buttons) oben rechts. */
-export function panel(title: Child, opts: { cls?: string; right?: Child[] } = {}, ...children: Child[]): Panel {
-  const titleEl = h("div", { class: "card-title" }, title);
+/**
+ * Karte (früher Panel): Titel oben links, `right` (Badges, Buttons) oben rechts.
+ * `link`: der Titel selbst führt ins Modul (Übersicht, Etappe 6) – sichtbar beim Darüberfahren,
+ * per Tastatur erreichbar (Tab + Enter), `linkTitle` = Tooltip.
+ */
+export function panel(title: Child, opts: { cls?: string; right?: Child[]; link?: () => void; linkTitle?: string } = {}, ...children: Child[]): Panel {
+  const titleEl = opts.link
+    ? h("button", { class: "card-title card-title-link", type: "button", onclick: opts.link, title: opts.linkTitle }, title)
+    : h("div", { class: "card-title" }, title);
   const right = h("div", { class: "card-right" }, ...(opts.right ?? []));
   const body = h("div", { class: "card-body" }, ...children);
   const el = h("section", { class: `card ${opts.cls ?? ""}` }, h("header", { class: "card-head" }, titleEl, right), body);
@@ -95,6 +103,62 @@ export function checkbox(label: string, checked: boolean, onchange: (v: boolean)
     onchange(v);
   });
   return el;
+}
+
+/**
+ * Die ganze Zeile schaltet das Häkchen (Etappe 6): Klick irgendwo in `row` (ausser auf einen
+ * anderen Button/Link/ein Feld) wirkt wie ein Klick auf `control`. Bedient wird per Tastatur
+ * weiterhin das Häkchen selbst (Tab + Leertaste) – es bleibt das eine zugängliche Element.
+ */
+export function wholeRowToggles(row: HTMLElement, control: HTMLElement): void {
+  row.classList.add("row-toggle");
+  row.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest("button, a, input, select, textarea, summary, label") && !control.contains(t)) return;
+    if (control.contains(t)) return; // der Klick aufs Häkchen schaltet schon selbst
+    if ((control as HTMLButtonElement).disabled) return;
+    control.click();
+  });
+}
+
+/**
+ * Listenzeile (Einrichten: Apps, Programme): Häkchen mit Name, darunter eine graue Zeile 11 px
+ * (Beschreibung · Hersteller · ID), optional ein Warnhinweis. Rechts kleine Abzeichen.
+ * Die ganze Zeile schaltet das Häkchen. `onToggle` fehlt oder `disabled` → gesperrt.
+ */
+export function listRow(opts: {
+  title: string;
+  checked: boolean;
+  onToggle?: (v: boolean) => void;
+  disabled?: boolean;
+  /** graue Zeile unter dem Namen */
+  desc?: Child[];
+  /** gelber/brauner Hinweis, bleibt sichtbar */
+  warn?: string | null;
+  /** Abzeichen rechts (vorgemerkt, nur Windows 11, gesperrt …) */
+  side?: Child[];
+  id?: string;
+}): HTMLElement {
+  const control = checkbox(opts.title, opts.checked, (v) => opts.onToggle?.(v));
+  const disabled = !opts.onToggle || !!opts.disabled;
+  if (disabled) {
+    (control as HTMLButtonElement).disabled = true;
+    control.setAttribute("aria-disabled", "true");
+  }
+  const desc = (opts.desc ?? []).filter((x) => x !== null && x !== undefined && x !== "");
+  const row = h(
+    "div",
+    { class: `lrow${opts.checked ? " pending" : ""}${disabled ? " locked" : ""}`, "data-id": opts.id },
+    h(
+      "div",
+      { class: "lrow-main" },
+      h("div", { class: "lrow-head" }, control, ...(opts.side ?? [])),
+      desc.length ? h("div", { class: "lrow-desc" }, ...desc.flatMap((d, i) => (i === 0 ? [d] : [h("span", { class: "lrow-sep", "aria-hidden": "true" }, "·"), d]))) : null,
+      opts.warn ? h("div", { class: "lrow-warn" }, opts.warn) : null,
+    ),
+  );
+  if (!disabled) wholeRowToggles(row, control);
+  return row;
 }
 
 /** Radio-Gruppe. */
@@ -174,6 +238,18 @@ export function tabs<T extends string>(
   };
   set(value);
   return { el, set };
+}
+
+/**
+ * Wertzeile der Karten (Etappe 6): Label links, Wert rechtsbündig in EINER Zeile. Ist der Wert zu
+ * lang, wird er mit „…“ gekürzt (nie umgebrochen, nie über den Kartenrand); voller Text im Tooltip.
+ * `big` = grosser Wert (22 px) wie „52 °C“ in der Vorlage.
+ */
+export function kvLine(label: string, value: Child, opts: { title?: string; big?: boolean; cls?: string } = {}): HTMLElement {
+  const v = h("span", { class: `kv-line-value${opts.big ? " big-value" : ""}` }, value);
+  const tip = opts.title ?? (typeof value === "string" ? value : value instanceof HTMLElement ? value.title || value.textContent || "" : "");
+  if (tip) v.title = tip;
+  return h("div", { class: `kv-line${opts.cls ? ` ${opts.cls}` : ""}` }, h("span", { class: "kv-line-label", title: label }, label), v);
 }
 
 /** Zeile "Label   Wert". Mehrere Werte stehen untereinander. */
@@ -357,6 +433,30 @@ export function copyable(value: string, text: string = value, opts: { breakable?
   );
 }
 
+/**
+ * Wert, der bei Platzmangel mit „…“ gekürzt wird (Etappe 6): nie umbrechen, nie etwas daneben
+ * überdecken. Der volle Wert steht im Tooltip. `copy` (Standard) = Klick kopiert den vollen Wert,
+ * Rückmeldung in der Statusleiste. Für Seriennummern, Modelle, Pfade in Tabellen und Karten.
+ */
+export function clipValue(value: string, opts: { copy?: boolean; title?: string; cls?: string } = {}): HTMLElement {
+  const tip = opts.title ?? value;
+  if (opts.copy === false) return h("span", { class: `clipv${opts.cls ? ` ${opts.cls}` : ""}`, title: tip }, value);
+  return h(
+    "button",
+    {
+      class: `value clipv${opts.cls ? ` ${opts.cls}` : ""}`,
+      type: "button",
+      title: `${tip}\nKlicken zum Kopieren`,
+      onclick: async () => {
+        const { status } = await import("./statusbar");
+        if (await copyText(value)) status(`kopiert: ${value}`, "ok");
+        else status("Kopieren fehlgeschlagen", "error");
+      },
+    },
+    h("span", {}, value),
+  );
+}
+
 /** Fortschrittsbalken (Aqua) für einen Wert 0..1. */
 export function progress(fraction: number, opts: { kind?: "warn" | "err"; inline?: boolean; label?: string } = {}): HTMLElement {
   const f = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
@@ -382,14 +482,17 @@ export function hashBar(fraction: number, width = 10): HTMLElement {
   return bar(fraction, width);
 }
 
-/** Kopf einer Seite: grosses Icon, Titel, Untertitel (wie in der Design-Vorlage). */
+/**
+ * Kopf einer Seite – EIN Baustein für alle Module (Etappe 6): Icon-Kachel 46 px, Titel 17 px fett,
+ * eine Unterzeile 11 px grau, Aktionen rechts (brechen bei schmalem Fenster geordnet um).
+ */
 export function pageHead(ic: IconName, title: Child, sub: Child[] = [], right: Child[] = [], color?: IconColor): HTMLElement {
   return h(
     "header",
     { class: "page-head" },
     h("div", { class: "page-icon" }, icon(ic, color ?? "dark")),
     h("div", { class: "page-head-text" }, h("div", { class: "page-title" }, title), h("div", { class: "page-sub" }, ...sub)),
-    ...right,
+    right.length ? h("div", { class: "page-actions" }, ...right) : null,
   );
 }
 
@@ -446,13 +549,15 @@ export function needsAdmin(): HTMLElement {
  */
 export function valView<T>(
   v: Val<T> | null | undefined,
-  opts: { fmt?: (x: T) => string; copy?: boolean; cls?: string; breakable?: boolean } = {},
+  opts: { fmt?: (x: T) => string; copy?: boolean; cls?: string; breakable?: boolean; clip?: boolean } = {},
 ): HTMLElement {
   if (!v || v.s === "na") return unavailable(v?.why);
   if (v.s === "empty") return notSetBadge(v.raw);
   if (v.s === "admin") return needsAdmin();
   const text = opts.fmt ? opts.fmt(v.v) : String(v.v);
   if (!text.trim()) return unavailable();
+  // clip: in Tabellen und Karten mit „…“ kürzen statt umbrechen (voller Wert im Tooltip)
+  if (opts.clip) return clipValue(text, { copy: opts.copy, cls: opts.cls });
   const el = opts.copy === false ? h("span", {}, text) : copyable(text, text, { breakable: opts.breakable });
   if (opts.cls) el.classList.add(...opts.cls.split(" "));
   return el;

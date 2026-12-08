@@ -52,7 +52,14 @@ export function presetBar(list: PresetInfo[], selected: string, opts: PresetBarO
   return h(
     "div",
     { class: "setup-presetbar" },
-    h("div", { class: "setup-preset-line" }, h("span", { class: "setup-preset-label" }, "Preset"), h("span", { class: "select-wrap" }, sel), pick, imp, save),
+    // Auswahlfeld höchstens 360 px, Knöpfe rechtsbündig (brechen bei schmalem Fenster geordnet um)
+    h(
+      "div",
+      { class: "setup-preset-line" },
+      h("span", { class: "setup-preset-label" }, "Preset"),
+      h("span", { class: "select-wrap" }, sel),
+      h("div", { class: "setup-preset-actions" }, pick, imp, save),
+    ),
     desc,
   );
 }

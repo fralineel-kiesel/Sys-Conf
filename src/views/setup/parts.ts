@@ -1,28 +1,26 @@
 // Bausteine des Moduls Einrichten – auch in der Galerie (?gallery=1) zu sehen.
-//   appRow()      eine App der festen Liste: Häkchen, Hersteller, Windows-Version, Hinweis, Zustand
-//   programRow()  ein Programm (kuratiert, aus dem Preset, ungültig, nicht verfügbar)
+//   appRow()      eine App der festen Liste: kompakte Listenzeile (Häkchen, Beschreibung, Hersteller
+//                 nur wenn nicht Microsoft, Abzeichen nur bei Einschränkung, Hinweis, Zustand)
+//   programRow()  ein Programm (kuratiert, aus dem Preset, ungültig, nicht verfügbar), winget-ID grau
 //   groupHead()   Kopf einer Gruppe im Sheet (Titel + Kopfsatz)
 //   resultList()  Ergebnis je Schritt (erledigt / schon erledigt / übersprungen / fehlgeschlagen / Neustart nötig)
 //   rebootNotice() „Neustart ausstehend“ – Sys-Conf startet nie neu
-import { CUSTOM_PROGRAM, GROUP_HEAD, mergeRows, RESULT_LABEL, resultKind, validProgramId, WIN_LABEL } from "../../setuputil";
-import type { AppRow, ProgramInfo, SetupRow, StepKind } from "../../setuptypes";
-import { h, type Child } from "../../ui/dom";
+import { CUSTOM_PROGRAM, GROUP_HEAD, HAND_ELEVATED_NOTE, HAND_INSTALL_INTRO, type HandInstall, mergeRows, publisherShown, RESULT_LABEL, resultKind, validProgramId, winOnlyLabel } from "../../setuputil";
+import type { AppRow, LinkOpened, ProgramInfo, SetupRow, StepKind } from "../../setuptypes";
+import { copyText, h, replaceChildren, type Child } from "../../ui/dom";
+import { status } from "../../ui/statusbar";
 import { icon } from "../../ui/icons";
-import { badge, checkbox, needsAdmin, noticeBox, statusText } from "../../ui/widgets";
+import { badge, clipValue, listRow, needsAdmin, noticeBox, panel, statusText, tbutton } from "../../ui/widgets";
 
 export type AppState = "locked" | "admin" | "refused" | null;
 
-/** Eine App-Zeile. Ein Klick merkt nur vor. */
+/** Eine App-Zeile (kompakte Listenzeile, die ganze Zeile schaltet). Ein Klick merkt nur vor. */
 export function appRow(r: Pick<AppRow, "id" | "label" | "publisher" | "summary" | "win" | "note" | "locked">, checked: boolean, onChange?: (on: boolean) => void, state: AppState = null): HTMLElement {
   const lockedWhy = r.locked ?? (state === "locked" ? "Durch Richtlinie gesperrt." : null);
-  const control = checkbox(r.label, checked, (v) => onChange?.(v));
-  const disabled = !onChange || !!lockedWhy;
-  if (disabled) {
-    (control as HTMLButtonElement).disabled = true;
-    control.setAttribute("aria-disabled", "true");
-  }
-  const side: Child[] = [h("span", { class: "dim small" }, WIN_LABEL[r.win])];
-  if (checked) side.unshift(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ entfernt"));
+  const side: Child[] = [];
+  if (checked) side.push(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ entfernt"));
+  const only = winOnlyLabel(r.win);
+  if (only) side.push(badge(only, "win11", `Diese App gibt es ${only.replace("nur ", "nur unter ")}.`));
   if (lockedWhy) {
     const b = badge("gesperrt", "warn", lockedWhy);
     b.prepend(icon("lock"));
@@ -30,42 +28,44 @@ export function appRow(r: Pick<AppRow, "id" | "label" | "publisher" | "summary" 
   }
   if (state === "admin") side.push(needsAdmin());
   if (state === "refused") side.push(h("span", { class: "status" }, statusText("err", "Windows erlaubt es nicht")));
-  return h(
-    "div",
-    { class: `perf-row setup-row${checked ? " pending" : ""}${disabled ? " locked" : ""}`, "data-id": r.id },
-    h(
-      "div",
-      { class: "perf-main" },
-      control,
-      h("div", { class: "perf-help dim small" }, `${r.summary} · ${r.publisher}`),
-      r.note ? h("div", { class: "perf-help warn-text small" }, r.note) : null,
-    ),
-    h("div", { class: "perf-side" }, ...side),
-  );
+  return listRow({
+    id: r.id,
+    title: r.label,
+    checked,
+    onToggle: onChange,
+    disabled: !!lockedWhy,
+    desc: [r.summary.replace(/\.$/, ""), publisherShown(r.publisher)],
+    warn: r.note,
+    side,
+  });
 }
 
 export type ProgramState = "curated" | "preset" | "invalid" | "unavailable";
 
-/** Eine Programm-Zeile. Ein Klick merkt nur vor. */
-export function programRow(p: Pick<ProgramInfo, "id" | "name" | "publisher" | "summary">, checked: boolean, onChange?: (on: boolean) => void, state: ProgramState = "curated"): HTMLElement {
+/** Eine Programm-Zeile (kompakte Listenzeile). winget-ID klein und grau in der zweiten Zeile. */
+export function programRow(
+  p: Pick<ProgramInfo, "id" | "name" | "publisher" | "summary"> & { note?: string | null },
+  checked: boolean,
+  onChange?: (on: boolean) => void,
+  state: ProgramState = "curated",
+): HTMLElement {
   const invalid = state === "invalid" || (state === "preset" && !validProgramId(p.id));
-  const control = checkbox(p.name, checked, (v) => onChange?.(v));
-  const disabled = !onChange || state === "unavailable";
-  if (disabled) {
-    (control as HTMLButtonElement).disabled = true;
-    control.setAttribute("aria-disabled", "true");
-  }
-  const side: Child[] = [h("code", { class: "setup-id", title: "winget-ID" }, p.id)];
-  if (checked) side.unshift(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ installiert"));
+  const side: Child[] = [];
+  if (checked) side.push(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ installiert"));
   if (invalid) side.push(badge("ungültige Paket-ID", "danger", "Wird nie ausgeführt"));
   else if (state === "preset") side.push(badge("aus dem Preset", "warn", CUSTOM_PROGRAM));
   if (state === "unavailable") side.push(h("span", { class: "dim small" }, "winget nicht verfügbar"));
-  return h(
-    "div",
-    { class: `perf-row setup-row${checked ? " pending" : ""}${disabled ? " locked" : ""}`, "data-id": p.id },
-    h("div", { class: "perf-main" }, control, h("div", { class: "perf-help dim small" }, state === "preset" ? CUSTOM_PROGRAM : `${p.summary} · ${p.publisher}`)),
-    h("div", { class: "perf-side" }, ...side),
-  );
+  const id = h("code", { class: "setup-id", title: "winget-ID" }, p.id);
+  return listRow({
+    id: p.id,
+    title: p.name,
+    checked,
+    onToggle: onChange,
+    disabled: state === "unavailable",
+    desc: state === "preset" ? [CUSTOM_PROGRAM, id] : [p.summary.replace(/\.$/, ""), publisherShown(p.publisher), id],
+    warn: p.note ?? null,
+    side,
+  });
 }
 
 /** Kopf einer Gruppe im Sheet: Titel, Anzahl, Kopfsatz. */
@@ -96,4 +96,49 @@ export function resultList(rows: SetupRow[]): HTMLElement {
 /** Ausstehender Neustart – gut sichtbar, aber Sys-Conf startet nie neu. */
 export function rebootNotice(): HTMLElement {
   return noticeBox({ title: "Neustart ausstehend", text: "Windows wartet auf einen Neustart (z. B. nach Updates). Sys-Conf startet nie selbst neu – starte den PC neu, wenn es dir passt.", icon: "refresh" });
+}
+
+/**
+ * Abschnitt „Von Hand installieren“ (Etappe 6): Name, zwei kurze Sätze, Knopf. Keine Häkchen –
+ * nichts davon lässt sich vormerken oder in ein Preset schreiben. Der Knopf schickt nur die
+ * Link-ID; nicht geöffnet (z. B. erhöht ohne Explorer) → Adresse mit „Kopieren“ statt des Knopfs.
+ */
+export function handInstallCard(items: HandInstall[], opts: { elevated: boolean; urls: Map<string, string>; onOpen: (id: string) => Promise<LinkOpened | null> }): HTMLElement {
+  const card = panel("VON HAND INSTALLIEREN", { cls: "setup-hand" });
+  const rows = items.map((it) => {
+    const actions = h("div", { class: "setup-hand-actions" });
+    const fallback = (id: string, label: string) => {
+      const url = opts.urls.get(id);
+      if (!url) return null;
+      const copy = tbutton("Kopieren", {
+        small: true,
+        title: url,
+        onclick: () => void copyText(url).then((ok) => status(ok ? `kopiert: ${url}` : "Kopieren fehlgeschlagen", ok ? "ok" : "error")),
+      });
+      return h("span", { class: "setup-hand-url" }, h("span", { class: "dim small" }, `${label}: `), clipValue(url), copy);
+    };
+    const fill = () =>
+      replaceChildren(
+        actions,
+        ...it.links.map((l) => {
+          const b = tbutton(l.label, { small: true, title: opts.urls.get(l.id) ?? "" });
+          b.addEventListener("click", () =>
+            void opts.onOpen(l.id).then((r) => {
+              // nicht geöffnet → statt des Knopfs die Adresse mit „Kopieren“ (Klick kopiert)
+              if (r && !r.opened) b.replaceWith(fallback(l.id, l.label) ?? h("span", { class: "dim small" }, "nicht verfügbar"));
+            }),
+          );
+          return b;
+        }),
+      );
+    fill();
+    return h(
+      "div",
+      { class: "setup-hand-row", "data-key": it.key },
+      h("div", { class: "setup-hand-main" }, h("div", { class: "setup-hand-name" }, it.name), h("div", { class: "dim small" }, it.text)),
+      it.links.length ? actions : null,
+    );
+  });
+  replaceChildren(card.body, h("p", { class: "dim small" }, HAND_INSTALL_INTRO), opts.elevated ? h("p", { class: "small warn-text" }, HAND_ELEVATED_NOTE) : null, h("div", { class: "lgrid" }, ...rows));
+  return card.el;
 }

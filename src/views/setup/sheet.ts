@@ -35,7 +35,7 @@ function groupRows(kind: StepKind, steps: SetupStep[]): Child[] {
           return h(
             "div",
             { class: "perf-plan-row" },
-            h("span", {}, s.label, s.custom ? badge("aus dem Preset", "warn", "aus dem Preset, nicht von Sys-Conf geprüft") : null, h("span", { class: "perf-plan-note dim" }, s.publisher)),
+            h("span", {}, s.label, s.custom ? badge("aus dem Preset", "warn", "aus dem Preset, nicht von Sys-Conf geprüft") : null, h("span", { class: "perf-plan-note dim" }, s.publisher), notes),
             h("code", { class: "setup-id" }, s.id),
           );
         }),
@@ -192,7 +192,7 @@ export function openSetupSheet(base: SetupRequest, onDone: (applied: boolean) =>
     applied = true;
     shell.busy(false);
     onRunning(false);
-    status(`Einrichten: ${resultSummary(result)}`, result.failed ? "error" : "ok");
+    status(`Einrichten: ${resultSummary(result)}`, result.failed ? "error" : "ok", "setup");
     const undo = result.snapshotId
       ? tbutton("Einstellungen rückgängig …", {
           icon: "back",

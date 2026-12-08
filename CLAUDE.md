@@ -20,13 +20,15 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 | Checks | Diagnose mit Ampel, Erklärung und „Was tun“, Kühlungs-Check | **3 (fertig)** |
 | Leistung | Modi, Energie, visuelle Effekte, Autostart, Windows-Extras – mit Snapshot und Rückgängig | **4 (fertig)** |
 | Einrichten | Apps entfernen, Einstellungen & Datenschutz, Programme über winget, Windows Update anstossen, Presets | **5 (fertig)** |
+| (alle) | Design und Layout: gemeinsames Seitenraster, Übersicht neu angeordnet, Einrichten aufgeräumt, Laufwerke-Fix, weitere Programme, „Von Hand installieren“ | **6 (fertig, v0.7.0)** |
 
 - **Pro Etappe nur das Modul der Etappe bauen** – keine Funktionen späterer Etappen vorziehen.
 - Module stehen in `src/modules.ts` (Reihenfolge = Seitenleiste = Strg+1…7, `stage`, Ein-Satz-Beschreibung).
   Ein noch nicht gebautes Modul zeigt `views/placeholder.ts` („Kommt in Etappe X“).
-- Übersicht: Kopf (Hostname, Windows-Version, Admin-Status, Modell + Seriennummer) + Karten im Raster
-  (`views/overview.ts`). Neue Module ersetzen dort ihre Platzhalter-Karte (`placeholderCard`) durch echte Daten.
+- Übersicht: Kopf (Gerätename, EINE Unterzeile „Modell · Windows-Ausgabe und -Version · Seriennr.“, Build im Tooltip)
+  + sieben Karten im Raster (`views/overview.ts`, Anordnung in `overviewutil.ts`, siehe „Design-Regeln“).
   Karten füllen sich einzeln aus dem Zwischenspeicher (`infostore.ts`), sobald die Übersicht sichtbar ist.
+  Neue Karten nur mit Begründung im PR.
 
 ## Stack
 - **Tauri v2** (Rust-Backend), Vite, **TypeScript ohne Framework** (kein React/Vue/Angular).
@@ -40,6 +42,8 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   `Management_Deployment`, `Win32_System_Com`, `Win32_System_UpdateAgent`, `Win32_System_Variant`) und `windows-core` 0.62
   (für `#[implement]`) – für WinRT `PackageManager` und die COM-API des Windows Update Agent, was mit windows-sys nicht
   bequem geht. Dieselbe Version bringen Tauri/WebView2 schon mit.
+  **Etappe 6:** beim selben Crate zusätzlich die Features `Win32_UI_Shell` und `Win32_System_Ole` – für das Öffnen
+  von Webseiten ohne Adminrechte über die Desktop-Shell (`links.rs`, Regel 21). Keine neue Abhängigkeit.
   Neue Abhängigkeiten nur mit gutem Grund und Begründung im PR.
 - Ziel: **kleine .exe, wenig RAM, Start < 1 s**, keine unnötigen Abhängigkeiten, keine Web-Fonts (offline!).
 
@@ -65,7 +69,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     Einstellungen“ ohne Argumente, Zeitlimits/Effekt-Tabellen Mock ↔ Rust gleich, „ss“ statt „ß“),
     **Einrichten** (`setup.test.ts`: Vormerken, Preset übernehmen, Gruppen-Sperren im Sheet, Ergebnis-Texte, Updates-Anzeige
     de-CH, Bericht „Einrichtung“ mit Escaping, ID-Regel TS ↔ Rust, Apps/Programme/Einstellungs-IDs Mock ↔ Rust gleich,
-    jede ID in `docs/einrichten-quellen.md`, „ss“ statt „ß“).
+    jede ID in `docs/einrichten-quellen.md`, „ss“ statt „ß“),
+    **Etappe 6** (`stage6.test.ts`: Statusmeldungen beim Modulwechsel, Zeitlimit der Laufwerks-Gesundheit, Kartenanordnung
+    mit/ohne Akku in 3 und 4 Spalten, Zeilen der Karte „Letzte Checks“, Temperaturbalken, SMART-Status, neue Programm-IDs,
+    Link-Liste TS ↔ Rust ohne Adressen im Frontend, „Von Hand“ nie im Preset).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
   - `cd src-tauri && cargo test` – Rust-Tests (u. a. `paths` portabel ja/nein, `winver`, `webview2`, Validierung,
     Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs; Etappe 1:
@@ -81,7 +88,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     Hersteller bei rundll32-Einträgen; Etappe 5: Planer (nichts zu tun, Richtlinie, Admin, fehlende API, gemischte Gruppen,
     Reihenfolge), Ablauf (Snapshot zuerst, Häkchen, Snapshot scheitert, Anhalten), Whitelist, Negativliste, Auflösung
     ID → Paket, Fehlercodes beim Entfernen, winget-Argumente/ID-Regel/Exit-Codes/Ausgabe-Bereinigung, Preset-Parser und
-    Dateinamen, Protokoll (200, kaputte Datei, Gerätebindung, keine Pfade), Updates-Einordnung/DECIMAL).
+    Dateinamen, Protokoll (200, kaputte Datei, Gerätebindung, keine Pfade), Updates-Einordnung/DECIMAL;
+    Etappe 6: PowerShell-Ausgabe mit Zeitlimit, Link-Liste (unbekannte ID abgewiesen, nur https/Store), Link-IDs nie im Preset,
+    neue Programme nicht im Beispiel-Preset).
     Unter Linux braucht das `libwebkit2gtk-4.1-dev` und `libayatana-appindicator3-dev`.
     `cargo test -- --ignored` macht echte DNS-Abfragen (braucht Netz).
   - `cd src-tauri && cargo clippy --target x86_64-pc-windows-msvc` – **typprüft den Windows-Code**
@@ -108,9 +117,12 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   nostore = PackageManager fehlt, partial = Teilerfolg, fail = Snapshot nicht schreibbar, denied = Windows lehnt Entfernen ab,
   policy = Zeilen durch Richtlinie gesperrt, reboot = Neustart nötig/ausstehend, slow = lange Installation) ·
   `?updates=none|some|many|error|long` (Standard some) · `?preset=ok|bad|new|big` (was „Importieren …“ liefert).
+  Etappe 6: `?serial=long` (zwei Laufwerke, Seriennummer ~40 Zeichen, langes Modell) · `?admin=1&links=fail`
+  (Von Hand installieren: Öffnen über den Explorer scheitert → Adresse mit „Kopieren“).
   WLAN-Mock: Passwort mit „falsch“ = falsches Passwort, Netz „Hotspot-Handy“ = Zeitüberschreitung.
   Kompaktmodus im Browser = Kasten 380×260 (`body.compact-sim`).
-- Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert), Mindestfenster 900×600.
+- Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert, nur temporär, keine Projekt-Abhängigkeit),
+  in **1100×680, 1366×728 und 1646×981** (Mindestfenster 900×600) – siehe „Design-Regeln“.
 
 ## Architektur
 ```
@@ -123,6 +135,7 @@ src-tauri/src/
   desktop.rs   Tray, Kompaktmodus, Autostart (HKCU\Run, nicht portabel), Release-Seite/Datenordner öffnen
   config.rs    config.json (Ordner aus paths.rs), atomar, .bak bei Defekt
   winreg.rs    Registry-Helfer (nur Windows): read_string, read_dword, set_string, delete_value
+  links.rs     feste Liste der Webseiten/Store-Seiten (Regel 21), Öffnen nie mit Adminrechten (erhöht: über den Explorer)
   -- Modul Netz (aus Net-Conf, inhaltlich unverändert) --
   adapters.rs runner.rs actions.rs dns.rs porttest.rs tables.rs wifi.rs wifiprofile.rs traffic.rs
   connections.rs icmp.rs monitor.rs lan.rs wol.rs ipprofile.rs
@@ -185,6 +198,8 @@ src/
   api.ts       Brücke zu Tauri – fällt auf mock.ts zurück, wenn keine Tauri-API da ist
   state.ts     App-Zustand (Adapter, Admin, Hostname, WLAN, Windows-Version)
   nav.ts       Sprünge zwischen Ansichten ohne Import-Schleifen (nav.show(ViewId) – Modul oder Netz-Bereich)
+  statusmsg.ts Regeln der Statusleiste (rein, getestet): Meldungen gehören zu ihrem Modul, verschwinden beim Wechsel
+  overviewutil.ts Übersicht rein + getestet: Spalten/Anordnung, Zeilen „Letzte Checks“, Temperaturbalken, SMART-Status
   registry.ts  Befehls-Registry der Palette; fuzzy.ts Suche
   infotypes.ts Typen des Moduls Infos (wie die Rust-Structs); infostore.ts EIN Zwischenspeicher (lazy, bis F5)
   infoutil.ts  Infos-Logik rein + getestet: Val-Texte, Schwellen (USAGE_*, BATTERY_*), Labels, Software-Filter
@@ -215,12 +230,36 @@ src/
   Ergebnis) + views/setup/sheet.ts (drei Gruppen, Häkchen, Ablauf) + views/setup/updates.ts + views/setup/presets.ts
   (Preset-Leiste, Speichern, Protokoll) + views/setup/gallery.ts · mock-setup.ts
 docs/design/uebersicht-mockup.html   freigegebene Design-Vorlage (massgebend)
+docs/design/screenshots/<version>/   Screenshots der Mock-Oberfläche (v0.6.0 vorher, v0.7.0 nachher)
 assets/logo.svg                      Logo-Quelle (Platzhalter), Icons daraus erzeugen
 ```
 Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend nötig – eigene `.rs`-Dateien.
 
 ## Design-Regeln (Mac OS X 10.4–10.6, „Tiger bis Snow Leopard“)
-- **Massgebend ist `docs/design/uebersicht-mockup.html`.** Eng daran halten.
+- **Massgebend ist `docs/design/uebersicht-mockup.html`** für das Aussehen (Farben, Schriftgrössen, Abstände, Balken, Knöpfe,
+  Aufbau der Karten). Eng daran halten. Die Vorlage ist für 1180×760 gezeichnet – für grosse Fenster gilt das Raster unten.
+- **Seitenraster (Etappe 6, für alle Module):**
+  - EIN Inhaltscontainer pro Seite (`.view`), horizontal zentriert: Übersicht, Infos, Netz höchstens **1440 px**
+    (`--page-max`), Listen und Formulare (Temps, Checks, Leistung, Einrichten, Einstellungen) höchstens **1100 px**
+    (`.page-narrow`, `--page-max-narrow`). Alle Blöcke einer Seite haben dieselbe linke und rechte Kante.
+  - Innenabstand 16 px oben/unten, 20 px links/rechts, **14 px zwischen Blöcken** (`.view` gap), 12 px zwischen Karten.
+  - **Ein Seitenkopf** für alle Module: `pageHead()` (Icon-Kachel 46 px, Titel 17 px fett, eine Unterzeile 11 px grau,
+    Aktionen rechts). **Reiter** (`tabs()`) immer unter Kopf/Preset-Leiste, zentriert über dem Inhalt, nie angeklebt.
+  - Übersicht: ab **1120 px** Inhaltsbreite vier Spalten in zwei Zeilen, darunter drei Spalten mit flacher Leistungskarte
+    (`overviewutil.ts`, getestet). Karten werden nicht auf die Fensterhöhe gestreckt: Zeilen 200–260 px, Rest bleibt frei.
+    Kartentitel = Link ins Modul, keine „Details →“-Links in den Köpfen. Werte einzeilig mit `kvLine()` (kürzt mit „…“).
+  - Seiten mit Vorgemerkt-Leiste (Leistung, Einrichten): `.view-fill` + `.fill-body` – nur der Inhalt scrollt, die Leiste
+    bleibt sichtbar und verdeckt nie eine Zeile.
+  - Lange Werte (Seriennummern, Modelle, Pfade) in Tabellen und Karten mit `clipValue()`/`valView(…, { clip: true })`:
+    nie umbrechen, nie Nachbarn überdecken, voller Wert im Tooltip, Klick kopiert. Wichtige Spalten bekommen Mindestbreiten.
+  - Listenzeilen (Einrichten) mit `listRow()`: die ganze Zeile schaltet das Häkchen, ab 900 px Containerbreite zwei Spalten.
+  - Alle Layoutwerte stehen als Variablen in `:root` (Gruppe „Seitenraster“) – nicht in den Modulen einzeln.
+- **Screenshot-Prüfung bei jeder sichtbaren Änderung (verbindlich):** Mock-Oberfläche in 1100×680, 1366×728 und
+  1646×981 rendern (vorher und nachher), mit der Vorlage vergleichen, prüfen auf Abschneiden, Überlappen, falsche
+  Umbrüche, ungleiche Kanten, unbeabsichtigte Scrollbalken, verwaiste Karten; zusätzlich messbar per Skript
+  (`scrollHeight <= clientHeight`, gleiche Kanten, kein `scrollWidth > clientWidth` ohne gewollte „…“). Nachher-Bilder
+  (nur Mock-Daten) unter `docs/design/screenshots/<version>/`. Lässt sich kein Browser starten: zuoberst im PR sagen.
+- **Neue Karten oder Seitenelemente nur mit Begründung im PR.** Statusmeldungen gehören zu ihrem Modul (`statusmsg.ts`).
 - **Ein zentrales Design-System in `src/styles.css`:** Alle Farben, Verläufe, Schatten, Radien, Abstände und
   Schriften sind Variablen in `:root`. **Ausserhalb von `:root` keine Farbwerte** (Test prüft das).
   Grössen in rem als `calc(<px bei 12 px>rem / 12)` – so skaliert alles mit Strg +/−/0 (`--fs`, 10–18, Standard 12).
@@ -234,6 +273,8 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   `statusDot()/statusText()` (grün/gelb/rot/grau) · `badge()`, `adminBadge()`, `dangerBadge()` („!“),
   `win11Badge()` + `winOnly11(el, isWin11)` · `table()` (abwechselnd gefärbte Zeilen, sortierbar) · `kvRow()` ·
   `copyable()` · `pageHead()` · `confirmDialog()` (Sheet) · `status()` (Statusleiste statt Toasts).
+  Etappe 6: `panel(…, { link })` Kartentitel als Link · `kvLine()` Wertzeile (einzeilig, „…“, Tooltip) · `clipValue()`
+  langer Wert gekürzt + Kopieren · `listRow()` Listenzeile (ganze Zeile schaltet) · `wholeRowToggles()`.
   `tag("[TEXT]", kind)` aus Net-Conf bleibt: wird zu Punkt + Wort bzw. Badge.
 - **Fenster:** eigene Titelleiste (`decorations: false`, `shadow: true`), Titel mittig, Ziehbereich
   `data-tauri-drag-region="deep"` (Doppelklick maximiert, Aero Snap). **Fensterknöpfe rechts** in der
@@ -265,6 +306,10 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - **Hardware-Register nur über eine feste Whitelist lesen:** Es gibt keine allgemeine „lies beliebiges Register“-Funktion,
   die das Frontend aufrufen kann, und nie eine Schreiboperation. Adresse und Modul-Funktion stehen fest im Backend
   (`cpu_temp::Register`, privat); ein neuer Eintrag braucht einen Grund im PR und einen Test.
+- **Regel 21 (Etappe 6):** Webseiten und Store-Seiten werden nur aus einer festen Liste geöffnet (`links.rs`). Das Frontend
+  schickt nur eine ID, die Adresse steht im Backend. Nie aus Presets oder Eingaben. **Sys-Conf öffnet keinen Browser mit
+  Adminrechten:** erhöht über die Desktop-Shell (`links::open_web`, Weg nach Raymond Chen), klappt das nicht → nichts öffnen,
+  Adresse mit „Kopieren“ zeigen. Gilt auch für Release-Seite, PawnIO-Info und App-Installer-Link.
 - URLs/Ordner öffnet nur das Backend (`open_release_page` nur `https://github.com/<owner>/<repo>/releases…`,
   `open_data_folder` nur den eigenen Datenordner). Owner/Repo: `REPO_OWNER/REPO_NAME` in `desktop.rs` und `update.ts`
   (`fralineel-kiesel/sys-conf`).
@@ -429,7 +474,7 @@ dokumentierte API, die ohne weitere Abhängigkeiten auskommt (die winget-COM-API
 - **Apps:** `appx::APPS` (Paketnamen = `Package.Id.Name`), `appx::NEVER_EXACT`/`NEVER_PREFIX` + `IsFramework` + `SignatureKind=System`.
   Auflösung und Negativliste noch einmal direkt vor `RemovePackageAsync`. „Für alle Konten“ = `RemoveForAllUsers`
   (ab Win 10 2004) + `DeprovisionPackageForAllUsersAsync` (Adminpflicht laut Doku). Fehlercodes → Sätze (`removal_error`).
-- **Programme:** `winget::CURATED` (IDs in microsoft/winget-pkgs belegt), eigene IDs nur aus Presets und nur nach
+- **Programme:** `winget::CURATED` (IDs in microsoft/winget-pkgs belegt; `note` = Hinweis in Zeile und Sheet, z. B. WizTree-Lizenz), eigene IDs nur aus Presets und nur nach
   `valid_custom_id`. Argumente nur aus `ALLOWED_FLAGS`, nie `FORBIDDEN` (geprüft im Test **und** zur Laufzeit).
   Ergebnis nur über den Exit-Code (`exit_outcome`, Codes aus winget-cli `returnCodes.md`), Ausgabe nur bereinigt angezeigt,
   nie gespeichert/protokolliert. Zeitlimit 15 Min pro Paket.
@@ -444,6 +489,10 @@ dokumentierte API, die ohne weitere Abhängigkeiten auskommt (die winget-COM-API
 - **Bericht „Einrichtung“** (order 55): verwaltete Einstellungen, installierte Apps der Liste, winget (Version), letzte Einträge des
   Protokolls ohne Gründe und ohne Sekunden. Liest nur.
 - **Öffnen-Ziele** neu in `checks/open.rs`: `privacy`, `language`, `appinstaller` (Store-Link von der Learn-Seite zu winget).
+- **Von Hand installieren (Etappe 6):** `HAND_INSTALL` in `setuputil.ts` (Sophos Endpoint, Sophos Connect, STARFACE App,
+  Microsoft PC Manager) – Sys-Conf installiert diese nie, keine Häkchen, nie vormerkbar, nie im Preset. Knöpfe schicken nur
+  Link-IDs (`links.rs`). Kein `--source msstore`, kein Umstellen der Region, keine Installer herunterladen/speichern/starten;
+  Sophos-Installer kommen nie in die App, ins Repo oder in den Datenordner.
 - Nicht Teil von Sys-Conf: Büro-Sperren (Spiele/Social Media/Spotify blockieren, Browser privat, Standardbenutzer), Richtlinien,
   Windows-Features, Standard-Apps, Tastaturlayout/Region, Hersteller-Software, OneDrive/Edge/Defender entfernen.
 
@@ -531,7 +580,8 @@ dokumentierte API, die ohne weitere Abhängigkeiten auskommt (die winget-COM-API
   schrumpft nach 10 Messungen ≤ 80 %), Canvas, Farben `--graph-bar/--graph-base/--graph-lost`. Statistik nie glätten.
 - **Health-Check:** 6 Stufen, fehlende Pings erst am Ende bewerten (ICMP blockiert ≠ Fehler).
 - **Monitor:** max. 20 Ziele, DOWN nach 2 Timeouts, Log max. 500, Ziele in config.json.
-- **Tray/Kompaktmodus/Autostart** (`desktop.rs`): Fenster startet unsichtbar, ausser mit `--tray` (nur wenn Tray-Icon
+- **Tray/Kompaktmodus/Autostart** (`desktop.rs`): Der Toolbar-Knopf „Kompakt“ steht nur im Modul Netz (die Ansicht zeigt nur
+  Netz-Werte); Palette und Tray-Menü bieten den Kompaktmodus überall an. Fenster startet unsichtbar, ausser mit `--tray` (nur wenn Tray-Icon
   klappt). Kompakt = dasselbe Fenster 380×260, immer im Vordergrund, Geometrie merken. Autostart `"<exe>" --tray`,
   immer ohne Adminrechte.
 

@@ -274,6 +274,10 @@ pub fn plan_setup(setting_steps: &[Step], req: &SetupRequest, input: &PlanInput)
             st.id = p.id.into();
             st.label = p.name.into();
             st.publisher = p.publisher.into();
+            // Hinweis (z. B. WizTree-Lizenz) auch im Anwenden-Sheet
+            if let Some(n) = p.note {
+                st.notes.push(n.into());
+            }
         } else if !w.from_preset {
             return Err(format!("„{}“ steht nicht in der Liste der Programme.", appx::short(&w.id)));
         } else if winget::valid_custom_id(&w.id) {
@@ -473,6 +477,8 @@ pub struct ProgramInfo {
     pub name: String,
     pub publisher: String,
     pub summary: String,
+    /// Hinweis (z. B. Lizenz im Firmeneinsatz) – steht in der Zeile und im Anwenden-Sheet
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -513,7 +519,10 @@ pub fn read_state() -> SetupState {
     SetupState {
         apps,
         winget: winget::info(app_installer),
-        programs: winget::CURATED.iter().map(|p| ProgramInfo { id: p.id.into(), name: p.name.into(), publisher: p.publisher.into(), summary: p.summary.into() }).collect(),
+        programs: winget::CURATED
+            .iter()
+            .map(|p| ProgramInfo { id: p.id.into(), name: p.name.into(), publisher: p.publisher.into(), summary: p.summary.into(), note: p.note.map(Into::into) })
+            .collect(),
         admin: crate::system::is_admin(),
         win11: ver.is_win11,
         build: ver.build,

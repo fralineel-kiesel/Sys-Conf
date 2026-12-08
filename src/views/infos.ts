@@ -16,7 +16,7 @@ import { valText } from "../infoutil";
 import { smartTable } from "../tempsreport";
 import { loadSmart } from "./infos/smart";
 import { h, prefs } from "../ui/dom";
-import { tabs } from "../ui/widgets";
+import { pageHead, tabs } from "../ui/widgets";
 import { createBattery } from "./infos/battery";
 import type { TabView } from "./infos/common";
 import { createDrives } from "./infos/drives";
@@ -72,7 +72,9 @@ export function createInfos(): InfosModule {
     return t;
   };
   let tabBar = buildTabs();
-  const el = h("section", { class: "view infos", "data-view": "infos" }, bar, ...Object.values(views).map((v) => v.el));
+  // Seitenkopf wie alle Module (Etappe 6) – Infos hatte vorher keinen
+  const head = pageHead("info", "Infos", [h("span", {}, "Hard- und Software dieses Geräts, nur lesen. F5 liest den offenen Reiter neu.")], [], "blue");
+  const el = h("section", { class: "view infos", "data-view": "infos" }, head, bar, ...Object.values(views).map((v) => v.el));
 
   function show(id: InfoTab): void {
     if (id === "battery" && hasBattery === false) id = "system";

@@ -37,6 +37,8 @@ export interface ProgramInfo {
   name: string;
   publisher: string;
   summary: string;
+  /** Hinweis in der Zeile und im Anwenden-Sheet (z. B. Lizenz im Firmeneinsatz) */
+  note?: string | null;
 }
 
 export interface KeyboardInfo {
@@ -213,4 +215,16 @@ export interface PresetSelection {
   settings: { id: string; value: PerfValue }[];
   apps: string[];
   programs: string[];
+}
+
+/** Ziel aus der festen Link-Liste (links.rs) */
+export interface LinkInfo {
+  id: string;
+  url: string;
+}
+export interface LinkOpened {
+  opened: boolean;
+  elevated: boolean;
+  url: string;
+  message: string;
 }

@@ -14,8 +14,8 @@ import { rowsOf } from "../perfutil";
 import { registerCommands } from "../registry";
 import { registerReportSection } from "../reportregistry";
 import { setup } from "../setupstore";
-import { ACCOUNT_SCOPE, CATEGORY_ORDER, CATEGORY_TITLE, pendingSummary, pendingTotal, presetSelection, PRIVACY_NOT_SET, SETUP_HINT, setupRequest, setupSection } from "../setuputil";
-import type { SetupState } from "../setuptypes";
+import { ACCOUNT_SCOPE, CATEGORY_ORDER, HAND_INSTALL, CATEGORY_TITLE, pendingSummary, pendingTotal, presetSelection, PRIVACY_NOT_SET, SETUP_HINT, setupRequest, setupSection } from "../setuputil";
+import type { LinkOpened, SetupState } from "../setuptypes";
 import { askRestartAsAdmin } from "../ui/admin";
 import { h, replaceChildren, type Child } from "../ui/dom";
 import { status } from "../ui/statusbar";
@@ -23,7 +23,7 @@ import { linkButton, noticeBox, pageHead, panel, tabs, tbutton } from "../ui/wid
 import { pendingBar, settingRow } from "./power/parts";
 import { openHistorySheet, openPlanSheet } from "./power/sheet";
 import { restoreRequest } from "../perfutil";
-import { appRow, programRow, rebootNotice } from "./setup/parts";
+import { appRow, handInstallCard, programRow, rebootNotice } from "./setup/parts";
 import { confirmOverwrite, openLogSheet, openSaveSheet, presetBar } from "./setup/presets";
 import { openSetupSheet } from "./setup/sheet";
 import { createUpdates } from "./setup/updates";
@@ -50,7 +50,7 @@ export function createSetup(): SetupModule {
   // --- Kopf -------------------------------------------------------------------------------
   const logBtn = tbutton("Protokoll", { onclick: () => showLog(), title: "Was Sys-Conf im Modul Einrichten ausgeführt hat" });
   const undoBtn = tbutton("Verlauf (Rückgängig) …", { onclick: () => showHistory(), title: "Einstellungen zurück auf einen früheren Stand (mit Vorschau). Apps und Programme nicht." });
-  const head = pageHead("window", "Einrichten", [SETUP_HINT], [h("div", { class: "row-actions perf-head-actions" }, undoBtn, logBtn)], "blue");
+  const head = pageHead("window", "Einrichten", [SETUP_HINT], [undoBtn, logBtn], "blue");
   const notices = h("div", { class: "perf-notices" });
   const presetHost = h("div", { class: "setup-preset-host" });
   const tabBar = tabs<SetupTab>(
@@ -63,10 +63,12 @@ export function createSetup(): SetupModule {
     tab,
     (t) => showTab(t),
   );
-  const body = h("div", { class: "stack perf-stack setup-body" });
+  // Nur der Inhalt scrollt (fill-body); Kopf, Preset-Leiste, Reiter und die Vorgemerkt-Leiste
+  // bleiben stehen – so verdeckt die Leiste nie eine Zeile und ist ohne Scrollen sichtbar.
+  const body = h("div", { class: "stack setup-body fill-body" });
   const lockNote = h("div", { class: "setup-lock-note" }, "Anwenden läuft – die Seite ist gesperrt, bis es fertig ist. Du kannst das Modul wechseln.");
   const barHost = h("div", { class: "perf-bar-host" });
-  const el = h("section", { class: "view setup", "data-view": "setup" }, head, notices, presetHost, tabBar.el, lockNote, body, barHost);
+  const el = h("section", { class: "view setup page-narrow view-fill", "data-view": "setup" }, head, notices, presetHost, tabBar.el, lockNote, body, barHost);
 
   const restartAdmin = () => void askRestartAsAdmin("Apps für alle Konten entfernen geht nur mit Administratorrechten.", "setup");
   const open = (id: string) => () => void backend.checksOpen(id).catch((e) => status(errorText(e), "error"));
@@ -117,7 +119,7 @@ export function createSetup(): SetupModule {
     try {
       const p = await backend.setupPresetLoad(file);
       const r = setup.mergePreset(p);
-      status(`Preset „${p.name}“ vorgemerkt (${r.added} neu) – noch nichts geändert. Mit „Anwenden …“ siehst du zuerst alles.${r.notes.length ? ` ${r.notes.join(" ")}` : ""}`);
+      status(`Preset „${p.name}“ vorgemerkt (${r.added} neu) – noch nichts geändert. Mit „Anwenden …“ siehst du zuerst alles.${r.notes.length ? ` ${r.notes.join(" ")}` : ""}`, "info", "setup");
     } catch (e) {
       status(errorText(e), "error");
     }
@@ -155,6 +157,28 @@ export function createSetup(): SetupModule {
     });
   }
 
+  // --- Links (Von Hand installieren) ------------------------------------------------------------
+  let linkUrls: Map<string, string> | null = null;
+  async function loadLinks(): Promise<void> {
+    linkUrls = new Map();
+    try {
+      for (const l of await backend.linksList()) linkUrls.set(l.id, l.url);
+    } catch {
+      /* ohne Adressen bleibt nur der Knopf */
+    }
+    if (active && tab === "programs") render();
+  }
+  async function openLink(id: string): Promise<LinkOpened | null> {
+    try {
+      const r = await backend.linkOpen(id);
+      status(r.opened ? `Geöffnet: ${r.url}${r.elevated ? " (ohne Adminrechte, über den Explorer)" : ""}` : r.message, r.opened ? "ok" : "error", "setup");
+      return r;
+    } catch (e) {
+      status(errorText(e), "error", "setup");
+      return null;
+    }
+  }
+
   // --- Bereiche -------------------------------------------------------------------------------
   function appsBody(s: SetupState): Child[] {
     if (!s.apps.available) return [noticeBox({ title: "Auf diesem System nicht verfügbar", text: s.apps.reason || "Die Paketverwaltung von Windows antwortet nicht.", icon: "warning" })];
@@ -170,7 +194,8 @@ export function createSetup(): SetupModule {
       const list = s.apps.rows.filter((r) => r.category === c);
       if (!list.length) continue;
       rows.push(h("div", { class: "report-label setup-cat" }, CATEGORY_TITLE[c]));
-      for (const r of list) rows.push(appRow(r, pending.has(r.id), (on) => setup.setApp(r.id, on)));
+      // ab 900 px Containerbreite zwei Spalten je Gruppe (.lgrid)
+      rows.push(h("div", { class: "lgrid" }, ...list.map((r) => appRow(r, pending.has(r.id), (on) => setup.setApp(r.id, on)))));
     }
     if (!s.admin) rows.push(h("div", { class: "dim small" }, "Ohne Adminrechte nur für dein Konto. ", linkButton("Als Administrator neu starten", restartAdmin), " – dann auch für alle Konten."));
     replaceChildren(card.body, ...rows);
@@ -227,7 +252,7 @@ export function createSetup(): SetupModule {
     replaceChildren(
       card.body,
       h("p", { class: "dim small" }, "Installiert wird über winget aus der Quelle „winget“, direkt von den Herstellern. Kein Suchfeld, keine freie Suche – eigene Programme nur über ein Preset."),
-      ...s.programs.map((p) => programRow(p, isOn(p.id), (on) => setup.setProgram(p.id, on), state)),
+      h("div", { class: "lgrid" }, ...s.programs.map((p) => programRow(p, isOn(p.id), (on) => setup.setProgram(p.id, on), state))),
     );
     out.push(card.el);
     const custom = [...pending].filter(([id]) => !s.programs.some((p) => p.id.toLowerCase() === id.toLowerCase()));
@@ -236,10 +261,13 @@ export function createSetup(): SetupModule {
       replaceChildren(
         pc.body,
         h("p", { class: "warn-text small" }, "Diese winget-IDs stammen aus einem Preset. Sys-Conf hat sie nicht geprüft – nur vormerken, wenn du der Quelle vertraust."),
-        ...custom.map(([id]) => programRow({ id, name: id, publisher: "", summary: "" }, true, (on) => setup.setProgram(id, on, true), "preset")),
+        h("div", { class: "lgrid" }, ...custom.map(([id]) => programRow({ id, name: id, publisher: "", summary: "" }, true, (on) => setup.setProgram(id, on, true), "preset"))),
       );
       out.push(pc.el);
     }
+    // Von Hand installieren: Sys-Conf öffnet nur die Seite (Regel 21), installiert nichts
+    if (!linkUrls) void loadLinks();
+    out.push(handInstallCard(HAND_INSTALL, { elevated: s.admin, urls: linkUrls ?? new Map(), onOpen: openLink }));
     return out;
   }
 

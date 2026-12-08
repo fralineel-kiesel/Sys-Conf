@@ -17,6 +17,8 @@ import type {
   Ack,
   AppRow,
   ImportResult,
+  LinkInfo,
+  LinkOpened,
   LogView,
   Preset,
   PresetInfo,
@@ -81,6 +83,9 @@ export const MOCK_PROGRAMS: ProgramInfo[] = [
   { id: "Microsoft.WindowsTerminal", name: "Windows Terminal", publisher: "Microsoft Corporation", summary: "Moderne Konsole mit Tabs." },
   { id: "WinDirStat.WinDirStat", name: "WinDirStat", publisher: "The WinDirStat Team", summary: "Zeigt, was den Speicherplatz belegt." },
   { id: "REALiX.HWiNFO", name: "HWiNFO", publisher: "Martin Malik, REALiX s.r.o.", summary: "Detaillierte Hardware-Infos und Sensoren." },
+  { id: "AntibodySoftware.WizTree", name: "WizTree", publisher: "Antibody Software", summary: "Zeigt sehr schnell, was den Speicherplatz belegt.", note: "Nur privat gratis. In Firmen braucht es eine Lizenz (Supporter-Code) pro Standort." },
+  { id: "voidtools.Everything", name: "Everything", publisher: "voidtools", summary: "Findet Dateien nach Namen in Sekunden." },
+  { id: "Apple.iTunes", name: "iTunes", publisher: "Apple Inc.", summary: "Musik, Podcasts und Hörbücher von Apple.", note: "Apple empfiehlt Apple Music, Apple TV und Apple-Geräte aus dem Store. iTunes für Podcasts und Hörbücher." },
 ];
 
 const installed = new Set(MOCK_APPS.filter((a) => a.installed).map((a) => a.id));
@@ -159,7 +164,7 @@ export async function setupPlan(req: SetupRequest): Promise<SetupPlan> {
   if (req.apps.some((id) => !MOCK_APPS.some((a) => a.id === id))) throw "Unbekannte App.";
   for (const w of req.programs) {
     const c = MOCK_PROGRAMS.find((p) => p.id.toLowerCase() === w.id.toLowerCase());
-    const st: SetupStep = { kind: "programmInstallieren", id: w.id, label: c?.name ?? w.id, publisher: c?.publisher ?? "", fromText: "", toText: "", action: "change", reason: "", notes: [], custom: false, uiGroup: null };
+    const st: SetupStep = { kind: "programmInstallieren", id: w.id, label: c?.name ?? w.id, publisher: c?.publisher ?? "", fromText: "", toText: "", action: "change", reason: "", notes: c?.note ? [c.note] : [], custom: false, uiGroup: null };
     if (!c && !w.fromPreset) throw `„${w.id}“ steht nicht in der Liste der Programme.`;
     if (!c && validProgramId(w.id)) Object.assign(st, { custom: true, publisher: "aus dem Preset, nicht von Sys-Conf geprüft" });
     else if (!c) Object.assign(st, { action: "skip", reason: "Ungültige Paket-ID – wird nie ausgeführt." });
@@ -351,4 +356,24 @@ export async function setupPresetSave(name: string, description: string, selecti
   const p = { ...info(file, content, false), content };
   presets.push(p);
   return info(file, content, false);
+}
+
+// ---- Link-Liste (Spiegel von links.rs, nur Anzeige; Test vergleicht die IDs) ----------------
+const MOCK_LINKS: LinkInfo[] = [
+  { id: "sophos-central", url: "https://central.sophos.com" },
+  { id: "starface-app", url: "https://starface.com/produktwelt/desktop-mobile-app/" },
+  { id: "starface-versions", url: "https://knowledge.starface.de/pages/viewpage.action?pageId=46564694" },
+  { id: "pcmanager-store", url: "ms-windows-store://pdp/?ProductId=9PM860492SZD" },
+];
+export async function linksList(): Promise<LinkInfo[]> {
+  return MOCK_LINKS;
+}
+/** Mock: öffnet nichts. ?admin=1&links=fail = Öffnen über den Explorer klappt nicht → Adresse kopieren. */
+export async function linkOpen(id: string): Promise<LinkOpened> {
+  const l = MOCK_LINKS.find((x) => x.id === id);
+  if (!l) throw "Unbekanntes Ziel.";
+  const elevated = new URLSearchParams(location.search).get("admin") === "1";
+  if (elevated && new URLSearchParams(location.search).get("links") === "fail")
+    return { opened: false, elevated, url: l.url, message: "Nicht geöffnet – Sys-Conf öffnet keinen Browser mit Adminrechten (Desktop nicht gefunden). Adresse kopieren und selbst öffnen." };
+  return { opened: true, elevated, url: l.url, message: "" };
 }

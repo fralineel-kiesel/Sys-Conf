@@ -209,6 +209,25 @@
   --r-pill: 999px;
   --t-fast: 80ms; /* einzige erlaubte Bewegung: kurze Farbübergänge */
 
+  /* ---- Seitenraster (Etappe 6) – EINE Stelle für alle Module ----------
+     Werte aus der Vorlage (docs/design/uebersicht-mockup.html), Regeln in CLAUDE.md „Design-Regeln“.
+     Die Spaltengrenze der Übersicht (1120 px) steht in overviewutil.ts (DASH_FOUR_COLS_MIN),
+     weil die Anordnung dort berechnet und getestet wird. */
+  --page-max: calc(1440rem / 12); /* Übersicht, Infos, Netz (Tabellen) */
+  --page-max-narrow: calc(1100rem / 12); /* Listen und Formulare: Temps, Checks, Leistung, Einrichten, Einstellungen */
+  --page-pad-y: var(--sp-4); /* 16 px oben/unten */
+  --page-pad-x: var(--sp-5); /* 20 px links/rechts */
+  --gap-block: calc(14rem / 12); /* zwischen Blöcken einer Seite */
+  --gap-card: var(--sp-3); /* zwischen Karten */
+  --page-icon: calc(46rem / 12); /* Icon-Kachel im Seitenkopf */
+  --dash-card-min: calc(200rem / 12); /* Karten der Übersicht: Höhe einer Zeile */
+  --dash-card-max: calc(260rem / 12);
+  --dash-bar-h: calc(9rem / 12); /* Balken in den Karten (Vorlage: 9 px) */
+  --preset-select-max: calc(360rem / 12); /* Auswahlfeld der Preset-Leiste */
+  --list-check-col: calc(20rem / 12); /* Einzug der Beschreibung unter dem Häkchen */
+  --list-two-cols: calc(900rem / 12); /* Info: ab dieser Containerbreite zwei Spalten (Wert steht in @container unten) */
+  --scrollbar-w: 11px;
+
   /* ---- Modul Leistung (Etappe 4) -------------------------------------- */
   --perf-pending-bg: #fff6dc; /* vorgemerkte Zeile (warm, wie ein Notizzettel) */
   --perf-pending-mark: #d9a400; /* Strich links an vorgemerkten Zeilen */
@@ -314,6 +333,9 @@ pre {
 }
 .accent-text {
   color: var(--link);
+}
+.nowrap {
+  white-space: nowrap;
 }
 .ellipsis {
   display: block;
@@ -593,7 +615,7 @@ body.inactive .winbtns:not(:hover) .wb {
 .main {
   grid-area: main;
   overflow: auto;
-  padding: var(--sp-4) var(--sp-5);
+  padding: var(--page-pad-y) var(--page-pad-x);
   min-width: 0;
 }
 
@@ -809,11 +831,11 @@ body.inactive .winbtns:not(:hover) .wb {
   color: var(--text-disabled);
   cursor: default;
 }
-/* Reiter oben im Inhalt: mittig wie in den Systemeinstellungen */
+/* Reiter oben im Inhalt: mittig wie in den Systemeinstellungen. Der Abstand nach oben und
+   unten (14 px) kommt vom Seitenraster (.view gap) – nie an einen anderen Block geklebt. */
 .seg-tabs {
   display: flex;
   justify-content: center;
-  margin-bottom: var(--sp-3);
 }
 .seg-small .seg-item {
   height: var(--h-control-small);
@@ -850,6 +872,30 @@ body.inactive .winbtns:not(:hover) .wb {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* Kartentitel als Link ins Modul (Übersicht): sieht aus wie der Titel, beim Darüberfahren Link */
+.card-title-link {
+  flex: 0 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.card-title-link:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+.card-title-link:focus-visible {
+  border-radius: 2px;
+  box-shadow: var(--focus-ring);
+}
+.card-head:has(> .card-title-link)::after {
+  content: "";
+  flex: 1;
+}
+.card-head:has(> .card-title-link) > .card-right {
+  order: 2;
 }
 .card-right {
   display: flex;
@@ -955,6 +1001,33 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 .kv-split .value {
   white-space: nowrap;
+}
+/* Wertzeile der Karten (kvLine): Label links, Wert rechts, EINE Zeile, kürzt mit „…“ */
+.kv-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.kv-line-label {
+  flex: none;
+  max-width: 50%;
+  color: var(--text-dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kv-line-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kv-line-value .value {
+  display: inline;
 }
 .kv-compact .kv-row {
   grid-template-columns: calc(70rem / 12) minmax(0, 1fr);
@@ -1210,6 +1283,76 @@ body.inactive .winbtns:not(:hover) .wb {
   border-color: var(--line);
   background: var(--field-disabled);
 }
+/* Listenzeile (listRow): kompakt, die ganze Zeile schaltet das Häkchen */
+.row-toggle {
+  cursor: pointer;
+}
+.lrow {
+  display: flex;
+  min-width: 0;
+  padding: calc(5rem / 12) var(--sp-2) calc(5rem / 12) calc(6rem / 12);
+  border-top: 1px solid var(--table-grid);
+  border-left: 3px solid transparent;
+}
+.lrow:hover:not(.locked) {
+  background: var(--table-stripe);
+}
+.lrow.pending {
+  background: var(--perf-pending-bg);
+  border-left-color: var(--perf-pending-mark);
+}
+.lrow-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1rem / 12);
+}
+.lrow-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.lrow-head > .tcheck {
+  margin-right: auto;
+}
+.lrow.locked .tcheck {
+  color: var(--text-disabled);
+}
+.lrow-desc,
+.lrow-warn {
+  padding-left: var(--list-check-col);
+  font-size: var(--fs-small);
+  min-width: 0;
+}
+.lrow-desc {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-1);
+  color: var(--text-dim);
+}
+.lrow-warn {
+  color: var(--warn-text);
+}
+.lrow-sep {
+  color: var(--text-dim);
+}
+.lrow .badge {
+  font-size: var(--fs-tiny);
+}
+/* Raster der Listenzeilen: eine Spalte, ab --list-two-cols (900 px Containerbreite) zwei */
+.lgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--sp-4);
+}
+@container page (min-width: calc(900rem / 12)) {
+  .lgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .tradio {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1414,6 +1557,26 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 /* gekürzt wird der innere Span (der Button ist ein inline-grid, siehe .value) */
 .clip > .value > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Langer Wert, mit „…“ gekürzt (clipValue): nie umbrechen, nie Nachbarn überdecken.
+   inline-flex + min-width: 0, damit er in Grid-/Flex-Zellen wirklich schrumpft. */
+.clipv {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.value.clipv {
+  display: inline-flex;
+}
+.value.clipv > span {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -1707,8 +1870,8 @@ body.inactive .winbtns:not(:hover) .wb {
 /* ---- Scrollbalken -------------------------------------------------------------- */
 
 ::-webkit-scrollbar {
-  width: 11px;
-  height: 11px;
+  width: var(--scrollbar-w);
+  height: var(--scrollbar-w);
 }
 ::-webkit-scrollbar-track {
   background: var(--scroll-track);
@@ -1723,8 +1886,25 @@ body.inactive .winbtns:not(:hover) .wb {
    Seiten
    ========================================================================== */
 
+/* Gemeinsames Seitenraster (Etappe 6): EIN Inhaltscontainer pro Seite, horizontal zentriert,
+   alle Blöcke mit derselben linken und rechten Kante, 14 px zwischen den Blöcken.
+   Breiten: --page-max (Übersicht, Infos, Netz), .page-narrow = --page-max-narrow.
+   container: page – Bausteine darin richten sich nach der Breite des Containers, nicht des Fensters. */
 .view {
   min-width: 0;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+  container: page / inline-size;
+}
+.view.page-narrow {
+  max-width: var(--page-max-narrow);
+}
+/* Blöcke ohne Inhalt (z. B. leere Hinweis-Zeile) erzeugen keinen doppelten Abstand */
+.view > :empty {
+  display: none;
 }
 
 /* Kopf einer Seite: Icon, Name, Untertitel (wie in der Vorlage) */
@@ -1732,11 +1912,18 @@ body.inactive .winbtns:not(:hover) .wb {
   display: flex;
   align-items: center;
   gap: calc(14rem / 12);
-  margin-bottom: calc(14rem / 12);
+}
+/* Aktionen rechts im Kopf: ein Block, bricht bei schmalem Fenster geordnet um */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-2);
 }
 .page-icon {
-  width: calc(46rem / 12);
-  height: calc(46rem / 12);
+  width: var(--page-icon);
+  height: var(--page-icon);
   flex: none;
   display: grid;
   place-items: center;
@@ -1787,23 +1974,115 @@ body.inactive .winbtns:not(:hover) .wb {
   height: calc(36rem / 12);
 }
 
-/* Übersicht (Dashboard): Karten im Raster, das die Höhe füllt (wie die Vorlage) */
-.overview {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
+/* Übersicht (Dashboard), Etappe 6: Spalten und Anordnung setzt overview.ts (overviewutil.ts,
+   getestet). Karten werden NICHT auf die Fensterhöhe gestreckt: jede Zeile ist 200–260 px hoch,
+   Karten einer Zeile gleich hoch, der Platz darunter bleibt frei. */
 .dash-grid {
-  flex: 1;
+  /* Höhe = Inhalt der höchsten Karte der Zeile, mindestens --dash-card-min. Die Obergrenze sitzt
+     auf der Karte (max-height): Ein minmax(…, 260px) würde bei unbestimmter Rasterhöhe immer auf
+     260 px wachsen (Grid füllt bis zur Grenze auf). */
+  --dash-row: minmax(var(--dash-card-min), max-content);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: minmax(calc(172rem / 12), calc(290rem / 12));
-  gap: var(--sp-3);
+  grid-auto-rows: var(--dash-row);
+  gap: var(--gap-card);
+  align-content: start;
 }
-@media (max-width: 1080px) {
-  .dash-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.dash-card {
+  min-height: 0;
+  max-height: var(--dash-card-max);
+  overflow: hidden; /* Inhalt ist zeilenweise begrenzt; nichts ragt über die Karte */
+}
+.dash-card .card-body {
+  gap: calc(7rem / 12);
+}
+/* Balken wie in der Vorlage (9 px) */
+.dash-card .progress {
+  height: var(--dash-bar-h);
+}
+.dash-card .progress + .kv-line {
+  margin-top: calc(3rem / 12);
+}
+/* flache Leistungskarte über die ganze Breite (3 Spalten): Werte nebeneinander */
+.dash-grid[data-cols="3"] .dash-perf .card-body {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+}
+.dash-grid[data-cols="3"] .dash-perf .kv-line {
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.dash-sub {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dash-sub > * {
+  flex: none;
+}
+.dash-sub > .dash-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dash-sep {
+  color: var(--text-dim);
+}
+.selectable {
+  user-select: text;
+  cursor: text;
+}
+.dash-temp-word {
+  font-size: var(--fs-small);
+}
+.big-value .dash-temp-word {
+  font-size: var(--fs-title);
+}
+/* Hinweis statt CPU-Temperatur (ohne PawnIO oder Adminrechte): gut sichtbar, eine Zeile */
+.dash-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--notice-warn-bg);
+  border: 1px solid var(--notice-warn-border);
+  border-radius: var(--r-small);
+}
+.dash-hint-icon svg {
+  width: calc(14rem / 12);
+  height: calc(14rem / 12);
+  margin-top: calc(1rem / 12);
+}
+.dash-hint-text {
+  min-width: 0;
+}
+.dash-check {
+  display: flex;
+  align-items: center;
+  gap: calc(7rem / 12);
+  min-width: 0;
+}
+.dash-check > .dot {
+  flex: none;
+}
+.dash-check-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dash-foot-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dash-actions {
+  display: flex;
+  gap: var(--sp-2);
+  padding-top: var(--sp-1);
 }
 .big-value {
   font-size: var(--fs-big);
@@ -2137,9 +2416,6 @@ body.compact-sim #app {
 
 /* ---- Modul Temps --------------------------------------------------------------- */
 
-.temps .stack {
-  max-width: calc(980rem / 12);
-}
 /* Eine Sensor-Zeile: Name · grosse Zahl + Status · Sparkline · Min/Max */
 .temp-row {
   display: grid;
@@ -2330,9 +2606,6 @@ body.compact-sim #app {
 
 /* ---- Modul Checks ---------------------------------------------------------------- */
 
-.chk-stack {
-  max-width: calc(980rem / 12);
-}
 .chk-summary:empty,
 .chk-admin-note[hidden] {
   display: none;
@@ -2436,39 +2709,12 @@ body.compact-sim #app {
   }
 }
 
-/* Übersicht: Karte „Letzte Checks“ (Zeilen brechen normal um) */
-.chk-ov .card-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-.chk-ov-sum,
+/* Zusammenfassungszeile (Punkt + Text) im Modul Checks */
 .chk-sum-line {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--sp-2);
-}
-.chk-ov-cool {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-.chk-ov-top {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.chk-ov-top li {
-  display: grid;
-  grid-template-columns: calc(84rem / 12) minmax(0, 1fr);
-  gap: var(--sp-2);
-  padding: calc(2rem / 12) 0;
-}
-.chk-ov-name {
-  min-width: 0;
-  overflow-wrap: break-word;
 }
 
 /* Kühlungs-Check */
@@ -2600,9 +2846,6 @@ body.compact .sb-admin + .sb-sep {
 
 /* ---- Modul Leistung (Etappe 4) ------------------------------------------------------ */
 
-.perf-stack {
-  max-width: calc(980rem / 12);
-}
 .perf-head-actions {
   margin-left: auto;
 }
@@ -2679,8 +2922,24 @@ body.compact .sb-admin + .sb-sep {
 .perf-bar-host {
   position: sticky;
   bottom: 0;
-  margin-top: var(--sp-3);
-  max-width: calc(980rem / 12);
+}
+/* Seiten mit fester Vorgemerkt-Leiste (Einrichten, Leistung): die Seite füllt genau die Höhe,
+   nur der Inhalt (.fill-body) scrollt. Der Scrollbalken liegt im rechten Seitenrand, damit die
+   Inhaltskante bündig mit Kopf und Leiste bleibt. */
+.view.view-fill {
+  height: 100%;
+  min-height: 0;
+}
+.fill-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  margin-right: calc(-1 * (var(--scrollbar-w) + var(--sp-2)));
+  padding: calc(2rem / 12) var(--sp-2) calc(2rem / 12) 0;
+}
+.view.view-fill > .fill-body:empty {
+  display: block;
 }
 .perf-pending {
   display: flex;
@@ -2819,13 +3078,6 @@ body.compact .sb-admin + .sb-sep {
 .perf-hist-label {
   overflow-wrap: anywhere;
 }
-/* Übersicht: Karte Leistung */
-.perf-ov-line {
-  display: flex;
-  gap: var(--sp-1);
-  align-items: baseline;
-}
-
 /* --- Modul Einrichten (Etappe 5) – baut auf den Bausteinen von Leistung auf ------------- */
 .setup-preset-host:empty {
   display: none;
@@ -2849,8 +3101,15 @@ body.compact .sb-admin + .sb-sep {
   font-weight: bold;
 }
 .setup-preset-line .select-wrap {
-  flex: 1 1 calc(220rem / 12);
-  min-width: 0;
+  flex: 0 1 var(--preset-select-max);
+  min-width: calc(180rem / 12);
+}
+.setup-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-left: auto;
 }
 .setup-preset-line .tselect {
   width: 100%;
@@ -2938,6 +3197,36 @@ body.compact .sb-admin + .sb-sep {
   background: var(--table-stripe);
   border: 1px solid var(--table-grid);
   border-radius: 4px;
+}
+/* Von Hand installieren (Etappe 6): keine Häkchen, nur Name, Text, Knopf */
+.setup-hand-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: calc(6rem / 12) var(--sp-2);
+  border-top: 1px solid var(--table-grid);
+  min-width: 0;
+}
+.setup-hand-main {
+  min-width: 0;
+}
+.setup-hand-name {
+  font-weight: bold;
+}
+.setup-hand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.setup-hand-url {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
 }
 /* Updates */
 .setup-searching {

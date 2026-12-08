@@ -12,7 +12,7 @@ import { networkSection } from "../reportsections";
 import { state } from "../state";
 import type { NetSection } from "../settings";
 import { h, prefs } from "../ui/dom";
-import { tabs } from "../ui/widgets";
+import { pageHead, tabs } from "../ui/widgets";
 import { createActions } from "./net/actions";
 import { createAdapters } from "./net/adapters";
 import { createLan } from "./net/lan";
@@ -86,7 +86,9 @@ export function createNet(onSectionChange: (id: NetSection) => void): NetModule 
     current,
     (id) => show(id),
   );
-  const el = h("section", { class: "view net", "data-view": "net" }, bar.el, ...Object.values(sections));
+  // Seitenkopf wie alle Module (Etappe 6); die Bereiche aus Net-Conf bleiben unverändert
+  const head = pageHead("globe", "Netz", [h("span", {}, "Adapter, Aktionen, Tests, Tabellen, LAN, WLAN, Traffic und Werkzeuge – F1 bis F9 wechseln den Bereich.")], [], "blue");
+  const el = h("section", { class: "view net", "data-view": "net" }, head, bar.el, ...Object.values(sections));
 
   function show(id: NetSection): void {
     if (id !== current && visible) {

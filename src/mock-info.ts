@@ -7,12 +7,15 @@
 //   ?info=partial  mehrere Werte „nicht verfügbar“ / „nur mit Adminrechten“
 //   ?battery=worn  Akku bei ca. 45 %   ·   ?battery=none  kein Akku
 //   ?software=many 2000 Programme (Grenze 500 Zeilen testen)
+//   ?serial=long   zwei Laufwerke mit sehr langer Seriennummer (~40 Zeichen) und langem Modellnamen
+//                  (Etappe 6: Spalte „Gesundheit“ darf nie überdeckt werden)
 //   ?admin=1, ?win=10 wirken wie bisher
 import type { BatteryInfo, DiskHealth, HardwareInfo, MemModule, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get("info") ?? "laptop";
 const batteryParam = params.get("battery");
+const longSerial = params.get("serial") === "long";
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const now = Math.floor(Date.now() / 1000);
 
@@ -237,6 +240,23 @@ export async function infoHardware(): Promise<HardwareInfo> {
 export async function infoStorage(): Promise<StorageInfo> {
   await delay(260);
   const disks = (() => {
+    if (longSerial)
+      return [
+        {
+          index: 0,
+          model: ok("SAMSUNG MZVL21T0HCLR-00BL7 NVMe Datacenter Edition PM9A1a"),
+          serial: ok("0000_0000_0000_0001_00A0_7501_3D2E_4F1A."),
+          size: ok(1024209543168),
+          kind: "nvme-ssd" as const,
+        },
+        {
+          index: 1,
+          model: ok("WDC WDS200T2B0A-00SM50 WD Blue 3D NAND SATA SSD 2TB"),
+          serial: ok("WD-WXB2E61ABCDE_2117A8800042_5001B448B9E3F2C1"),
+          size: ok(2000398934016),
+          kind: "sata-ssd" as const,
+        },
+      ];
     switch (scenario) {
       case "desktop":
         return [
@@ -281,6 +301,12 @@ export async function infoStorage(): Promise<StorageInfo> {
     diskIndex: null,
   });
   const volumes = (() => {
+    if (longSerial)
+      return [
+        vol("C:", "Windows", "NTFS", 952, 573, true),
+        vol("D:", "Projektarchiv und Datensicherung der Abteilung Buchhaltung 2019–2026", "NTFS", 1863, 912),
+        netDrive("Z:", "\\\\fileserver-zuerich-01.firma.local\\abteilungen$\\buchhaltung\\archiv"),
+      ];
     switch (scenario) {
       case "desktop":
         return [vol("C:", "Windows", "NTFS", 237, 21, true), vol("D:", "Daten", "NTFS", 931, 47), netDrive("H:", "\\\\fs01\\home$\\l.brunner"), netDrive("S:", "\\\\fs01\\shared")];

@@ -276,10 +276,10 @@ export function createCoolingCard(): CoolingCard {
     if (r && (r.end === "done" || r.end === "limit")) {
       endNote = null;
       checks.setCooling(r);
-      status(`Kühlungs-Check: ${r.verdict}`, r.status === "good" ? "ok" : r.status === "problem" ? "error" : "info");
+      status(`Kühlungs-Check: ${r.verdict}`, r.status === "good" ? "ok" : r.status === "problem" ? "error" : "info", "checks");
     } else {
       endNote = r ? COOLING_END_TEXT[r.end] : "Abgebrochen – nicht bewertet.";
-      status(`Kühlungs-Check: ${endNote}`);
+      status(`Kühlungs-Check: ${endNote}`, "info", "checks");
     }
     renderIdle();
   };

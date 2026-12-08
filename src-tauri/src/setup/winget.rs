@@ -24,22 +24,33 @@ pub struct Program {
     pub name: &'static str,
     pub publisher: &'static str,
     pub summary: &'static str,
+    /// Hinweis in der Zeile UND im Anwenden-Sheet (z. B. Lizenz im Firmeneinsatz); None = keiner
+    pub note: Option<&'static str>,
 }
+
+/// WizTree: laut EULA (diskanalyzer.com/eula) nur privat gratis, im Firmeneinsatz ein „Supporter Code“ pro Standort.
+pub const WIZTREE_NOTE: &str = "Nur privat gratis. In Firmen braucht es eine Lizenz (Supporter-Code) pro Standort.";
+/// iTunes: Apple-Supportseite support.apple.com/118290 (Podcasts und Hörbücher weiterhin in iTunes).
+pub const ITUNES_NOTE: &str = "Apple empfiehlt Apple Music, Apple TV und Apple-Geräte aus dem Store. iTunes für Podcasts und Hörbücher.";
 
 /// Kuratierte Liste. Keine Programme mit Werbe-/Bundle-Installern, kein Fernzugriff.
 pub const CURATED: &[Program] = &[
-    Program { id: "7zip.7zip", name: "7-Zip", publisher: "Igor Pavlov", summary: "Packprogramm (ZIP, 7z, RAR entpacken)." },
-    Program { id: "VideoLAN.VLC", name: "VLC media player", publisher: "VideoLAN", summary: "Spielt fast alle Video- und Audioformate." },
-    Program { id: "Mozilla.Firefox", name: "Mozilla Firefox", publisher: "Mozilla", summary: "Webbrowser." },
-    Program { id: "Google.Chrome", name: "Google Chrome", publisher: "Google LLC", summary: "Webbrowser." },
-    Program { id: "Mozilla.Thunderbird", name: "Mozilla Thunderbird", publisher: "Mozilla", summary: "E-Mail-Programm." },
-    Program { id: "Notepad++.Notepad++", name: "Notepad++", publisher: "Notepad++ Team", summary: "Texteditor für Konfigurationsdateien und Skripte." },
-    Program { id: "Adobe.Acrobat.Reader.64-bit", name: "Adobe Acrobat Reader (64-bit)", publisher: "Adobe", summary: "PDF-Dateien lesen und ausfüllen." },
-    Program { id: "TheDocumentFoundation.LibreOffice", name: "LibreOffice", publisher: "The Document Foundation", summary: "Freie Büro-Programme (Text, Tabellen, Präsentationen)." },
-    Program { id: "Microsoft.PowerToys", name: "PowerToys", publisher: "Microsoft Corporation", summary: "Zusatzwerkzeuge für Windows." },
-    Program { id: "Microsoft.WindowsTerminal", name: "Windows Terminal", publisher: "Microsoft Corporation", summary: "Moderne Konsole mit Tabs." },
-    Program { id: "WinDirStat.WinDirStat", name: "WinDirStat", publisher: "The WinDirStat Team", summary: "Zeigt, was den Speicherplatz belegt." },
-    Program { id: "REALiX.HWiNFO", name: "HWiNFO", publisher: "Martin Malik, REALiX s.r.o.", summary: "Detaillierte Hardware-Infos und Sensoren." },
+    Program { id: "7zip.7zip", name: "7-Zip", publisher: "Igor Pavlov", summary: "Packprogramm (ZIP, 7z, RAR entpacken).", note: None },
+    Program { id: "VideoLAN.VLC", name: "VLC media player", publisher: "VideoLAN", summary: "Spielt fast alle Video- und Audioformate.", note: None },
+    Program { id: "Mozilla.Firefox", name: "Mozilla Firefox", publisher: "Mozilla", summary: "Webbrowser.", note: None },
+    Program { id: "Google.Chrome", name: "Google Chrome", publisher: "Google LLC", summary: "Webbrowser.", note: None },
+    Program { id: "Mozilla.Thunderbird", name: "Mozilla Thunderbird", publisher: "Mozilla", summary: "E-Mail-Programm.", note: None },
+    Program { id: "Notepad++.Notepad++", name: "Notepad++", publisher: "Notepad++ Team", summary: "Texteditor für Konfigurationsdateien und Skripte.", note: None },
+    Program { id: "Adobe.Acrobat.Reader.64-bit", name: "Adobe Acrobat Reader (64-bit)", publisher: "Adobe", summary: "PDF-Dateien lesen und ausfüllen.", note: None },
+    Program { id: "TheDocumentFoundation.LibreOffice", name: "LibreOffice", publisher: "The Document Foundation", summary: "Freie Büro-Programme (Text, Tabellen, Präsentationen).", note: None },
+    Program { id: "Microsoft.PowerToys", name: "PowerToys", publisher: "Microsoft Corporation", summary: "Zusatzwerkzeuge für Windows.", note: None },
+    Program { id: "Microsoft.WindowsTerminal", name: "Windows Terminal", publisher: "Microsoft Corporation", summary: "Moderne Konsole mit Tabs.", note: None },
+    Program { id: "WinDirStat.WinDirStat", name: "WinDirStat", publisher: "The WinDirStat Team", summary: "Zeigt, was den Speicherplatz belegt.", note: None },
+    Program { id: "REALiX.HWiNFO", name: "HWiNFO", publisher: "Martin Malik, REALiX s.r.o.", summary: "Detaillierte Hardware-Infos und Sensoren.", note: None },
+    // Etappe 6 (IDs in microsoft/winget-pkgs am 08.12.2026 geprüft, docs/einrichten-quellen.md)
+    Program { id: "AntibodySoftware.WizTree", name: "WizTree", publisher: "Antibody Software", summary: "Zeigt sehr schnell, was den Speicherplatz belegt.", note: Some(WIZTREE_NOTE) },
+    Program { id: "voidtools.Everything", name: "Everything", publisher: "voidtools", summary: "Findet Dateien nach Namen in Sekunden.", note: None },
+    Program { id: "Apple.iTunes", name: "iTunes", publisher: "Apple Inc.", summary: "Musik, Podcasts und Hörbücher von Apple.", note: Some(ITUNES_NOTE) },
 ];
 
 pub fn curated(id: &str) -> Option<&'static Program> {

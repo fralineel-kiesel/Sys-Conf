@@ -434,6 +434,26 @@ mod tests {
     }
 
     #[test]
+    fn von_hand_eintraege_nie_im_preset() {
+        // „Von Hand installieren“ (Etappe 6) und Link-IDs sind keine winget-IDs → übersprungen, nie vorgemerkt
+        let mut ids: Vec<&str> = crate::links::LINKS.iter().map(|l| l.id).collect();
+        ids.extend(["hand-sophos-endpoint", "hand-sophos-connect", "hand-starface", "hand-pcmanager", "https://central.sophos.com"]);
+        let progs = ids.iter().map(|i| format!("{{\"id\":\"{i}\"}}")).collect::<Vec<_>>().join(",");
+        let p = ok(&format!(r#"{{"format":1,"programme":[{progs}]}}"#));
+        assert!(p.programs.is_empty(), "{:?}", p.programs);
+        assert_eq!(p.skipped.len(), ids.len());
+    }
+
+    #[test]
+    fn beispiel_ohne_neue_programme() {
+        // WizTree, Everything, iTunes kommen nicht ins mitgelieferte Preset (Etappe 6)
+        for id in ["WizTree", "Everything", "iTunes"] {
+            assert!(!BUILTIN_JSON.contains(id), "{id}");
+        }
+        assert!(builtin().programs.is_empty());
+    }
+
+    #[test]
     fn gueltig() {
         let p = ok(r#"{"format":1,"name":"Test","beschreibung":"x","einstellungen":[{"id":"privacy.advertising_id","wert":false},{"id":"taskbar.search","wert":1}],"apps_entfernen":["solitaire","clipchamp"],"programme":[{"id":"7zip.7zip"},"Vendor.Tool"]}"#);
         assert_eq!(p.name, "Test");

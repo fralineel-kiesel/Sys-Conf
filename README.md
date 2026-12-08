@@ -11,7 +11,7 @@ Offiziell unterstützt: **Windows 10 22H2 (x64)** und **Windows 11**.
 
 | Modul | Inhalt | Stand |
 |---|---|---|
-| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Speicher, Akku, Netzwerk, Temperaturen, letzte Checks, Leistung |
+| **Übersicht** | Dashboard mit den wichtigsten Infos aus allen Modulen | echt befüllt: Gerät/Seriennummer, System, Temperaturen, Netzwerk, Speicher (mit SMART-Status), Akku, letzte Checks, Leistung – seit Etappe 6 im Raster der Design-Vorlage (vier Spalten ab 1120 px Inhaltsbreite, sonst drei) |
 | **Infos** | Hard- und Software, Seriennummer, Akkuzustand, Bericht-Export | **fertig** (Etappe 1) |
 | **Temps** | CPU-Temperatur (über PawnIO, optional per Knopfdruck installierbar), GPU, SSD | **fertig** (Etappe 2) |
 | **Netz** | alle Funktionen von Net-Conf (siehe unten) | **fertig** |
@@ -105,7 +105,7 @@ Vorinstallierte Apps entfernen, Datenschutz- und Komforteinstellungen setzen, Pr
 |---|---|---|
 | **Einstellungen** | Werbe-ID, individuelle Erlebnisse, Freihand-/Eingabeerkennung, Sprachliste für Websites, App-Starts merken; Dateiendungen, versteckte Dateien, Explorer öffnet „Dieser PC“; unter Windows 11 Taskleiste links, Suche in der Taskleiste, Aufgabenansicht-Knopf, Empfehlungen im Startmenü | **ja** – derselbe Snapshot und Verlauf wie Leistung |
 | **Apps entfernen** | nur Apps einer festen Liste (z. B. Solitaire, News, Wetter, Tipps, Clipchamp, Teams privat, Feedback-Hub, Xbox, Copilot) | **nein** – im Microsoft Store wieder installierbar |
-| **Programme installieren** | kuratierte Liste über winget (7-Zip, VLC, Firefox, Chrome, Thunderbird, Notepad++, Acrobat Reader, LibreOffice, PowerToys, Windows Terminal, WinDirStat, HWiNFO) und eigene winget-IDs aus Presets | **nein** – über „Installierte Apps“ deinstallieren |
+| **Programme installieren** | kuratierte Liste über winget (7-Zip, VLC, Firefox, Chrome, Thunderbird, Notepad++, Acrobat Reader, LibreOffice, PowerToys, Windows Terminal, WinDirStat, HWiNFO, WizTree, Everything, iTunes) und eigene winget-IDs aus Presets | **nein** – über „Installierte Apps“ deinstallieren |
 
 Für Apps und Programme braucht es je ein **Häkchen** („Ich weiss, dass dies nicht über Sys-Conf rückgängig gemacht wird“), für Programme zusätzlich die **Zustimmung zu den Lizenzbedingungen** – nur dann gibt Sys-Conf winget `--accept-package-agreements --accept-source-agreements` mit. Ausgeführt wird in dieser Reihenfolge, abbrechbar zwischen zwei Schritten (nie mitten in einer Installation). Danach: Ergebnis je Schritt (erledigt, schon erledigt, übersprungen, fehlgeschlagen, Neustart nötig) und ein Eintrag im **Protokoll**.
 
@@ -114,6 +114,8 @@ Für Apps und Programme braucht es je ein **Häkchen** („Ich weiss, dass dies 
 - **Mehrere Benutzerkonten:** Die Einstellungen gelten nur für das Konto, unter dem Sys-Conf läuft. Apps entfernt Sys-Conf standardmässig **nur für dein Konto**; „Für alle Konten und neue Konten verhindern“ braucht Adminrechte. **Grosse Windows-Updates (Funktionsupdates) können einzelne Apps wieder bereitstellen.** Lehnt Windows das Entfernen ab (z. B. Copilot auf manchen Versionen), steht das ehrlich im Ergebnis.
 - **winget und der App Installer:** winget gehört zum „App Installer“ aus dem Microsoft Store und ist pro Benutzer registriert. Er fehlt z. B. unter Windows 10 ohne App Installer, in der Windows-Sandbox oder in einem Konto, das sich noch nie angemeldet hat. Läuft Sys-Conf unter einem anderen Administratorkonto (Passwort-Abfrage statt Bestätigung), gilt das winget dieses Kontos. Sys-Conf installiert den App Installer nicht selbst – es gibt nur einen Knopf zur Store-Seite. Das Netzwerk benutzt allein winget; Sys-Conf macht selbst keine Anfragen.
 - **Updates:** Sys-Conf **sucht nur** (Windows Update Agent, nur auf Klick, abbrechbar) und zeigt Titel, KB-Nummer, Art, ungefähre Grösse und „Neustart nötig“. Installieren übernimmt Windows Update – dafür gibt es [Windows Update öffnen] und [Updateverlauf öffnen].
+- **WizTree** ist nur privat gratis – in Firmen braucht es laut Hersteller eine Lizenz (Supporter-Code) pro Standort. Der Hinweis steht in der Zeile und im Anwenden-Sheet. **iTunes:** Apple empfiehlt unter Windows die Apps Apple Music, Apple TV und Apple-Geräte aus dem Store; iTunes noch für Podcasts und Hörbücher.
+- **Von Hand installieren** (unter der winget-Liste): Sophos Endpoint (Sophos Central), Sophos Connect (VPN-Portal der Firewall), STARFACE App (Produktseite und offizielle Versionsübersicht), Microsoft PC Manager (Microsoft Store). Diese Programme **installiert Sys-Conf nicht** – es öffnet nur die offizielle Seite aus einer festen Liste. Keine Häkchen, nichts davon lässt sich vormerken oder in ein Preset schreiben. Läuft Sys-Conf als Administrator, öffnet der Explorer die Seite – der Browser läuft **nie mit Adminrechten**; klappt das nicht, zeigt Sys-Conf die Adresse mit „Kopieren“.
 - **Firmen-PCs:** Durch Richtlinie festgelegte Einstellungen sind gesperrt; winget kann durch Richtlinien blockiert sein (dann steht das im Ergebnis). Im Zweifel vorher mit der IT abklären.
 
 **Presets** sind kleine JSON-Dateien (`*.sysconf-preset.json`) im Ordner **`Presets`** im Datenordner (portabel `Sys-Conf-Daten\Presets`, sonst `%APPDATA%\Sys-Conf\Presets`). **Ein Preset führt nie etwas aus** – „Preset vormerken“ füllt nur die Vorgemerkt-Leiste, das Sheet zeigt danach alles, inklusive der winget-IDs. Presets enthalten nur IDs aus den Listen von Sys-Conf, keine Gerätekennung, keinen Benutzernamen, keine Pfade. Format:
@@ -154,7 +156,7 @@ Streng geprüft: höchstens 256 KB und 500 Einträge; unbekannte Felder, IDs und
 ### Rund um die App
 
 - **Befehlspalette** – **Strg+K** (oder Klick ins Suchfeld oben rechts) durchsucht alle Module, Netz-Bereiche, Aktionen, Tests und Einstellungen („Modus Leistung vormerken“ merkt nur vor, angewendet wird nie aus der Palette). Auch mit Parametern: `ping 1.1.1.1`, `traceroute example.com`, `nslookup example.com`, `wol NAS`, `subnet 10.0.0.0/22`, `profil Labor`, `software Office` (Softwareliste filtern).
-- **Kompaktmodus** – kleines Fenster (immer im Vordergrund) mit Hostname, IP, Gateway, DNS und Live-Ping. Über „Kompakt“ in der Toolbar, das Tray-Menü oder Strg+K.
+- **Kompaktmodus** – kleines Fenster (immer im Vordergrund) mit Hostname, IP, Gateway, DNS und Live-Ping. Über „Kompakt“ in der Toolbar (im Modul Netz – die Ansicht zeigt nur Netz-Werte), das Tray-Menü oder Strg+K.
 - **Tray** – Symbol im Infobereich mit „Öffnen“, „Kompaktmodus“, „Beenden“; auf Wunsch minimiert das Schliessen in den Tray.
 - **Portabler Modus** – siehe unten.
 - **Update-Hinweis** – höchstens 1× pro Tag (abschaltbar), es wird nie etwas heruntergeladen.
@@ -240,6 +242,7 @@ Ergebnis:
 | `?update=new\|private\|offline\|ratelimit` | Update-Check |
 | `?info=laptop\|desktop\|minipc\|oem\|partial` | Modul Infos: Notebook (Standard), Desktop ohne Akku, Mini-PC mit verlötetem Speicher, Platzhalter der Hersteller, Werte „nicht verfügbar“/„nur mit Adminrechten“ |
 | `?battery=worn\|none` | Akku bei ca. 45 % / kein Akku |
+| `?serial=long` | zwei Laufwerke mit sehr langer Seriennummer und langem Modellnamen (Spalte „Gesundheit“ darf nie überdeckt werden) |
 | `?software=many` | 2000 Programme (Grenze 500 Zeilen) |
 | `?report=cancel\|full` | Bericht speichern: abgebrochen / Datenträger voll (im Browser wird der Bericht heruntergeladen) |
 | `?temps=intel\|amd\|nvidia\|hot\|partial\|none` · `?smart=healthy\|worn\|none` | Modul Temps: Prozessor/Grafik-Varianten, Laufwerke |
@@ -249,6 +252,9 @@ Ergebnis:
 | `?win11=ready\|no\|unknown` · `?ac=0` | Ergebnis der Windows-11-Bereitschaft · Gerät auf Akku (Kühlungs-Check warnt) |
 | `?perf=win11\|win10\|custom\|policy\|history\|partial\|fail\|drift` | Modul Leistung: Standard, ohne Energiemodus (Plan-Rückfall), „Benutzerdefiniert“, Zeilen durch Richtlinie gesperrt, mit Verlauf, Anwenden mit Teilerfolg, Sicherung nicht schreibbar, Abweichung seit der letzten Änderung. Im Browser wird nichts geschrieben – nur ein Speicher im Frontend |
 | `?autostart=many\|none\|broken` · `?extras=win10\|win11` | Autostart: viele / keine / Datei fehlt, Netzpfad, unklares Format · Windows-Extras wie unter Windows 10/11 |
+| `?admin=1&links=fail` | Einrichten → Von Hand installieren: Öffnen über den Explorer klappt nicht → Adresse mit „Kopieren“ |
+
+**Aussehen prüfen:** Screenshots der Mock-Oberfläche in 1100 × 680, 1366 × 728 und 1646 × 981 liegen unter [`docs/design/screenshots/v0.7.0/`](docs/design/screenshots/v0.7.0/) (Vorher-Bilder v0.6.0 daneben). Massgebend für das Aussehen ist [`docs/design/uebersicht-mockup.html`](docs/design/uebersicht-mockup.html).
 
 **Prüfen ohne Windows:** `npm run build` (Typecheck + Build), `npm test` (Tests der Logik und des Design-Systems), `cd src-tauri && cargo test` und `cargo clippy --target x86_64-pc-windows-msvc` (typprüft den Windows-Code).
 

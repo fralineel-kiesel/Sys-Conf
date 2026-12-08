@@ -33,6 +33,8 @@ export interface Chrome {
   setAdmin(isAdmin: boolean): void;
   setRefreshing(busy: boolean): void;
   setCompact(on: boolean): void;
+  /** „Kompakt“-Knopf zeigen (nur im Modul Netz) */
+  setCompactVisible(on: boolean): void;
 }
 
 function winButton(cls: string, label: string, glyph: IconName, onclick: () => void): HTMLButtonElement {
@@ -125,6 +127,11 @@ export function createChrome(handlers: ChromeHandlers): Chrome {
     },
     setRefreshing(busy) {
       refreshBtn.disabled = busy;
+    },
+    setCompactVisible(on) {
+      // „Kompakt“ zeigt nur Netz-Werte (Adapter, Ping) – der Knopf steht darum nur im Modul Netz.
+      // Palette und Tray-Menü bieten den Kompaktmodus weiterhin überall an.
+      compactBtn.hidden = !on;
     },
     setCompact(on) {
       compactBtn.title = on ? "Zurück zur normalen Ansicht" : "Kompaktmodus: kleines Fenster, immer im Vordergrund";
