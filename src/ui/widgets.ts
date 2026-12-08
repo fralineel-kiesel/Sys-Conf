@@ -7,7 +7,7 @@
 //   pageHead()      Seitenkopf aller Module (Icon-Kachel, Titel, Unterzeile, Aktionen)
 //   tbutton()       Button (Pille), primary = Standard-Button (Aqua-Blau)
 //   texButton()     Toolbar-Button (textured) mit Icon
-//   checkbox()      Checkbox  ·  radio() Radio-Gruppe
+//   checkbox()      Checkbox  ·  radio() Radio-Gruppe  ·  listRow() Listenzeile (ganze Zeile schaltet)
 //   choice()        Segmented Control (Auswahl)  ·  tabs() Reiter als Segmented Control
 //   kvRow()         Zeile "Label   Wert"  ·  kvLine() Wertzeile der Karten (eine Zeile, kürzt mit „…“)
 //   tag()           Status: Punkt + Wort ("[ONLINE]" → ● ONLINE), Badge oder Text
@@ -103,6 +103,62 @@ export function checkbox(label: string, checked: boolean, onchange: (v: boolean)
     onchange(v);
   });
   return el;
+}
+
+/**
+ * Die ganze Zeile schaltet das Häkchen (Etappe 6): Klick irgendwo in `row` (ausser auf einen
+ * anderen Button/Link/ein Feld) wirkt wie ein Klick auf `control`. Bedient wird per Tastatur
+ * weiterhin das Häkchen selbst (Tab + Leertaste) – es bleibt das eine zugängliche Element.
+ */
+export function wholeRowToggles(row: HTMLElement, control: HTMLElement): void {
+  row.classList.add("row-toggle");
+  row.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest("button, a, input, select, textarea, summary, label") && !control.contains(t)) return;
+    if (control.contains(t)) return; // der Klick aufs Häkchen schaltet schon selbst
+    if ((control as HTMLButtonElement).disabled) return;
+    control.click();
+  });
+}
+
+/**
+ * Listenzeile (Einrichten: Apps, Programme): Häkchen mit Name, darunter eine graue Zeile 11 px
+ * (Beschreibung · Hersteller · ID), optional ein Warnhinweis. Rechts kleine Abzeichen.
+ * Die ganze Zeile schaltet das Häkchen. `onToggle` fehlt oder `disabled` → gesperrt.
+ */
+export function listRow(opts: {
+  title: string;
+  checked: boolean;
+  onToggle?: (v: boolean) => void;
+  disabled?: boolean;
+  /** graue Zeile unter dem Namen */
+  desc?: Child[];
+  /** gelber/brauner Hinweis, bleibt sichtbar */
+  warn?: string | null;
+  /** Abzeichen rechts (vorgemerkt, nur Windows 11, gesperrt …) */
+  side?: Child[];
+  id?: string;
+}): HTMLElement {
+  const control = checkbox(opts.title, opts.checked, (v) => opts.onToggle?.(v));
+  const disabled = !opts.onToggle || !!opts.disabled;
+  if (disabled) {
+    (control as HTMLButtonElement).disabled = true;
+    control.setAttribute("aria-disabled", "true");
+  }
+  const desc = (opts.desc ?? []).filter((x) => x !== null && x !== undefined && x !== "");
+  const row = h(
+    "div",
+    { class: `lrow${opts.checked ? " pending" : ""}${disabled ? " locked" : ""}`, "data-id": opts.id },
+    h(
+      "div",
+      { class: "lrow-main" },
+      h("div", { class: "lrow-head" }, control, ...(opts.side ?? [])),
+      desc.length ? h("div", { class: "lrow-desc" }, ...desc.flatMap((d, i) => (i === 0 ? [d] : [h("span", { class: "lrow-sep", "aria-hidden": "true" }, "·"), d]))) : null,
+      opts.warn ? h("div", { class: "lrow-warn" }, opts.warn) : null,
+    ),
+  );
+  if (!disabled) wholeRowToggles(row, control);
+  return row;
 }
 
 /** Radio-Gruppe. */

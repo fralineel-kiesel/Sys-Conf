@@ -127,3 +127,15 @@ import type { Finding } from "../src/checktypes.ts";
   eq(windowsShort(w), "Windows 11 Pro 24H2", "Kopf: Ausgabe und Version");
   eq(windowsBuild(w), "Build 26100.2605", "Build im Tooltip");
 }
+
+// ---- Einrichten: kompakte Zeilen --------------------------------------------------------
+import { publisherShown, winOnlyLabel } from "../src/setuputil.ts";
+{
+  eq(publisherShown("Microsoft"), null, "Microsoft wird nicht in jeder Zeile wiederholt");
+  eq(publisherShown("Microsoft Corporation"), null, "Microsoft Corporation ebenso");
+  eq(publisherShown("Igor Pavlov"), "Igor Pavlov", "andere Hersteller bleiben");
+  eq(publisherShown(""), null, "leer → nichts");
+  eq(winOnlyLabel("both"), null, "„Windows 10 und 11“ → kein Abzeichen");
+  eq(winOnlyLabel("w11"), "nur Windows 11", "Einschränkung → Abzeichen");
+  eq(winOnlyLabel("w10"), "nur Windows 10", "nur Windows 10");
+}

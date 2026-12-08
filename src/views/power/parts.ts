@@ -7,7 +7,7 @@ import { MODE_LABEL, sameValue, valueLabel, type PerfRow } from "../../perfutil"
 import type { Drift, ModeId, ModeInfo, PerfValue } from "../../perftypes";
 import { h, type Child } from "../../ui/dom";
 import { icon } from "../../ui/icons";
-import { badge, checkbox, choice, needsAdmin, noticeBox, tbutton, unavailable, win11Badge } from "../../ui/widgets";
+import { badge, checkbox, choice, needsAdmin, noticeBox, tbutton, unavailable, wholeRowToggles, win11Badge } from "../../ui/widgets";
 
 export interface RowOptions {
   /** vorgemerkter Wert (undefined = nichts vorgemerkt) */
@@ -79,12 +79,15 @@ export function settingRow(r: PerfRow, opts: RowOptions = {}): HTMLElement {
   if (state) side.push(state);
 
   const help = r.kind === "toggle" || r.kind === "info" ? h("div", { class: "perf-help dim small" }, r.help) : null;
-  return h(
+  const row = h(
     "div",
     { class: `perf-row${pending !== undefined ? " pending" : ""}${changeable ? "" : " locked"}`, "data-id": r.key },
     h("div", { class: "perf-main" }, control, help),
     h("div", { class: "perf-side" }, ...side),
   );
+  // Schalter: die ganze Zeile schaltet das Häkchen (merkt nur vor, wie das Häkchen selbst)
+  if (r.kind === "toggle" && changeable && opts.onChange) wholeRowToggles(row, control);
+  return row;
 }
 
 /** Modus-Auswahl: ein Klick merkt nur vor. */

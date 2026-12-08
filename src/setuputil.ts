@@ -44,6 +44,17 @@ export const PRIVACY_NOT_SET = "Optionale Diagnosedaten, „Mein Gerät suchen�
 export const ACCOUNT_SCOPE = "Gilt nur für dein Konto, nicht für andere Benutzer.";
 export const CUSTOM_PROGRAM = "aus dem Preset, nicht von Sys-Conf geprüft";
 
+/** Abzeichen nur bei Einschränkung (Etappe 6): „nur Windows 11“ – „Windows 10 und 11“ steht nirgends mehr. */
+export function winOnlyLabel(win: AppWin): string | null {
+  return win === "w11" ? "nur Windows 11" : win === "w10" ? "nur Windows 10" : null;
+}
+
+/** Hersteller in der Zeile nur, wenn er nicht Microsoft ist (nicht in jeder Zeile wiederholen). */
+export function publisherShown(publisher: string): string | null {
+  const p = publisher.trim();
+  return !p || /^microsoft\b/i.test(p) ? null : p;
+}
+
 export const WIN_LABEL: Record<AppWin, string> = { both: "Windows 10 und 11", w10: "Windows 10", w11: "Windows 11" };
 export const CATEGORY_TITLE: Record<AppCategory, string> = {
   games: "Spiele und Unterhaltung",

@@ -1,28 +1,25 @@
 // Bausteine des Moduls Einrichten – auch in der Galerie (?gallery=1) zu sehen.
-//   appRow()      eine App der festen Liste: Häkchen, Hersteller, Windows-Version, Hinweis, Zustand
-//   programRow()  ein Programm (kuratiert, aus dem Preset, ungültig, nicht verfügbar)
+//   appRow()      eine App der festen Liste: kompakte Listenzeile (Häkchen, Beschreibung, Hersteller
+//                 nur wenn nicht Microsoft, Abzeichen nur bei Einschränkung, Hinweis, Zustand)
+//   programRow()  ein Programm (kuratiert, aus dem Preset, ungültig, nicht verfügbar), winget-ID grau
 //   groupHead()   Kopf einer Gruppe im Sheet (Titel + Kopfsatz)
 //   resultList()  Ergebnis je Schritt (erledigt / schon erledigt / übersprungen / fehlgeschlagen / Neustart nötig)
 //   rebootNotice() „Neustart ausstehend“ – Sys-Conf startet nie neu
-import { CUSTOM_PROGRAM, GROUP_HEAD, mergeRows, RESULT_LABEL, resultKind, validProgramId, WIN_LABEL } from "../../setuputil";
+import { CUSTOM_PROGRAM, GROUP_HEAD, mergeRows, publisherShown, RESULT_LABEL, resultKind, validProgramId, winOnlyLabel } from "../../setuputil";
 import type { AppRow, ProgramInfo, SetupRow, StepKind } from "../../setuptypes";
 import { h, type Child } from "../../ui/dom";
 import { icon } from "../../ui/icons";
-import { badge, checkbox, needsAdmin, noticeBox, statusText } from "../../ui/widgets";
+import { badge, listRow, needsAdmin, noticeBox, statusText } from "../../ui/widgets";
 
 export type AppState = "locked" | "admin" | "refused" | null;
 
-/** Eine App-Zeile. Ein Klick merkt nur vor. */
+/** Eine App-Zeile (kompakte Listenzeile, die ganze Zeile schaltet). Ein Klick merkt nur vor. */
 export function appRow(r: Pick<AppRow, "id" | "label" | "publisher" | "summary" | "win" | "note" | "locked">, checked: boolean, onChange?: (on: boolean) => void, state: AppState = null): HTMLElement {
   const lockedWhy = r.locked ?? (state === "locked" ? "Durch Richtlinie gesperrt." : null);
-  const control = checkbox(r.label, checked, (v) => onChange?.(v));
-  const disabled = !onChange || !!lockedWhy;
-  if (disabled) {
-    (control as HTMLButtonElement).disabled = true;
-    control.setAttribute("aria-disabled", "true");
-  }
-  const side: Child[] = [h("span", { class: "dim small" }, WIN_LABEL[r.win])];
-  if (checked) side.unshift(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ entfernt"));
+  const side: Child[] = [];
+  if (checked) side.push(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ entfernt"));
+  const only = winOnlyLabel(r.win);
+  if (only) side.push(badge(only, "win11", `Diese App gibt es ${only.replace("nur ", "nur unter ")}.`));
   if (lockedWhy) {
     const b = badge("gesperrt", "warn", lockedWhy);
     b.prepend(icon("lock"));
@@ -30,42 +27,44 @@ export function appRow(r: Pick<AppRow, "id" | "label" | "publisher" | "summary" 
   }
   if (state === "admin") side.push(needsAdmin());
   if (state === "refused") side.push(h("span", { class: "status" }, statusText("err", "Windows erlaubt es nicht")));
-  return h(
-    "div",
-    { class: `perf-row setup-row${checked ? " pending" : ""}${disabled ? " locked" : ""}`, "data-id": r.id },
-    h(
-      "div",
-      { class: "perf-main" },
-      control,
-      h("div", { class: "perf-help dim small" }, `${r.summary} · ${r.publisher}`),
-      r.note ? h("div", { class: "perf-help warn-text small" }, r.note) : null,
-    ),
-    h("div", { class: "perf-side" }, ...side),
-  );
+  return listRow({
+    id: r.id,
+    title: r.label,
+    checked,
+    onToggle: onChange,
+    disabled: !!lockedWhy,
+    desc: [r.summary.replace(/\.$/, ""), publisherShown(r.publisher)],
+    warn: r.note,
+    side,
+  });
 }
 
 export type ProgramState = "curated" | "preset" | "invalid" | "unavailable";
 
-/** Eine Programm-Zeile. Ein Klick merkt nur vor. */
-export function programRow(p: Pick<ProgramInfo, "id" | "name" | "publisher" | "summary">, checked: boolean, onChange?: (on: boolean) => void, state: ProgramState = "curated"): HTMLElement {
+/** Eine Programm-Zeile (kompakte Listenzeile). winget-ID klein und grau in der zweiten Zeile. */
+export function programRow(
+  p: Pick<ProgramInfo, "id" | "name" | "publisher" | "summary"> & { note?: string | null },
+  checked: boolean,
+  onChange?: (on: boolean) => void,
+  state: ProgramState = "curated",
+): HTMLElement {
   const invalid = state === "invalid" || (state === "preset" && !validProgramId(p.id));
-  const control = checkbox(p.name, checked, (v) => onChange?.(v));
-  const disabled = !onChange || state === "unavailable";
-  if (disabled) {
-    (control as HTMLButtonElement).disabled = true;
-    control.setAttribute("aria-disabled", "true");
-  }
-  const side: Child[] = [h("code", { class: "setup-id", title: "winget-ID" }, p.id)];
-  if (checked) side.unshift(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ installiert"));
+  const side: Child[] = [];
+  if (checked) side.push(badge("vorgemerkt", "plain", "Wird erst mit „Anwenden …“ installiert"));
   if (invalid) side.push(badge("ungültige Paket-ID", "danger", "Wird nie ausgeführt"));
   else if (state === "preset") side.push(badge("aus dem Preset", "warn", CUSTOM_PROGRAM));
   if (state === "unavailable") side.push(h("span", { class: "dim small" }, "winget nicht verfügbar"));
-  return h(
-    "div",
-    { class: `perf-row setup-row${checked ? " pending" : ""}${disabled ? " locked" : ""}`, "data-id": p.id },
-    h("div", { class: "perf-main" }, control, h("div", { class: "perf-help dim small" }, state === "preset" ? CUSTOM_PROGRAM : `${p.summary} · ${p.publisher}`)),
-    h("div", { class: "perf-side" }, ...side),
-  );
+  const id = h("code", { class: "setup-id", title: "winget-ID" }, p.id);
+  return listRow({
+    id: p.id,
+    title: p.name,
+    checked,
+    onToggle: onChange,
+    disabled: state === "unavailable",
+    desc: state === "preset" ? [CUSTOM_PROGRAM, id] : [p.summary.replace(/\.$/, ""), publisherShown(p.publisher), id],
+    warn: p.note ?? null,
+    side,
+  });
 }
 
 /** Kopf einer Gruppe im Sheet: Titel, Anzahl, Kopfsatz. */

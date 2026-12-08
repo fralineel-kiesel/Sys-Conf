@@ -225,6 +225,8 @@
   --dash-bar-h: calc(9rem / 12); /* Balken in den Karten (Vorlage: 9 px) */
   --preset-select-max: calc(360rem / 12); /* Auswahlfeld der Preset-Leiste */
   --list-check-col: calc(20rem / 12); /* Einzug der Beschreibung unter dem Häkchen */
+  --list-two-cols: calc(900rem / 12); /* Info: ab dieser Containerbreite zwei Spalten (Wert steht in @container unten) */
+  --scrollbar-w: 11px;
 
   /* ---- Modul Leistung (Etappe 4) -------------------------------------- */
   --perf-pending-bg: #fff6dc; /* vorgemerkte Zeile (warm, wie ein Notizzettel) */
@@ -1281,6 +1283,76 @@ body.inactive .winbtns:not(:hover) .wb {
   border-color: var(--line);
   background: var(--field-disabled);
 }
+/* Listenzeile (listRow): kompakt, die ganze Zeile schaltet das Häkchen */
+.row-toggle {
+  cursor: pointer;
+}
+.lrow {
+  display: flex;
+  min-width: 0;
+  padding: calc(5rem / 12) var(--sp-2) calc(5rem / 12) calc(6rem / 12);
+  border-top: 1px solid var(--table-grid);
+  border-left: 3px solid transparent;
+}
+.lrow:hover:not(.locked) {
+  background: var(--table-stripe);
+}
+.lrow.pending {
+  background: var(--perf-pending-bg);
+  border-left-color: var(--perf-pending-mark);
+}
+.lrow-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1rem / 12);
+}
+.lrow-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.lrow-head > .tcheck {
+  margin-right: auto;
+}
+.lrow.locked .tcheck {
+  color: var(--text-disabled);
+}
+.lrow-desc,
+.lrow-warn {
+  padding-left: var(--list-check-col);
+  font-size: var(--fs-small);
+  min-width: 0;
+}
+.lrow-desc {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-1);
+  color: var(--text-dim);
+}
+.lrow-warn {
+  color: var(--warn-text);
+}
+.lrow-sep {
+  color: var(--text-dim);
+}
+.lrow .badge {
+  font-size: var(--fs-tiny);
+}
+/* Raster der Listenzeilen: eine Spalte, ab --list-two-cols (900 px Containerbreite) zwei */
+.lgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--sp-4);
+}
+@container page (min-width: calc(900rem / 12)) {
+  .lgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .tradio {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1798,8 +1870,8 @@ body.inactive .winbtns:not(:hover) .wb {
 /* ---- Scrollbalken -------------------------------------------------------------- */
 
 ::-webkit-scrollbar {
-  width: 11px;
-  height: 11px;
+  width: var(--scrollbar-w);
+  height: var(--scrollbar-w);
 }
 ::-webkit-scrollbar-track {
   background: var(--scroll-track);
@@ -2780,9 +2852,6 @@ body.compact .sb-admin + .sb-sep {
 
 /* ---- Modul Leistung (Etappe 4) ------------------------------------------------------ */
 
-.perf-stack {
-  max-width: calc(980rem / 12);
-}
 .perf-head-actions {
   margin-left: auto;
 }
@@ -2859,8 +2928,24 @@ body.compact .sb-admin + .sb-sep {
 .perf-bar-host {
   position: sticky;
   bottom: 0;
-  margin-top: var(--sp-3);
-  max-width: calc(980rem / 12);
+}
+/* Seiten mit fester Vorgemerkt-Leiste (Einrichten, Leistung): die Seite füllt genau die Höhe,
+   nur der Inhalt (.fill-body) scrollt. Der Scrollbalken liegt im rechten Seitenrand, damit die
+   Inhaltskante bündig mit Kopf und Leiste bleibt. */
+.view.view-fill {
+  height: 100%;
+  min-height: 0;
+}
+.fill-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  margin-right: calc(-1 * (var(--scrollbar-w) + var(--sp-2)));
+  padding: calc(2rem / 12) var(--sp-2) calc(2rem / 12) 0;
+}
+.view.view-fill > .fill-body:empty {
+  display: block;
 }
 .perf-pending {
   display: flex;
@@ -3022,8 +3107,15 @@ body.compact .sb-admin + .sb-sep {
   font-weight: bold;
 }
 .setup-preset-line .select-wrap {
-  flex: 1 1 calc(220rem / 12);
-  min-width: 0;
+  flex: 0 1 var(--preset-select-max);
+  min-width: calc(180rem / 12);
+}
+.setup-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-left: auto;
 }
 .setup-preset-line .tselect {
   width: 100%;
