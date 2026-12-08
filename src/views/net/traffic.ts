@@ -54,7 +54,7 @@ export function createTraffic(): TrafficView {
       },
     })),
   );
-  const el = h("section", { class: "view", "data-view": "traffic" }, bar.el, live.el, conns.el);
+  const el = h("section", { class: "view-group", "data-view": "traffic" }, bar.el, live.el, conns.el);
   show(tab);
 
   return {

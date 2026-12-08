@@ -171,7 +171,7 @@ export function createWifi(): WifiView {
 
   const el = h(
     "section",
-    { class: "view", "data-view": "wifi" },
+    { class: "view-group", "data-view": "wifi" },
     heading.el,
     h("div", { class: "stack" }, connPanel.el, netPanel.el, formPanel.el, chanPanel.el, profPanel.el),
   );
