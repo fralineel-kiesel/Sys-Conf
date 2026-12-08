@@ -139,3 +139,46 @@ import { publisherShown, winOnlyLabel } from "../src/setuputil.ts";
   eq(winOnlyLabel("w11"), "nur Windows 11", "Einschränkung → Abzeichen");
   eq(winOnlyLabel("w10"), "nur Windows 10", "nur Windows 10");
 }
+
+// ---- Programme und „Von Hand installieren“ ----------------------------------------------------
+import { readFileSync } from "node:fs";
+import { HAND_INSTALL, validProgramId } from "../src/setuputil.ts";
+{
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf-8");
+  const wingetRs = read("../src-tauri/src/setup/winget.rs");
+  const curated = wingetRs.slice(wingetRs.indexOf("pub const CURATED"), wingetRs.indexOf("pub fn curated"));
+  for (const id of ["AntibodySoftware.WizTree", "voidtools.Everything", "Apple.iTunes"]) {
+    eq(curated.includes(`id: "${id}"`), true, `neue Programm-ID in der kuratierten Liste: ${id}`);
+    eq(validProgramId(id), true, `ID-Regel gilt: ${id}`);
+  }
+  eq(/id: "AntibodySoftware\.WizTree"[^\n]*note: Some\(WIZTREE_NOTE\)/.test(curated), true, "WizTree trägt den Lizenz-Hinweis (Zeile und Sheet)");
+  eq(wingetRs.includes("pro Standort"), true, "WizTree-Hinweis: Lizenz pro Standort");
+  const presetsRs = read("../src-tauri/src/setup/presets.rs");
+  const builtin = presetsRs.slice(presetsRs.indexOf("BUILTIN_JSON"), presetsRs.indexOf("pub fn builtin"));
+  for (const id of ["WizTree", "Everything", "iTunes"]) eq(builtin.includes(id), false, `nicht im mitgelieferten Preset: ${id}`);
+
+  // Link-Liste: IDs im Frontend = Backend, Adressen nur im Backend (und im Mock zur Anzeige)
+  const linksRs = read("../src-tauri/src/links.rs");
+  const rustLinks = [...linksRs.slice(linksRs.indexOf("pub const LINKS"), linksRs.indexOf("pub fn url_for")).matchAll(/Link \{ id: "([^"]+)", url: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
+  eq(rustLinks.length >= 4, true, "Link-Liste im Backend gefunden");
+  const used = HAND_INSTALL.flatMap((x) => x.links.map((l) => l.id));
+  for (const id of used) eq(rustLinks.some(([r]) => r === id), true, `Knopf-ID steht in links.rs: ${id}`);
+  const mock = read("../src/mock-setup.ts");
+  const mockLinks = [...mock.slice(mock.indexOf("MOCK_LINKS")).matchAll(/\{ id: "([^"]+)", url: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
+  eq(mockLinks, rustLinks, "Mock-Links = Backend (IDs und Adressen)");
+  const setupUtil = read("../src/setuputil.ts");
+  const handBlock = setupUtil.slice(setupUtil.indexOf("export const HAND_INSTALL"));
+  eq(/https?:\/\/|ms-windows-store:/.test(handBlock.slice(0, handBlock.indexOf("];"))), false, "keine Adresse im Frontend (nur IDs)");
+  eq(rustLinks.every(([, u]) => u.startsWith("https://") || u.startsWith("ms-windows-store://pdp/?ProductId=")), true, "nur https und Store-Seite");
+  eq(rustLinks.find(([id]) => id === "pcmanager-store")?.[1], "ms-windows-store://pdp/?ProductId=9PM860492SZD", "PC Manager: Store-URI laut Learn");
+
+  // „Von Hand“ nie vormerkbar/nie im Preset: Schlüssel und Link-IDs sind keine gültigen winget-IDs
+  for (const x of HAND_INSTALL) {
+    eq(validProgramId(x.key), false, `Von Hand nie als Programm vormerkbar: ${x.key}`);
+    for (const l of x.links) eq(validProgramId(l.id), false, `Link-ID ist keine winget-ID: ${l.id}`);
+  }
+  eq(HAND_INSTALL.find((x) => x.key === "hand-sophos-connect")?.links.length, 0, "Sophos Connect ohne Knopf");
+  eq(HAND_INSTALL.find((x) => x.key === "hand-starface")?.links.length, 2, "STARFACE mit zweitem Knopf (Versionsübersicht)");
+  eq(HAND_INSTALL.every((x) => !x.text.includes("ß") && !x.name.includes("ß")), true, "„ss“ statt „ß“");
+  eq(linksRs.includes("ß"), false, "links.rs: „ss“ statt „ß“");
+}

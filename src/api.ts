@@ -1,5 +1,6 @@
 // Brücke zum Rust-Backend. Läuft die Seite im normalen Browser (ohne
 // Tauri), werden automatisch Mock-Daten verwendet (siehe mock.ts).
+import type { LinkInfo, LinkOpened } from "./setuptypes";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { events } from "./events";
@@ -299,6 +300,10 @@ export const backend = {
   checksRun: (id: string): Promise<Finding[]> => (isTauri ? invoke<Finding[]>("checks_run", { id }) : mock.checksRun(id)),
   /** Windows-Stelle öffnen – nur eine ID aus der festen Liste (checks/open.rs) */
   checksOpen: (id: string): Promise<void> => (isTauri ? invoke<void>("checks_open", { id }) : mock.checksOpen(id)),
+  /** Webseiten/Store-Seiten aus der festen Liste (links.rs, Regel 21): Adressen nur zur Anzeige */
+  linksList: (): Promise<LinkInfo[]> => (isTauri ? invoke<LinkInfo[]>("links_list") : mock.linksList()),
+  /** Ziel öffnen – nur die ID; nie mit Adminrechten (erhöht: über den Explorer oder gar nicht) */
+  linkOpen: (id: string): Promise<LinkOpened> => (isTauri ? invoke<LinkOpened>("link_open", { id }) : mock.linkOpen(id)),
   /** Letztes Ergebnis DIESES Geräts (gebunden an die MachineGuid, nie das eines anderen PCs) */
   checksLoadLast: (): Promise<LastResult> => (isTauri ? invoke<LastResult>("checks_load_last") : mock.checksLoadLast()),
   checksSaveLast: (run: CheckRun): Promise<void> => (isTauri ? invoke<void>("checks_save_last", { run }) : mock.checksSaveLast(run)),

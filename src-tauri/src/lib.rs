@@ -56,6 +56,7 @@ mod hwinfo;
 mod icmp;
 mod ipprofile;
 mod lan;
+mod links;
 mod monitor;
 mod paths;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -350,6 +351,8 @@ pub fn run() {
             hwinfo::info_hardware,
             storage::info_storage,
             storage::info_disk_health,
+            links::links_list,
+            links::link_open,
             battery::info_battery,
             battery::info_battery_present,
             checks::checks_jobs,

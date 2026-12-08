@@ -87,6 +87,8 @@ mod imp {
         use windows_sys::Win32::UI::Shell::ShellExecuteW;
         use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
         let (file, params) = match kind {
+            // Webseiten nie mit Adminrechten (Regel 21) – erhöht öffnet der Explorer
+            Kind::Uri(u) if u.starts_with("https://") => return crate::links::open_web(u),
             Kind::Uri(u) => (u.to_string(), String::new()),
             Kind::System32(exe, args) => (format!(r"{}\{exe}", system_dir()?), args.to_string()),
         };

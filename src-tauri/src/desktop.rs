@@ -269,7 +269,8 @@ pub fn open_release_page(url: String) -> Result<(), String> {
     if !is_release_url(&url) {
         return Err("Diese Adresse wird aus Sicherheitsgründen nicht geöffnet.".into());
     }
-    shell_open(&url).map_err(|_| "Der Browser konnte nicht geöffnet werden.".into())
+    // Regel 21: nie einen Browser mit Adminrechten (erhöht: über den Explorer)
+    crate::links::open_web(&url).map_err(|e| format!("Der Browser konnte nicht ohne Adminrechte geöffnet werden ({e}). Adresse: {url}"))
 }
 
 /// Datenordner (portabel oder %APPDATA%\Sys-Conf) im Explorer öffnen. Der Pfad kommt

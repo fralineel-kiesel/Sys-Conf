@@ -777,7 +777,8 @@ pub fn pawnio_cancel() {
 /// Offizielle Seite von PawnIO öffnen (feste Adresse, nichts vom Frontend).
 #[tauri::command]
 pub fn pawnio_open_info() -> Result<(), String> {
-    crate::desktop::shell_open(INFO_URL).map_err(|_| "Der Browser konnte nicht geöffnet werden.".into())
+    // Regel 21: nie einen Browser mit Adminrechten (erhöht: über den Explorer)
+    crate::links::open_web(INFO_URL).map_err(|e| format!("Der Browser konnte nicht ohne Adminrechte geöffnet werden ({e}). Adresse: {INFO_URL}"))
 }
 
 #[cfg(test)]

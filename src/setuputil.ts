@@ -332,3 +332,54 @@ export function setupSection(st: SetupState | null, settings: SettingState[] | n
   section.notes!.push("Der Bericht liest nur – er ändert nichts und installiert nichts.");
   return section;
 }
+
+// ---- Von Hand installieren (Etappe 6) ------------------------------------------------------
+// Programme, die Sys-Conf NICHT installiert: keine Häkchen, nichts davon lässt sich vormerken oder in
+// ein Preset schreiben. Die Knöpfe schicken nur eine Link-ID; die Adresse steht im Backend (links.rs,
+// Regel 21). Kein Download, kein Installer, keine Store-Quelle über winget.
+
+export interface HandLink {
+  /** ID aus links.rs (LINKS) – Test vergleicht */
+  id: string;
+  label: string;
+}
+export interface HandInstall {
+  /** keine winget-ID (ohne Punkt) – kann darum nie als Programm vorgemerkt werden */
+  key: string;
+  name: string;
+  text: string;
+  links: HandLink[];
+}
+
+export const HAND_INSTALL: HandInstall[] = [
+  {
+    key: "hand-sophos-endpoint",
+    name: "Sophos Endpoint",
+    text: "Installer in Sophos Central herunterladen, vorher prüfen, ob du im richtigen Konto bist. Der Installer gehört zu diesem Konto: nicht weitergeben und nach der Installation löschen.",
+    links: [{ id: "sophos-central", label: "Sophos Central öffnen" }],
+  },
+  {
+    key: "hand-sophos-connect",
+    name: "Sophos Connect (VPN)",
+    text: "Gibt es im VPN-Portal der jeweiligen Firewall.",
+    links: [],
+  },
+  {
+    key: "hand-starface",
+    name: "STARFACE App",
+    text: "Die Hauptversion der App muss zur Telefonanlage passen (die ersten zwei Zahlen, z. B. 10.0).",
+    links: [
+      { id: "starface-app", label: "STARFACE App" },
+      { id: "starface-versions", label: "Alle Versionen" },
+    ],
+  },
+  {
+    key: "hand-pcmanager",
+    name: "Microsoft PC Manager",
+    text: "Nur über den Microsoft Store und nicht in jeder Region verfügbar. Zeigt der Store keinen Installieren-Knopf, bietet Microsoft die App hier nicht an.",
+    links: [{ id: "pcmanager-store", label: "Im Store öffnen" }],
+  },
+];
+
+export const HAND_INSTALL_INTRO = "Diese Programme installiert Sys-Conf nicht – es öffnet nur die offizielle Seite. Nichts davon lässt sich vormerken oder in ein Preset schreiben.";
+export const HAND_ELEVATED_NOTE = "Sys-Conf läuft als Administrator – die Seite öffnet sich trotzdem ohne Adminrechte (über den Explorer). Klappt das nicht, steht hier die Adresse zum Kopieren.";

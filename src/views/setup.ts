@@ -14,8 +14,8 @@ import { rowsOf } from "../perfutil";
 import { registerCommands } from "../registry";
 import { registerReportSection } from "../reportregistry";
 import { setup } from "../setupstore";
-import { ACCOUNT_SCOPE, CATEGORY_ORDER, CATEGORY_TITLE, pendingSummary, pendingTotal, presetSelection, PRIVACY_NOT_SET, SETUP_HINT, setupRequest, setupSection } from "../setuputil";
-import type { SetupState } from "../setuptypes";
+import { ACCOUNT_SCOPE, CATEGORY_ORDER, HAND_INSTALL, CATEGORY_TITLE, pendingSummary, pendingTotal, presetSelection, PRIVACY_NOT_SET, SETUP_HINT, setupRequest, setupSection } from "../setuputil";
+import type { LinkOpened, SetupState } from "../setuptypes";
 import { askRestartAsAdmin } from "../ui/admin";
 import { h, replaceChildren, type Child } from "../ui/dom";
 import { status } from "../ui/statusbar";
@@ -23,7 +23,7 @@ import { linkButton, noticeBox, pageHead, panel, tabs, tbutton } from "../ui/wid
 import { pendingBar, settingRow } from "./power/parts";
 import { openHistorySheet, openPlanSheet } from "./power/sheet";
 import { restoreRequest } from "../perfutil";
-import { appRow, programRow, rebootNotice } from "./setup/parts";
+import { appRow, handInstallCard, programRow, rebootNotice } from "./setup/parts";
 import { confirmOverwrite, openLogSheet, openSaveSheet, presetBar } from "./setup/presets";
 import { openSetupSheet } from "./setup/sheet";
 import { createUpdates } from "./setup/updates";
@@ -157,6 +157,28 @@ export function createSetup(): SetupModule {
     });
   }
 
+  // --- Links (Von Hand installieren) ------------------------------------------------------------
+  let linkUrls: Map<string, string> | null = null;
+  async function loadLinks(): Promise<void> {
+    linkUrls = new Map();
+    try {
+      for (const l of await backend.linksList()) linkUrls.set(l.id, l.url);
+    } catch {
+      /* ohne Adressen bleibt nur der Knopf */
+    }
+    if (active && tab === "programs") render();
+  }
+  async function openLink(id: string): Promise<LinkOpened | null> {
+    try {
+      const r = await backend.linkOpen(id);
+      status(r.opened ? `Geöffnet: ${r.url}${r.elevated ? " (ohne Adminrechte, über den Explorer)" : ""}` : r.message, r.opened ? "ok" : "error", "setup");
+      return r;
+    } catch (e) {
+      status(errorText(e), "error", "setup");
+      return null;
+    }
+  }
+
   // --- Bereiche -------------------------------------------------------------------------------
   function appsBody(s: SetupState): Child[] {
     if (!s.apps.available) return [noticeBox({ title: "Auf diesem System nicht verfügbar", text: s.apps.reason || "Die Paketverwaltung von Windows antwortet nicht.", icon: "warning" })];
@@ -243,6 +265,9 @@ export function createSetup(): SetupModule {
       );
       out.push(pc.el);
     }
+    // Von Hand installieren: Sys-Conf öffnet nur die Seite (Regel 21), installiert nichts
+    if (!linkUrls) void loadLinks();
+    out.push(handInstallCard(HAND_INSTALL, { elevated: s.admin, urls: linkUrls ?? new Map(), onOpen: openLink }));
     return out;
   }
 

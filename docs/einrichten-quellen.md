@@ -142,8 +142,22 @@ Alle IDs im Repository WPKGS gefunden; `PackageIdentifier` aus einem echten Mani
 | `Microsoft.WindowsTerminal` | Windows Terminal | Microsoft Corporation | `manifests/m/Microsoft/WindowsTerminal` |
 | `WinDirStat.WinDirStat` | WinDirStat | The WinDirStat Team | `manifests/w/WinDirStat/WinDirStat` |
 | `REALiX.HWiNFO` | HWiNFO | Martin Malik, REALiX s.r.o. | `manifests/r/REALiX/HWiNFO` |
+| `AntibodySoftware.WizTree` | WizTree | Antibody Software | `manifests/a/AntibodySoftware/WizTree` (geprüft 08.12.2026, Version 4.34, Lizenz „Proprietary“) |
+| `voidtools.Everything` | Everything | voidtools | `manifests/v/voidtools/Everything` (geprüft 08.12.2026, Version 1.4.1.1032, Lizenz MIT) |
+| `Apple.iTunes` | iTunes | Apple Inc. | `manifests/a/Apple/iTunes` (geprüft 08.12.2026, Version 12.13.12.3, Lizenz „Proprietary“) |
 
-Weggelassen: keine (alle 12 belegt).
+Weggelassen: keine (alle 15 belegt). WizTree, Everything und iTunes stehen nicht im mitgelieferten Preset.
+
+**Hinweise in der Zeile und im Anwenden-Sheet** (`winget::Program::note`):
+
+* WizTree – EULA `diskanalyzer.com/eula` (gelesen 08.12.2026): „WizTree is free for PERSONAL USE ONLY.“ und
+  „Use of WizTree in a commercial environment requires the purchase of a 'supporter code' for each business site
+  (physical location).“ Ab 100 Mitarbeitenden pro Standort eine „Enterprise License“. → Text: „Nur privat gratis. In
+  Firmen braucht es eine Lizenz (Supporter-Code) pro Standort.“
+* iTunes – Apple-Support `support.apple.com/118290` („Download Apple Music, Apple TV, Apple Devices, and iTunes for
+  Windows“, gelesen 08.12.2026): Apple empfiehlt die drei Apps Apple Music, Apple TV und Apple-Geräte aus dem Microsoft
+  Store; „On your Windows PC, you manage your podcasts and audiobooks in iTunes.“ Ältere PCs nennt die Seite **nicht** –
+  darum steht im Hinweis nur „iTunes für Podcasts und Hörbücher“.
 
 ### winget-Aufruf (MS-WG, WCLI)
 
@@ -161,6 +175,28 @@ Weggelassen: keine (alle 12 belegt).
   Programm/Datei in Gebrauch, `0x8A150102` andere Installation läuft, `0x8A150105` Datenträger voll,
   `0x8A150008` Download fehlgeschlagen, `0x8A150011` Prüfsumme falsch, `0x8A150010` kein passender Installer,
   `0x8A150056` Installer verweigert Adminrechte.
+
+### Von Hand installieren (Etappe 6) – Sys-Conf installiert hier nichts
+
+Feste Link-Liste `links::LINKS` (Regel 21): Das Frontend schickt nur die ID, die Adresse steht im Backend. Nie aus
+Presets oder Eingaben. Keine Store-Quelle über winget (`--source msstore`), kein Download, kein Installer.
+
+| Link-ID | Adresse | Quelle / Prüfung |
+|---|---|---|
+| `sophos-central` | `https://central.sophos.com` | Login-Seite von Sophos Central (geprüft 08.12.2026) |
+| `starface-app` | `https://starface.com/produktwelt/desktop-mobile-app/` | Produktseite „STARFACE Desktop & Mobile App mit integriertem Softphone“ |
+| `starface-versions` | `https://knowledge.starface.de/pages/viewpage.action?pageId=46564694` | Offizielle „Übersicht der STARFACE Downloads“ (STARFACE WIKI), nennt je Version die nötige Server-Version |
+| `pcmanager-store` | `ms-windows-store://pdp/?ProductId=9PM860492SZD` | URI-Form laut Microsoft Learn „Using ms-windows-store URIs in Windows apps“ („recommended way to link to a specific product“); `apps.microsoft.com/detail/9pm860492szd` heisst „Microsoft PC Manager“ |
+
+* Sophos Connect: kein Knopf (gibt es im VPN-Portal der jeweiligen Firewall).
+* STARFACE: Dass die Hauptversion der App zur Telefonanlage passen muss, steht auf der Produktseite **nicht wörtlich**;
+  die Download-Übersicht nennt je App-Version eine Voraussetzung an die Server-Version (Angabe aus dem Auftrag).
+* PC Manager: regionale Verfügbarkeit steht auf `pcmanager.microsoft.com` nicht – der Text sagt darum nur, dass der
+  Store sie nicht überall anbietet.
+* Öffnen ohne Adminrechte: Läuft Sys-Conf erhöht, öffnet der Explorer die Adresse (Raymond Chen, „How can I launch an
+  unelevated process from my elevated process and vice versa?“, The Old New Thing, 18.11.2013: Desktop-Ansicht →
+  `IShellFolderViewDual::Application` → `IShellDispatch2::ShellExecute`). Klappt das nicht, öffnet Sys-Conf nichts und
+  zeigt die Adresse mit „Kopieren“.
 
 ## 4. Updates (MS-WUA, MS-URI)
 

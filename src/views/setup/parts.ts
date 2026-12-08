@@ -5,11 +5,12 @@
 //   groupHead()   Kopf einer Gruppe im Sheet (Titel + Kopfsatz)
 //   resultList()  Ergebnis je Schritt (erledigt / schon erledigt / übersprungen / fehlgeschlagen / Neustart nötig)
 //   rebootNotice() „Neustart ausstehend“ – Sys-Conf startet nie neu
-import { CUSTOM_PROGRAM, GROUP_HEAD, mergeRows, publisherShown, RESULT_LABEL, resultKind, validProgramId, winOnlyLabel } from "../../setuputil";
-import type { AppRow, ProgramInfo, SetupRow, StepKind } from "../../setuptypes";
-import { h, type Child } from "../../ui/dom";
+import { CUSTOM_PROGRAM, GROUP_HEAD, HAND_ELEVATED_NOTE, HAND_INSTALL_INTRO, type HandInstall, mergeRows, publisherShown, RESULT_LABEL, resultKind, validProgramId, winOnlyLabel } from "../../setuputil";
+import type { AppRow, LinkOpened, ProgramInfo, SetupRow, StepKind } from "../../setuptypes";
+import { copyText, h, replaceChildren, type Child } from "../../ui/dom";
+import { status } from "../../ui/statusbar";
 import { icon } from "../../ui/icons";
-import { badge, listRow, needsAdmin, noticeBox, statusText } from "../../ui/widgets";
+import { badge, clipValue, listRow, needsAdmin, noticeBox, panel, statusText, tbutton } from "../../ui/widgets";
 
 export type AppState = "locked" | "admin" | "refused" | null;
 
@@ -95,4 +96,49 @@ export function resultList(rows: SetupRow[]): HTMLElement {
 /** Ausstehender Neustart – gut sichtbar, aber Sys-Conf startet nie neu. */
 export function rebootNotice(): HTMLElement {
   return noticeBox({ title: "Neustart ausstehend", text: "Windows wartet auf einen Neustart (z. B. nach Updates). Sys-Conf startet nie selbst neu – starte den PC neu, wenn es dir passt.", icon: "refresh" });
+}
+
+/**
+ * Abschnitt „Von Hand installieren“ (Etappe 6): Name, zwei kurze Sätze, Knopf. Keine Häkchen –
+ * nichts davon lässt sich vormerken oder in ein Preset schreiben. Der Knopf schickt nur die
+ * Link-ID; nicht geöffnet (z. B. erhöht ohne Explorer) → Adresse mit „Kopieren“ statt des Knopfs.
+ */
+export function handInstallCard(items: HandInstall[], opts: { elevated: boolean; urls: Map<string, string>; onOpen: (id: string) => Promise<LinkOpened | null> }): HTMLElement {
+  const card = panel("VON HAND INSTALLIEREN", { cls: "setup-hand" });
+  const rows = items.map((it) => {
+    const actions = h("div", { class: "setup-hand-actions" });
+    const fallback = (id: string, label: string) => {
+      const url = opts.urls.get(id);
+      if (!url) return null;
+      const copy = tbutton("Kopieren", {
+        small: true,
+        title: url,
+        onclick: () => void copyText(url).then((ok) => status(ok ? `kopiert: ${url}` : "Kopieren fehlgeschlagen", ok ? "ok" : "error")),
+      });
+      return h("span", { class: "setup-hand-url" }, h("span", { class: "dim small" }, `${label}: `), clipValue(url), copy);
+    };
+    const fill = () =>
+      replaceChildren(
+        actions,
+        ...it.links.map((l) => {
+          const b = tbutton(l.label, { small: true, title: opts.urls.get(l.id) ?? "" });
+          b.addEventListener("click", () =>
+            void opts.onOpen(l.id).then((r) => {
+              // nicht geöffnet → statt des Knopfs die Adresse mit „Kopieren“ (Klick kopiert)
+              if (r && !r.opened) b.replaceWith(fallback(l.id, l.label) ?? h("span", { class: "dim small" }, "nicht verfügbar"));
+            }),
+          );
+          return b;
+        }),
+      );
+    fill();
+    return h(
+      "div",
+      { class: "setup-hand-row", "data-key": it.key },
+      h("div", { class: "setup-hand-main" }, h("div", { class: "setup-hand-name" }, it.name), h("div", { class: "dim small" }, it.text)),
+      it.links.length ? actions : null,
+    );
+  });
+  replaceChildren(card.body, h("p", { class: "dim small" }, HAND_INSTALL_INTRO), opts.elevated ? h("p", { class: "small warn-text" }, HAND_ELEVATED_NOTE) : null, h("div", { class: "lgrid" }, ...rows));
+  return card.el;
 }

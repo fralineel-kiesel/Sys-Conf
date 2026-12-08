@@ -3198,6 +3198,36 @@ body.compact .sb-admin + .sb-sep {
   border: 1px solid var(--table-grid);
   border-radius: 4px;
 }
+/* Von Hand installieren (Etappe 6): keine Häkchen, nur Name, Text, Knopf */
+.setup-hand-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: calc(6rem / 12) var(--sp-2);
+  border-top: 1px solid var(--table-grid);
+  min-width: 0;
+}
+.setup-hand-main {
+  min-width: 0;
+}
+.setup-hand-name {
+  font-weight: bold;
+}
+.setup-hand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+.setup-hand-url {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
 /* Updates */
 .setup-searching {
   display: flex;
