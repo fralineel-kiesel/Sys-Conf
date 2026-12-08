@@ -154,8 +154,11 @@ export function checkLines(findings: Finding[], isWin11: boolean, max = CHECK_LI
   const lines: CheckLine[] = shown.map((f) => ({ kind: KIND[f.status], text: findingText(f), title: `${f.title}: ${f.value} – ${f.explain}` }));
   const hidden = issues.slice(shown.length);
   if (hidden.length) {
-    const p = hidden.some((f) => f.status === "problem");
-    lines.push({ kind: p ? "err" : "warn", text: `${hidden.length} weitere ${p ? (hidden.length === 1 ? "Problem" : "Probleme") : hidden.length === 1 ? "Hinweis" : "Hinweise"}`, title: hidden.map((f) => f.title).join(", ") });
+    const problems = hidden.filter((f) => f.status === "problem").length;
+    const n = hidden.length;
+    // nur Probleme → „Probleme“, nur Hinweise → „Hinweise“, gemischt → „Punkte“
+    const word = problems === n ? (n === 1 ? "Problem" : "Probleme") : problems === 0 ? (n === 1 ? "Hinweis" : "Hinweise") : "Punkte";
+    lines.push({ kind: problems ? "err" : "warn", text: `${n} weitere ${word}`, title: hidden.map((f) => f.title).join(", ") });
   }
   const unk = unknown ? ` · ${unknown} nicht prüfbar` : "";
   if (good) lines.push({ kind: "ok", text: `${good} ${issues.length ? "weitere " : ""}bestanden${unk}` });

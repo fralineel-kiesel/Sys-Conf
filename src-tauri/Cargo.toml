@@ -1,6 +1,6 @@
 [package]
 name = "sys-conf"
-version = "0.6.0"
+version = "0.7.0"
 description = "Sys-Conf – Schweizer Taschenmesser für Windows-PCs"
 authors = ["Sys-Conf"]
 edition = "2021"
