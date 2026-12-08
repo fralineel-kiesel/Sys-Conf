@@ -21,6 +21,7 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 | Leistung | Modi, Energie, visuelle Effekte, Autostart, Windows-Extras – mit Snapshot und Rückgängig | **4 (fertig)** |
 | Einrichten | Apps entfernen, Einstellungen & Datenschutz, Programme über winget, Windows Update anstossen, Presets | **5 (fertig)** |
 | (alle) | Design und Layout: gemeinsames Seitenraster, Übersicht neu angeordnet, Einrichten aufgeräumt, Laufwerke-Fix, weitere Programme, „Von Hand installieren“ | **6 (fertig, v0.7.0)** |
+| Netz | Fehlerbehebung: verschachtelte `.view` machten 16 von 17 Netz-Ansichten 0 px breit → `.view-group`, Test, Screenshots aller Reiter | **6.5 (fertig, v0.7.1)** |
 
 - **Pro Etappe nur das Modul der Etappe bauen** – keine Funktionen späterer Etappen vorziehen.
 - Module stehen in `src/modules.ts` (Reihenfolge = Seitenleiste = Strg+1…7, `stage`, Ein-Satz-Beschreibung).
@@ -72,7 +73,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     jede ID in `docs/einrichten-quellen.md`, „ss“ statt „ß“),
     **Etappe 6** (`stage6.test.ts`: Statusmeldungen beim Modulwechsel, Zeitlimit der Laufwerks-Gesundheit, Kartenanordnung
     mit/ohne Akku in 3 und 4 Spalten, Zeilen der Karte „Letzte Checks“, Temperaturbalken, SMART-Status, neue Programm-IDs,
-    Link-Liste TS ↔ Rust ohne Adressen im Frontend, „Von Hand“ nie im Preset).
+    Link-Liste TS ↔ Rust ohne Adressen im Frontend, „Von Hand“ nie im Preset),
+    **Layout** (`layout.test.ts`: keine Datei in einem Unterordner von `src/views/` vergibt die Klasse `view`,
+    Netz-Bereiche sind `view-group`, `.view-group` ohne Auto-Ränder/Containment).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
   - `cd src-tauri && cargo test` – Rust-Tests (u. a. `paths` portabel ja/nein, `winver`, `webview2`, Validierung,
     Abläufe, DNS, config.json, Monitor, Subnetz, WoL, WLAN-XML, Traffic, IP-Profile, Release-URLs; Etappe 1:
@@ -254,10 +257,18 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
     nie umbrechen, nie Nachbarn überdecken, voller Wert im Tooltip, Klick kopiert. Wichtige Spalten bekommen Mindestbreiten.
   - Listenzeilen (Einrichten) mit `listRow()`: die ganze Zeile schaltet das Häkchen, ab 900 px Containerbreite zwei Spalten.
   - Alle Layoutwerte stehen als Variablen in `:root` (Gruppe „Seitenraster“) – nicht in den Modulen einzeln.
+  - **`.view` ist nur der Seitencontainer, nie verschachtelt** (v0.7.1). `.view` hat `margin: 0 auto` und
+    `container: page / inline-size` – verschachtelt wird der innere Container in der Flex-Spalte 0 px breit.
+    Bereiche innerhalb einer Seite (z. B. Netz → Tests) bekommen `.view-group` (Flex-Spalte, `--gap-block`,
+    leere Kinder ausgeblendet). Die Markierung `subview` hat bewusst kein CSS – nicht global gestalten.
+    Test: `layout.test.ts`.
 - **Screenshot-Prüfung bei jeder sichtbaren Änderung (verbindlich):** Mock-Oberfläche in 1100×680, 1366×728 und
-  1646×981 rendern (vorher und nachher), mit der Vorlage vergleichen, prüfen auf Abschneiden, Überlappen, falsche
+  1646×981 rendern (vorher und nachher). **Die Prüfung umfasst jeden Reiter und Unter-Reiter, nicht nur die
+  Startansicht** (Vorwahl über `localStorage`, z. B. `sysconf.netSection`, `sysconf.testsTab`), und nach Möglichkeit
+  den Zustand mit Ergebnissen, nicht nur den Leerzustand. Mit der Vorlage vergleichen, prüfen auf Abschneiden, Überlappen, falsche
   Umbrüche, ungleiche Kanten, unbeabsichtigte Scrollbalken, verwaiste Karten; zusätzlich messbar per Skript
-  (`scrollHeight <= clientHeight`, gleiche Kanten, kein `scrollWidth > clientWidth` ohne gewollte „…“). Nachher-Bilder
+  (`scrollHeight <= clientHeight`, gleiche Kanten, kein `scrollWidth > clientWidth` ohne gewollte „…“,
+  `document.querySelectorAll('.view .view').length === 0`, jeder sichtbare Bereich so breit wie der Seitencontainer). Nachher-Bilder
   (nur Mock-Daten) unter `docs/design/screenshots/<version>/`. Lässt sich kein Browser starten: zuoberst im PR sagen.
 - **Neue Karten oder Seitenelemente nur mit Begründung im PR.** Statusmeldungen gehören zu ihrem Modul (`statusmsg.ts`).
 - **Ein zentrales Design-System in `src/styles.css`:** Alle Farben, Verläufe, Schatten, Radien, Abstände und
