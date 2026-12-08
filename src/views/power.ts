@@ -53,7 +53,7 @@ export function createPower(): PowerModule {
   // --- Kopf -------------------------------------------------------------------------------
   const undoBtn = tbutton("Rückgängig", { icon: "back", onclick: () => undoLast(), title: "Zustand vor der letzten Änderung wiederherstellen (mit Vorschau)" });
   const historyBtn = tbutton("Verlauf", { onclick: () => showHistory(), title: "Die letzten Änderungen durch Sys-Conf" });
-  const head = pageHead("gauge", "Leistung", [PERF_HINT], [h("div", { class: "row-actions perf-head-actions" }, undoBtn, historyBtn)], "orange");
+  const head = pageHead("gauge", "Leistung", [PERF_HINT], [undoBtn, historyBtn], "orange");
 
   const notices = h("div", { class: "perf-notices" });
   const adminNote = h("div", { class: "chk-admin-note dim small" });
@@ -65,9 +65,10 @@ export function createPower(): PowerModule {
     extras: panel(GROUP_TITLE.extras, { cls: "perf-card" }),
   };
   const loadingLine = h("div", { class: "dim" }, "Einstellungen werden gelesen …");
-  const body = h("div", { class: "stack perf-stack" });
+  // Wie Einrichten: nur der Inhalt scrollt, die Vorgemerkt-Leiste bleibt sichtbar und verdeckt nichts
+  const body = h("div", { class: "stack perf-stack fill-body" });
   const barHost = h("div", { class: "perf-bar-host" });
-  const el = h("section", { class: "view power", "data-view": "power" }, head, notices, adminNote, body, barHost);
+  const el = h("section", { class: "view power page-narrow view-fill", "data-view": "power" }, head, notices, adminNote, body, barHost);
 
   // --- Aktionen ------------------------------------------------------------------------------
   const restartAdmin = () => void askRestartAsAdmin("Einige Einstellungen gelten für den ganzen PC und brauchen Administratorrechte.", "power");

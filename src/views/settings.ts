@@ -74,7 +74,7 @@ export function createSettings(): HTMLElement {
   });
   const view = h(
     "section",
-    { class: "view", "data-view": "settings" },
+    { class: "view settings page-narrow", "data-view": "settings" },
     pageHead("sliders", "Einstellungen", [h("span", {}, "Darstellung, Fenster, Datenordner, Updates und PawnIO")], [], "gray"),
     h("div", { class: "stack" }, look.el, general.el, windowPanel.el, data.el, updates.el, pawnioPanel.el, info.el, h("div", {}, resetBtn)),
   );
@@ -199,7 +199,7 @@ export function createSettings(): HTMLElement {
           ? h("span", { class: "tag-warn small" }, "Ein Autostart-Eintrag zeigt auf eine andere sys-conf.exe – einschalten ersetzt ihn.")
           : null,
       ),
-      kvRow("Kompaktmodus", h("span", { class: "dim small" }, "Toolbar-Button „Kompakt“, Tray-Menü oder Strg+K")),
+      kvRow("Kompaktmodus", h("span", { class: "dim small" }, "Toolbar-Button „Kompakt“ (im Modul Netz), Tray-Menü oder Strg+K")),
     );
   }
 

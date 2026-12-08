@@ -97,7 +97,7 @@ export function createTemps(): TempsModule {
     if (zonesOpen) kick();
   });
 
-  const el = h("section", { class: "view temps", "data-view": "temps" }, head, h("div", { class: "stack" }, cpuCard.el, gpuCard.el, driveCard.el, extraHost, zoneCard.el));
+  const el = h("section", { class: "view temps page-narrow", "data-view": "temps" }, head, h("div", { class: "stack" }, cpuCard.el, gpuCard.el, driveCard.el, extraHost, zoneCard.el));
 
   // --- Zeilen (bleiben erhalten, solange sich die Liste nicht ändert) -----------------
   const rows = new Map<string, SensorView>();

@@ -2416,9 +2416,6 @@ body.compact-sim #app {
 
 /* ---- Modul Temps --------------------------------------------------------------- */
 
-.temps .stack {
-  max-width: calc(980rem / 12);
-}
 /* Eine Sensor-Zeile: Name · grosse Zahl + Status · Sparkline · Min/Max */
 .temp-row {
   display: grid;
@@ -2609,9 +2606,6 @@ body.compact-sim #app {
 
 /* ---- Modul Checks ---------------------------------------------------------------- */
 
-.chk-stack {
-  max-width: calc(980rem / 12);
-}
 .chk-summary:empty,
 .chk-admin-note[hidden] {
   display: none;

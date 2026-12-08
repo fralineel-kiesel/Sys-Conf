@@ -26,10 +26,13 @@ import {
   badge,
   checkbox,
   choice,
+  clipValue,
   copyable,
   dangerBadge,
+  kvLine,
   kvRow,
   linkButton,
+  listRow,
   needsAdmin,
   noticeBox,
   notSetBadge,
@@ -221,6 +224,66 @@ export function createGallery(): HTMLElement {
           kvRow("IPv4-Adresse", copyable("192.168.1.42")),
           kvRow("DNS-Server", copyable("192.168.1.1"), copyable("1.1.1.1")),
         ).el,
+      ),
+      // Etappe 6: Seitenraster-Bausteine – Kartentitel als Link, Wertzeile mit „…“, Balken, Hinweis
+      section(
+        "ÜBERSICHT: KARTEN (ETAPPE 6)",
+        h("p", { class: "dim small" }, "Kartentitel führt ins Modul (Darüberfahren oder Tab). Wertzeilen bleiben einzeilig und kürzen mit „…“ – voller Wert im Tooltip."),
+        h(
+          "div",
+          { class: "gallery-row gallery-top dash-gallery" },
+          panel(
+            "TEMPERATUREN",
+            { cls: "dash-card gallery-narrow", link: () => status("Titel geklickt → Modul Temps"), linkTitle: "Im Modul Temps öffnen" },
+            kvLine("CPU-Paket", "52 °C", { big: true }),
+            progress(0.52, { label: "CPU 52 °C" }),
+            kvLine("Laufwerk", h("span", { class: "tag-warn" }, h("span", { class: "dash-temp-word" }, "warm "), "68 °C")),
+            progress(0.68, { kind: "warn", label: "Laufwerk 68 °C" }),
+            h("div", { class: "card-foot dim" }, "Quelle: PawnIO, Windows · Stand 14:02"),
+          ).el,
+          panel(
+            "LANGE WERTE",
+            { cls: "dash-card gallery-narrow", link: () => status("Titel geklickt"), linkTitle: "Link" },
+            kvLine("Prozessor", "Intel Core Ultra 7 258V mit sehr langem Namen"),
+            kvLine("Adapter", "WLAN · Firmen-WLAN-Gast-5GHz-Stockwerk-3"),
+            kvLine("RAM-Slots", "fest verbaut", { title: "fest verbaut, nicht erweiterbar" }),
+            kvLine("Aktivierung", h("span", { class: "tag-ok" }, "Aktiviert")),
+          ).el,
+          panel(
+            "TEMPERATUREN (OHNE PAWNIO)",
+            { cls: "dash-card gallery-narrow", link: () => {} },
+            h("div", { class: "dash-hint" }, h("span", { class: "dash-hint-icon warn-text" }, icon("shield")), h("span", { class: "dash-hint-text" }, h("strong", {}, "CPU-Temperatur: "), "PawnIO fehlt (optional) ", linkButton("Temps öffnen →", () => {}))),
+            kvLine("Laufwerk", "41 °C"),
+            progress(0.41),
+          ).el,
+        ),
+      ),
+      section(
+        "LANGE WERTE IN TABELLEN (ETAPPE 6)",
+        h("p", { class: "dim small" }, "Seriennummer und Modell kürzen mit „…“ (Tooltip, Klick kopiert); „Gesundheit“ hat eine Mindestbreite und wird nie überdeckt."),
+        table(
+          [
+            { title: "Modell", width: "minmax(0, 2fr)", cell: (r: { m: string; s: string }) => clipValue(r.m) },
+            { title: "Seriennummer", width: "minmax(0, 1.5fr)", cell: (r) => clipValue(r.s) },
+            { title: "Gesundheit", width: "minmax(15ch, 1fr)", cell: () => statusText("ok", "Gesund") },
+          ],
+          [
+            { m: "SAMSUNG MZVL21T0HCLR-00BL7 NVMe Datacenter Edition PM9A1a", s: "0000_0000_0000_0001_00A0_7501_3D2E_4F1A." },
+            { m: "CT500MX500SSD1", s: "2021E2A1B3C4" },
+          ],
+        ),
+      ),
+      section(
+        "LISTENZEILEN (EINRICHTEN, ETAPPE 6)",
+        h("p", { class: "dim small" }, "Die ganze Zeile schaltet das Häkchen. Ab 900 px Containerbreite zwei Spalten."),
+        h(
+          "div",
+          { class: "lgrid" },
+          listRow({ title: "Xbox-App", checked: false, onToggle: () => {}, desc: ["Spiele-Store und Xbox-Konto"], warn: "Kann die Anmeldung in Spielen betreffen." }),
+          listRow({ title: "Clipchamp", checked: true, onToggle: () => {}, desc: ["Videobearbeitung (Online-Konto nötig)"], side: [badge("vorgemerkt"), badge("nur Windows 11", "win11")] }),
+          listRow({ title: "7-Zip", checked: false, onToggle: () => {}, desc: ["Packprogramm", "Igor Pavlov", h("code", { class: "setup-id" }, "7zip.7zip")] }),
+          listRow({ title: "Gesperrt (Richtlinie)", checked: false, disabled: true, onToggle: () => {}, desc: ["Durch Richtlinie gesperrt"] }),
+        ),
       ),
       // Testfall Umbruch: kurze Werte (IPv4, MAC) dürfen nie umbrechen, IPv6 nur nach „:“
       section(

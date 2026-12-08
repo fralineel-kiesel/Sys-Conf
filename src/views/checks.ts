@@ -112,7 +112,7 @@ export function createChecks(): ChecksModule {
   );
 
   const groupsHost = h("div", { class: "stack" });
-  const el = h("section", { class: "view checks", "data-view": "checks" }, head, summary, adminNote, h("div", { class: "stack chk-stack" }, groupsHost, cooling.el));
+  const el = h("section", { class: "view checks page-narrow", "data-view": "checks" }, head, summary, adminNote, h("div", { class: "stack chk-stack" }, groupsHost, cooling.el));
 
   // --- Darstellung ----------------------------------------------------------------------
   function render(): void {
