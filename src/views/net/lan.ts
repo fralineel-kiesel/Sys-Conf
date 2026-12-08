@@ -610,7 +610,7 @@ export function createLan(): LanView {
 
   const el = h(
     "section",
-    { class: "view", "data-view": "lan" },
+    { class: "view-group", "data-view": "lan" },
     tabBar.el,
     h("div", { class: "subview" }, heading.el, h("div", { class: "stack" }, netPanel.el, scanView, wolView)),
   );

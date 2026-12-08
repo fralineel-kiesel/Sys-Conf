@@ -1907,6 +1907,20 @@ body.inactive .winbtns:not(:hover) .wb {
   display: none;
 }
 
+/* Bereich innerhalb einer Seite (z. B. Netz → Tests, Netz → LAN). Regel (v0.7.1): .view ist NUR der
+   Seitencontainer und wird nie verschachtelt – sonst verhindern margin: auto und das Inline-Size-
+   Containment, dass sich der innere Container in der Flex-Spalte streckt (Breite 0 px).
+   Ein Bereich übernimmt Spalte und Abstände, aber keine Zentrierung und kein Containment. */
+.view-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+}
+.view-group > :empty {
+  display: none;
+}
+
 /* Kopf einer Seite: Icon, Name, Untertitel (wie in der Vorlage) */
 .page-head {
   display: flex;

@@ -34,7 +34,7 @@ export function createTools(): ToolsView {
     prefs.set("toolsTab", id);
   };
   const bar = tabs(TABS, current, show, { small: true });
-  const el = h("section", { class: "view", "data-view": "tools" }, bar.el, ...Object.values(views));
+  const el = h("section", { class: "view-group", "data-view": "tools" }, bar.el, ...Object.values(views));
   show(current);
 
   // Sprünge aus anderen Ansichten bzw. der Befehlspalette

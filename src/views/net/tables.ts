@@ -88,7 +88,7 @@ export function createTables(): TablesView {
 
   const el = h(
     "section",
-    { class: "view", "data-view": "tables" },
+    { class: "view-group", "data-view": "tables" },
     bar.el,
     h("div", { class: "subview" }, heading.el, h("div", { class: "stack" }, filterPanel.el, dataPanel.el)),
   );

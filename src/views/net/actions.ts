@@ -103,7 +103,7 @@ export function createActions(): HTMLElement {
 
   const view = h(
     "section",
-    { class: "view", "data-view": "actions" },
+    { class: "view-group", "data-view": "actions" },
     prompt("ipconfig | arp | nbtstat | netsh").el,
     h("div", { class: "stack" }, targetPanel.el, ...panels),
   );
