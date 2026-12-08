@@ -4,6 +4,7 @@
 // * bleibt im Speicher bis „Aktualisieren“ (F5) – im Hintergrund wird nie neu gelesen
 // * gleichzeitige Anfragen teilen sich einen Aufruf
 import { backend, errorText } from "./api";
+import { HEALTH_TIMEOUT_MS, withTimeout } from "./infoutil";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo } from "./infotypes";
 
 export interface InfoData {
@@ -21,7 +22,8 @@ const loaders: { [K in InfoKind]: () => Promise<InfoData[K]> } = {
   system: backend.infoSystem,
   hardware: backend.infoHardware,
   storage: backend.infoStorage,
-  health: backend.infoDiskHealth,
+  // Langsam (PowerShell): mit Zeitlimit, damit „wird geprüft …“ immer endet
+  health: () => withTimeout(backend.infoDiskHealth(), HEALTH_TIMEOUT_MS),
   battery: backend.infoBattery,
   batteryPresent: backend.infoBatteryPresent,
   software: backend.infoSoftware,

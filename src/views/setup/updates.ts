@@ -77,7 +77,7 @@ export function createUpdates(): UpdatesArea {
       .then((r) => {
         result = r;
         rebootPending = r.rebootPending || rebootPending;
-        status(r.cancelled ? "Suche abgebrochen" : updatesSummary(r.updates), "info");
+        status(r.cancelled ? "Suche abgebrochen" : updatesSummary(r.updates), "info", "setup");
       })
       .catch((e) => {
         err = errorText(e);

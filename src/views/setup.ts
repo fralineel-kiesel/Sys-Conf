@@ -117,7 +117,7 @@ export function createSetup(): SetupModule {
     try {
       const p = await backend.setupPresetLoad(file);
       const r = setup.mergePreset(p);
-      status(`Preset „${p.name}“ vorgemerkt (${r.added} neu) – noch nichts geändert. Mit „Anwenden …“ siehst du zuerst alles.${r.notes.length ? ` ${r.notes.join(" ")}` : ""}`);
+      status(`Preset „${p.name}“ vorgemerkt (${r.added} neu) – noch nichts geändert. Mit „Anwenden …“ siehst du zuerst alles.${r.notes.length ? ` ${r.notes.join(" ")}` : ""}`, "info", "setup");
     } catch (e) {
       status(errorText(e), "error");
     }

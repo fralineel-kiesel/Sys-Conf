@@ -3,10 +3,10 @@
 // sich nach. Netzlaufwerke werden nie abgefragt (ein getrenntes kann minutenlang blockieren).
 import { fmtBytes } from "../../format";
 import { info } from "../../infostore";
-import { diskKindLabel, healthLabel, ok, usageKind, usagePercent, valText } from "../../infoutil";
+import { diskKindLabel, healthLabel, NA_TEXT, ok, usageKind, usagePercent, valText } from "../../infoutil";
 import type { PhysicalDisk, StorageInfo, Volume } from "../../infotypes";
 import { h, replaceChildren } from "../../ui/dom";
-import { badge, copyable, panel, progress, statusText, table, valView } from "../../ui/widgets";
+import { badge, clipValue, copyable, panel, progress, statusText, table, unavailable, valView } from "../../ui/widgets";
 import { lazyTab, wide, type TabView } from "./common";
 import { clearSmart, smartBlock } from "./smart";
 
@@ -17,12 +17,14 @@ export function usageOf(v: Volume): number | null {
   return size && free !== undefined ? Math.min(1, Math.max(0, (size - free) / size)) : null;
 }
 
-/** Gesundheits-Zelle: wird geprüft … / Ergebnis / unbekannt (Grund im Tooltip). */
+/** Gesundheits-Zelle: wird geprüft … / Ergebnis / „nicht verfügbar“ (Grund im Tooltip).
+ *  „wird geprüft …“ endet immer: das Laden hat ein Zeitlimit (infostore.ts, HEALTH_TIMEOUT_MS). */
 function healthCell(d: PhysicalDisk): HTMLElement {
   const list = info.get("health");
   if (!list) {
     const err = info.error("health");
-    return err ? h("span", { class: "dim", title: err }, "unbekannt") : h("span", { class: "dim" }, "wird geprüft …");
+    if (err) return unavailable(`Gesundheit laut Windows: ${err}`);
+    return h("span", { class: "dim" }, info.loading("health") ? "wird geprüft …" : NA_TEXT);
   }
   const l = healthLabel(list.find((x) => x.index === d.index)?.health);
   const el = statusText(l.kind, l.text);
@@ -52,12 +54,14 @@ export function createDrives(): TabView {
   const disksTable = (list: PhysicalDisk[]) =>
     table(
       [
+        // Feste Spaltenregeln (Etappe 6): Modell und Seriennummer kürzen mit „…“ (voller Wert im
+        // Tooltip, Klick kopiert), Typ/Kapazität/Gesundheit haben Mindestbreiten und werden nie überdeckt.
         { title: "Nr.", width: "4ch", align: "right", cell: (d: PhysicalDisk) => String(d.index) },
-        { title: "Modell", width: "minmax(0, 2fr)", cell: (d) => valView(d.model) },
-        { title: "Typ", width: "minmax(0, 1fr)", cell: (d) => diskKindLabel(d.kind) },
-        { title: "Kapazität", width: "minmax(0, 0.8fr)", cell: (d) => valView(d.size, { fmt: fmtBytes, copy: false }) },
-        { title: "Seriennummer", width: "minmax(0, 1.5fr)", cell: (d) => valView(d.serial, { breakable: true }) },
-        { title: "Gesundheit", width: "minmax(0, 1fr)", cell: healthCell },
+        { title: "Modell", width: "minmax(0, 2fr)", cell: (d) => valView(d.model, { clip: true }) },
+        { title: "Typ", width: "minmax(9ch, 0.8fr)", cell: (d) => h("span", { class: "nowrap" }, diskKindLabel(d.kind)) },
+        { title: "Kapazität", width: "minmax(8ch, 0.7fr)", cell: (d) => valView(d.size, { fmt: fmtBytes, copy: false }) },
+        { title: "Seriennummer", width: "minmax(0, 1.5fr)", cell: (d) => valView(d.serial, { clip: true }) },
+        { title: "Gesundheit", width: "minmax(15ch, 1fr)", cell: healthCell },
       ],
       list,
       "Keine Laufwerke gefunden.",
@@ -82,7 +86,7 @@ export function createDrives(): TabView {
         {
           title: "Bezeichnung",
           width: "minmax(0, 1.6fr)",
-          cell: (v) => (v.remotePath ? copyable(v.remotePath) : v.label.s === "empty" ? h("span", { class: "dim" }, "ohne Namen") : valView(v.label)),
+          cell: (v) => (v.remotePath ? clipValue(v.remotePath) : v.label.s === "empty" ? h("span", { class: "dim" }, "ohne Namen") : valView(v.label, { clip: true })),
         },
         { title: "Dateisystem", width: "minmax(0, 0.8fr)", cell: (v) => (v.kind === "network" ? h("span", { class: "dim" }, "–") : valView(v.fs, { copy: false })) },
         { title: "Grösse", width: "minmax(0, 0.8fr)", cell: (v) => (v.kind === "network" ? h("span", { class: "dim" }, "–") : valView(v.size, { fmt: fmtBytes, copy: false })) },

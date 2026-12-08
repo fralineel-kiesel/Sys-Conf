@@ -192,7 +192,7 @@ export function openSetupSheet(base: SetupRequest, onDone: (applied: boolean) =>
     applied = true;
     shell.busy(false);
     onRunning(false);
-    status(`Einrichten: ${resultSummary(result)}`, result.failed ? "error" : "ok");
+    status(`Einrichten: ${resultSummary(result)}`, result.failed ? "error" : "ok", "setup");
     const undo = result.snapshotId
       ? tbutton("Einstellungen rückgängig …", {
           icon: "back",

@@ -274,3 +274,30 @@ export function sortPrograms(list: Program[], key: SoftwareSortKey, dir: "asc" |
 export function sourceLabel(s: Program["source"]): string {
   return s === "user" ? "aktueller Benutzer" : "alle Benutzer";
 }
+
+// ---- Zeitlimit für langsame Abfragen (Etappe 6) ----------------------------------
+
+/**
+ * Zeitlimit der Laufwerks-Gesundheit im Frontend. Das Backend bricht PowerShell nach 20 s ab;
+ * dieses Limit ist das Sicherheitsnetz darüber, damit „wird geprüft …“ IMMER endet –
+ * mit Ergebnis oder „nicht verfügbar“ und Grund.
+ */
+export const HEALTH_TIMEOUT_MS = 30_000;
+export const TIMEOUT_TEXT = "Zeitüberschreitung bei der Abfrage.";
+
+/** Promise mit Zeitlimit: nach `ms` wird mit `why` abgelehnt (die ursprüngliche Antwort zählt dann nicht mehr). */
+export function withTimeout<T>(p: Promise<T>, ms: number, why: string = TIMEOUT_TEXT): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(why), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}

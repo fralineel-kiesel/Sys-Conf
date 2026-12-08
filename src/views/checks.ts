@@ -198,8 +198,8 @@ export function createChecks(): ChecksModule {
     status("Prüfung läuft …");
     try {
       const run = await checks.start();
-      if (run) status(`Prüfung fertig: ${summaryText(summarize(run.findings, isWin11()))}`, "ok");
-      else if (checks.progress()?.cancelled) status("Prüfung abgebrochen.");
+      if (run) status(`Prüfung fertig: ${summaryText(summarize(run.findings, isWin11()))}`, "ok", "checks");
+      else if (checks.progress()?.cancelled) status("Prüfung abgebrochen.", "info", "checks");
     } catch (e) {
       status(errorText(e), "error");
     }

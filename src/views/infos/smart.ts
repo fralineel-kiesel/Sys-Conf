@@ -8,7 +8,7 @@ import { ataValueText, nvmeRows } from "../../tempsutil";
 import type { AtaAttr, SmartDetails } from "../../temptypes";
 import { h, replaceChildren } from "../../ui/dom";
 import { icon } from "../../ui/icons";
-import { kvRow, needsAdmin, statusText, table } from "../../ui/widgets";
+import { kvRow, needsAdmin, statusText, table, valView } from "../../ui/widgets";
 
 const cache = new Map<number, Promise<Val<SmartDetails>>>();
 
@@ -75,7 +75,8 @@ export function smartBlock(d: PhysicalDisk, title: string, openSet: Set<number>)
     const timer = window.setTimeout(() => replaceChildren(body, h("p", { class: "loading-note" }, "lädt …")), 300);
     void loadSmart(d.index).then((v) => {
       window.clearTimeout(timer);
-      replaceChildren(body, smartContent(v));
+      // Seriennummer hier VOLLSTÄNDIG (darf umbrechen) – in der Tabelle darüber ist sie gekürzt
+      replaceChildren(body, h("div", { class: "kv-compact-wide smart-serial" }, kvRow("Seriennummer", valView(d.serial, { breakable: true }))), smartContent(v));
     });
   };
   btn.addEventListener("click", () => set(btn.getAttribute("aria-expanded") !== "true"));

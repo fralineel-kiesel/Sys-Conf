@@ -315,6 +315,9 @@ pre {
 .accent-text {
   color: var(--link);
 }
+.nowrap {
+  white-space: nowrap;
+}
 .ellipsis {
   display: block;
   min-width: 0;
@@ -1414,6 +1417,26 @@ body.inactive .winbtns:not(:hover) .wb {
 }
 /* gekürzt wird der innere Span (der Button ist ein inline-grid, siehe .value) */
 .clip > .value > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Langer Wert, mit „…“ gekürzt (clipValue): nie umbrechen, nie Nachbarn überdecken.
+   inline-flex + min-width: 0, damit er in Grid-/Flex-Zellen wirklich schrumpft. */
+.clipv {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.value.clipv {
+  display: inline-flex;
+}
+.value.clipv > span {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;

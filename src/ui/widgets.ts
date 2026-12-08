@@ -15,6 +15,7 @@
 //   badge()         kleines Etikett, adminBadge(), dangerBadge(), win11Badge()
 //   winOnly11()     Funktion als „Nur Windows 11“ ausgrauen
 //   noticeBox()     deutliche Hinweisfläche (Warnfarbe, Icon, Titel, Text, Buttons)
+//   clipValue()     langer Wert, mit „…“ gekürzt, voller Wert im Tooltip, Klick kopiert
 //   valView()       Wert mit Zustand (Modul Infos): Wert · „nicht verfügbar“ · Badge
 //                   „nicht hinterlegt“ · „nur mit Adminrechten“ + Neustart-Angebot
 import { breakParts, isShortValue } from "../format";
@@ -357,6 +358,30 @@ export function copyable(value: string, text: string = value, opts: { breakable?
   );
 }
 
+/**
+ * Wert, der bei Platzmangel mit „…“ gekürzt wird (Etappe 6): nie umbrechen, nie etwas daneben
+ * überdecken. Der volle Wert steht im Tooltip. `copy` (Standard) = Klick kopiert den vollen Wert,
+ * Rückmeldung in der Statusleiste. Für Seriennummern, Modelle, Pfade in Tabellen und Karten.
+ */
+export function clipValue(value: string, opts: { copy?: boolean; title?: string; cls?: string } = {}): HTMLElement {
+  const tip = opts.title ?? value;
+  if (opts.copy === false) return h("span", { class: `clipv${opts.cls ? ` ${opts.cls}` : ""}`, title: tip }, value);
+  return h(
+    "button",
+    {
+      class: `value clipv${opts.cls ? ` ${opts.cls}` : ""}`,
+      type: "button",
+      title: `${tip}\nKlicken zum Kopieren`,
+      onclick: async () => {
+        const { status } = await import("./statusbar");
+        if (await copyText(value)) status(`kopiert: ${value}`, "ok");
+        else status("Kopieren fehlgeschlagen", "error");
+      },
+    },
+    h("span", {}, value),
+  );
+}
+
 /** Fortschrittsbalken (Aqua) für einen Wert 0..1. */
 export function progress(fraction: number, opts: { kind?: "warn" | "err"; inline?: boolean; label?: string } = {}): HTMLElement {
   const f = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
@@ -446,13 +471,15 @@ export function needsAdmin(): HTMLElement {
  */
 export function valView<T>(
   v: Val<T> | null | undefined,
-  opts: { fmt?: (x: T) => string; copy?: boolean; cls?: string; breakable?: boolean } = {},
+  opts: { fmt?: (x: T) => string; copy?: boolean; cls?: string; breakable?: boolean; clip?: boolean } = {},
 ): HTMLElement {
   if (!v || v.s === "na") return unavailable(v?.why);
   if (v.s === "empty") return notSetBadge(v.raw);
   if (v.s === "admin") return needsAdmin();
   const text = opts.fmt ? opts.fmt(v.v) : String(v.v);
   if (!text.trim()) return unavailable();
+  // clip: in Tabellen und Karten mit „…“ kürzen statt umbrechen (voller Wert im Tooltip)
+  if (opts.clip) return clipValue(text, { copy: opts.copy, cls: opts.cls });
   const el = opts.copy === false ? h("span", {}, text) : copyable(text, text, { breakable: opts.breakable });
   if (opts.cls) el.classList.add(...opts.cls.split(" "));
   return el;

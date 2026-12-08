@@ -103,7 +103,7 @@ export function createPower(): PowerModule {
 
   function pickMode(m: ModeId): void {
     perf.pickMode(m);
-    status(`Modus „${MODE_LABEL[m]}“ vorgemerkt – noch nichts geändert. Mit „Anwenden …“ siehst du zuerst, was sich ändert.`);
+    status(`Modus „${MODE_LABEL[m]}“ vorgemerkt – noch nichts geändert. Mit „Anwenden …“ siehst du zuerst, was sich ändert.`, "info", "power");
   }
 
   // --- Darstellung ----------------------------------------------------------------------

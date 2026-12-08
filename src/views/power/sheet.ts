@@ -2,6 +2,7 @@
 //   Vorschau („Das wird geändert“ / „Das wird zurückgesetzt“) → [Anwenden] → Fortschritt
 //   (abbrechbar zwischen zwei Einstellungen) → Ergebnis mit [Rückgängig].
 // Ausgeführt wird genau der Plan, den die Vorschau zeigt (es geht nur seine ID ans Backend).
+import { nav } from "../../nav";
 import { backend, errorText } from "../../api";
 import { events } from "../../events";
 import { fmtDateTime } from "../../format";
@@ -127,6 +128,8 @@ export function resultView(r: ApplyResult): HTMLElement {
  * `onDone` läuft beim Schliessen (die Seite liest dann neu).
  */
 export function openPlanSheet(request: PlanRequest, onDone: (applied: boolean) => void): void {
+  // Meldungen am Ende gehören dem Modul, aus dem das Sheet kam (Leistung oder Einrichten)
+  const owner = nav.current() ?? undefined;
   let applied = false;
   const shell = openShell("gauge", "Änderungen anwenden", () => onDone(applied));
   const { main } = shell;
@@ -182,7 +185,7 @@ export function openPlanSheet(request: PlanRequest, onDone: (applied: boolean) =
     }
     applied = applied || result.changed > 0 || !!result.snapshotId;
     shell.busy(false);
-    status(`${result.label}: ${outcomeSummary(result)}`, result.failed ? "error" : "ok");
+    status(`${result.label}: ${outcomeSummary(result)}`, result.failed ? "error" : "ok", owner);
     const undo = result.snapshotId ? tbutton("Rückgängig", { icon: "back", onclick: () => void preview(restoreRequest(result.snapshotId)), title: "Alles wieder so wie vor dieser Änderung (mit Vorschau)" }) : null;
     const done = closeBtn("Fertig", true);
     replaceChildren(main, h("div", { class: "perf-result-head" }, h("div", { class: "sheet-title" }, result.label), undo), resultView(result), h("div", { class: "dialog-actions" }, done));

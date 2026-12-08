@@ -66,7 +66,8 @@ export function startupBody(entries: StartupEntry[], settings: SettingState[], n
     { title: "QUELLE", width: "minmax(10ch, 0.6fr)", cell: (e: StartupEntry) => h("span", { class: "perf-st-clip", title: e.sourceLabel }, e.sourceLabel) },
     {
       title: "ZUSTAND",
-      width: "calc(84rem / 12)",
+      // so breit wie nötig (Zustand + Admin-Badge), sonst lief „an Admin“ über den Rand
+      width: "minmax(calc(84rem / 12), max-content)",
       cell: (e: StartupEntry) => {
         const s = byId.get(e.id);
         return h("span", { class: "status" }, stateCell(e, o.pending.get(e.id)), s?.avail === "admin" ? adminBadge() : null);

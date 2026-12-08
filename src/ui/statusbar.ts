@@ -2,9 +2,12 @@
 //   links:  Admin-Status ("Ohne Adminrechte – einige Funktionen sind gesperrt")
 //           │ letzte Rückmeldung (z. B. "kopiert: 192.168.1.42")
 //   rechts: Ping-Monitor ("Monitor: 4 Ziele, 1 DOWN"), Update-Hinweis, "Sys-Conf 0.1.0"
-// Ersetzt Toasts: jede Rückmeldung bleibt stehen bis zur nächsten.
+// Ersetzt Toasts: eine Rückmeldung bleibt stehen bis zur nächsten – oder bis zum Modulwechsel
+// (Meldungen gehören zu ihrem Modul, Regeln in statusmsg.ts).
 import { isTauri } from "../api";
+import { nav } from "../nav";
 import { onStateChange, state } from "../state";
+import { acceptMsg, keepOnSwitch, type StatusMsg } from "../statusmsg";
 import { h } from "./dom";
 import { statusDot } from "./widgets";
 
@@ -12,11 +15,30 @@ export type MsgKind = "info" | "ok" | "error";
 
 const msgEl = h("span", { class: "sb-msg", role: "status", "aria-live": "polite" });
 
-/** Rückmeldung in der Statusleiste anzeigen. Bleibt stehen bis zur nächsten. */
-export function status(text: string, kind: MsgKind = "info"): void {
+let shown: StatusMsg | null = null;
+
+/**
+ * Rückmeldung in der Statusleiste anzeigen. Bleibt stehen bis zur nächsten oder bis zum Modulwechsel.
+ * `owner`: Modul, zu dem die Meldung gehört (Standard: das offene Modul). Für Meldungen, die
+ * nach einer längeren Arbeit kommen (z. B. „Prüfung fertig“), das eigene Modul angeben – ist es
+ * nicht mehr offen, wird die Meldung verworfen. `APP_OWNER` = bleibt beim Modulwechsel stehen.
+ */
+export function status(text: string, kind: MsgKind = "info", owner?: string): void {
+  const m = acceptMsg(text, kind, owner, nav.current());
+  if (!m) return;
+  shown = m;
   msgEl.textContent = text;
   msgEl.title = text;
   msgEl.className = `sb-msg msg-${kind}`;
+}
+
+/** Modulwechsel (main.ts): Meldungen des alten Moduls verschwinden. */
+export function statusModuleChanged(next: string | null): void {
+  if (keepOnSwitch(shown, next)) return;
+  shown = null;
+  msgEl.textContent = "";
+  msgEl.title = "";
+  msgEl.className = "sb-msg";
 }
 
 const sep = () => h("span", { class: "sb-sep" }, "│");

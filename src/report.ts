@@ -132,7 +132,7 @@ dl{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:3px 16px
 dt{color:var(--dim)}dd{margin:0;overflow-wrap:break-word}
 table{width:100%;border-collapse:collapse;font-size:12px;margin:2px 0 4px}
 th{text-align:left;font-weight:normal;color:#555;background:var(--head);border-bottom:1px solid var(--line);padding:3px 6px}
-td{padding:3px 6px;vertical-align:top;overflow-wrap:break-word}
+td{padding:3px 6px;vertical-align:top;overflow-wrap:anywhere}
 tbody tr:nth-child(even){background:var(--stripe)}
 .na{color:var(--dim)}
 .note{color:var(--dim);font-size:12px;margin:8px 0 0}

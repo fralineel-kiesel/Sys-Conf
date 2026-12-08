@@ -16,7 +16,8 @@ import { h, prefs } from "./ui/dom";
 import { icon } from "./ui/icons";
 import { dialogOpen } from "./ui/modal";
 import { openPalette, paletteOpen, togglePalette } from "./ui/palette";
-import { createStatusbar, status } from "./ui/statusbar";
+import { createStatusbar, status, statusModuleChanged } from "./ui/statusbar";
+import { APP_OWNER } from "./statusmsg";
 import { openReportDialog } from "./ui/reportdialog";
 import { initUpdates } from "./ui/updates";
 import { createCompact } from "./views/compact";
@@ -184,6 +185,8 @@ function main(): void {
       if (currentModule) lifecycle[currentModule]?.deactivate();
       lifecycle[module]?.activate();
     }
+    // Meldungen gehören zu ihrem Modul: beim Wechsel verschwinden sie (Etappe 6, statusmsg.ts)
+    if (currentModule !== module) statusModuleChanged(module);
     currentModule = module;
     if (isNetSection(id)) net.show(id as NetSection);
     if (leavingCompact) void setCompact(false);
@@ -404,10 +407,10 @@ function main(): void {
   void initBackend().then(async () => {
     // config.json (Monitor-Ziele, WoL-Geräte …) laden – ein Hinweis (z. B. kaputte Datei) kommt in die Statusleiste
     const [notice] = await Promise.all([loadConfig(), refreshAll()]);
-    if (notice) status(notice, "error");
+    if (notice) status(notice, "error", APP_OWNER);
     // Datenordner nicht beschreibbar (portabel)? → Hinweis
     const loc = await backend.getDataLocation().catch(() => null);
-    if (loc?.notice && !notice) status(loc.notice, "error");
+    if (loc?.notice && !notice) status(loc.notice, "error", APP_OWNER);
     initUpdates(); // gemerkten Update-Hinweis zeigen, ggf. still prüfen (max. 1× pro 24 h)
     // Falls der WebView neu geladen wurde, während das Fenster kompakt war
     setCompactUi(await backend.getCompact().catch(() => false));
