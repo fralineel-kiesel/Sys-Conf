@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { COMPACT_SIZE, compactCpu, compactDrive, compactGpu, compactKindFor, compactLevel, compactPollers, hasCompactButton, REASON_ADMIN, REASON_IGPU, REASON_PAWNIO } from "../src/compactutil.ts";
 import { LATEST_API, MODE_FILE, NO_RELEASE } from "../src/update.ts";
+import { appendOutput, countText, DISM_CMD, fmtSize, FOR_FINDING, fwEnableText, offerAtFinding, REPAIRS, SFC_CMD, tempAccountHint, tempCanRun, type FwPlan, type TempPreview } from "../src/repairutil.ts";
 import { accountHint, confirmLabel, hasWork, pawnioHint, removeLines, resultTitle, staysLines, WINDOWS_STAYS, type UninstallPlan } from "../src/uninstallutil.ts";
 import { otherAccountWarning, splitPrograms, USER_SCOPE_TEXT, validProgramId } from "../src/setuputil.ts";
 
@@ -201,4 +202,59 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf-8");
   for (const t of ["Erledigt. Beim Beenden löscht Sys-Conf die Daten der Oberfläche und startet dann den Windows-Deinstaller.", "Erledigt. Die Spuren auf diesem PC sind entfernt, der Stick ist unverändert."])
     eq(mock.includes(t) && rs.includes(t), true, `Ergebnistext Mock = Rust: ${t.slice(0, 40)} …`);
   for (const f of [rs, mock, read("../src/uninstallutil.ts"), read("../src/views/uninstall.ts")]) eq(f.includes("ß"), false, "„ss“ statt „ß“ (Entfernen)");
+}
+
+// ---- 5. Reparaturen -----------------------------------------------------------------------------
+{
+  const rs = read("../src-tauri/src/checks/repair.rs");
+  const code = rs.split("#[cfg(test)]")[0].split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+  const api = read("../src/api.ts");
+
+  // genau drei, Zuordnung TS = Rust
+  const rustMap = [...rs.slice(rs.indexOf("pub const FOR_FINDING")).split("\n")[0].matchAll(/\("([^"]+)", RepairId::(\w+)\)/g)].map((m) => [m[1], m[2].toLowerCase()]);
+  eq(rustMap, Object.entries(FOR_FINDING), "Befund → Reparatur: TS = Rust (genau drei)");
+  eq(REPAIRS.map((r) => r.id), ["temp", "firewall", "sysfiles"], "nur die drei Reparaturen");
+  eq(REPAIRS.map((r) => r.finding), Object.keys(FOR_FINDING), "Karte und Befund-Knöpfe passen zusammen");
+  eq(offerAtFinding({ id: "firewall", status: "good" }), null, "Befund „gut“ → kein Knopf");
+  eq(offerAtFinding({ id: "firewall", status: "problem" }), "firewall", "Befund „Problem“ → Knopf");
+  eq(offerAtFinding({ id: "antivirus", status: "problem" }), null, "andere Befunde → kein Knopf");
+
+  // Frontend schickt nur Häkchen
+  eq(/invoke<TempResult>\("repair_temp_run", \{ ack, recycle \}\)/.test(api), true, "Temp: nur zwei Häkchen");
+  eq(/invoke<FwResult>\("repair_firewall_run"\)/.test(api) && /invoke<SysfilesResult>\("repair_sysfiles_run"\)/.test(api), true, "Firewall und DISM/SFC ohne Argumente");
+  eq(/pub async fn repair_temp_run\(ack: bool, recycle: bool\)/.test(rs) && rs.includes("if !ack {"), true, "Backend verlangt das Pflicht-Häkchen");
+
+  // Temp-Regel
+  eq(rs.includes("pub const MIN_AGE_DAYS: u64 = 7;"), true, "nur Dateien älter als 7 Tage");
+  eq(code.includes("crate::uninstall::is_link(&m)") && /continue; \/\/ weder folgen noch löschen/.test(rs), true, "Links/Junctions weder folgen noch löschen");
+  eq(code.includes('w.join("Temp")') && code.includes("if admin {"), true, "Windows-Temp nur mit Adminrechten");
+  eq(code.includes("SHEmptyRecycleBinW") && code.includes("SHQueryRecycleBinW"), true, "Papierkorb über die Shell-API");
+  const tp: TempPreview = { roots: [{ id: "user", label: "x", path: "C:\\T\\Temp", count: { files: 3, bytes: 10, truncated: false } }], recycle: { bytes: 5, items: 1 }, account: "PC\\admin", otherAccount: true, admin: false };
+  eq(tempCanRun(tp, false, true), false, "ohne Pflicht-Häkchen kein Löschen");
+  eq(tempCanRun(tp, true, false), true, "mit Häkchen und Dateien → Löschen");
+  eq(tempCanRun({ ...tp, roots: [{ ...tp.roots[0], count: { files: 0, bytes: 0, truncated: false } }] }, true, false), false, "nichts zu tun → Knopf aus");
+  eq(tempAccountHint(tp)?.includes("PC\\admin"), true, "anderes Konto: wessen Temp-Ordner");
+  eq(countText({ files: 1834, bytes: 2_473_000_000, truncated: true }), "mindestens 1'834 Dateien · 2.3 GB", "Anzahl und Grösse de-CH");
+  eq(fmtSize(734_000_000), "700.0 MB", "Grösse wie Rust fmt_bytes");
+
+  // Firewall: nur einschalten
+  eq((code.match(/put_FirewallEnabled\(/g) ?? []).length, 1, "genau eine Schreibstelle");
+  eq(code.includes("put_FirewallEnabled(NET_FW_PROFILE_TYPE2(profile.bits()), VARIANT_TRUE)"), true, "geschrieben wird nur VARIANT_TRUE");
+  eq(/VARIANT_FALSE/.test(code), false, "kein Codepfad zum Ausschalten");
+  eq(code.includes("CoCreateInstance(&NetFwPolicy2"), true, "dokumentierte COM-API INetFwPolicy2");
+  const fw: FwPlan = { offer: true, enable: ["private", "public"], reason: null, needsAdmin: false, profiles: [
+    { profile: "domain", label: "Domänennetzwerk", state: "on" }, { profile: "private", label: "Privates Netzwerk", state: "off" }, { profile: "public", label: "Öffentliches Netzwerk", state: "off" } ] };
+  eq(fwEnableText(fw), "Privates Netzwerk und Öffentliches Netzwerk", "Sheet nennt nur die ausgeschalteten Profile");
+
+  // DISM/SFC: fest, nie Kill
+  eq(rs.includes('pub const DISM_ARGS: &[&str] = &["/Online", "/Cleanup-Image", "/RestoreHealth"];') && rs.includes('pub const SFC_ARGS: &[&str] = &["/scannow"];'), true, "feste Argumente");
+  eq(DISM_CMD, "Dism.exe /Online /Cleanup-Image /RestoreHealth", "Anzeige DISM = Rust");
+  eq(SFC_CMD, "sfc.exe /scannow", "Anzeige SFC = Rust");
+  eq(code.includes("sys.join(DISM_EXE)") && code.includes("sys.join(SFC_EXE)") && code.includes("GetSystemDirectoryW"), true, "Pfad aus System32 (nie PATH)");
+  eq(/\.kill\(|TerminateProcess|cmd\.exe|powershell/i.test(code), false, "nie hart abbrechen, keine Shell");
+  eq(code.includes("CREATE_NO_WINDOW"), true, "verstecktes Fenster");
+  eq(appendOutput([], "a\r\nb 10%\rb 20%\rb 30%"), ["a", "b 30%"], "Fortschritt von DISM überschreibt die Zeile (\\r)");
+  eq(appendOutput(["x"], "\n".repeat(400)).length, 300, "Ausgabe höchstens 300 Zeilen");
+
+  for (const f of [rs, read("../src/repairutil.ts"), read("../src/views/checks/repair.ts"), read("../src/mock-repair.ts")]) eq(f.includes("ß"), false, "„ss“ statt „ß“ (Reparaturen)");
 }

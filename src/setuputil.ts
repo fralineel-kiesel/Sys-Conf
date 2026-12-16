@@ -22,6 +22,7 @@ import type {
   SetupRequest,
   SetupResult,
   SetupState,
+  LogKind,
   StepKind,
   UpdateCategory,
   UpdateItem,
@@ -222,7 +223,7 @@ export function resultKind(r: RowResult): "ok" | "warn" | "err" | "off" {
   return r === "done" ? "ok" : r === "failed" ? "err" : r === "rebootNeeded" || r === "skipped" ? "warn" : "off";
 }
 
-export const KIND_LABEL: Record<StepKind, string> = { einstellung: "Einstellung", appEntfernen: "App entfernen", programmInstallieren: "Programm installieren" };
+export const KIND_LABEL: Record<LogKind, string> = { einstellung: "Einstellung", appEntfernen: "App entfernen", programmInstallieren: "Programm installieren", reparatur: "Reparatur (Checks)" };
 
 export function resultSummary(r: Pick<SetupResult, "rows" | "cancelled">): string {
   const count = (k: RowResult) => r.rows.filter((x) => x.result === k).length;
@@ -283,7 +284,7 @@ export function searchElapsed(sec: number): string {
 // Protokoll
 // ---------------------------------------------------------------------------------------------
 
-export function logLine(e: { kind: StepKind; label: string; result: RowResult }): string {
+export function logLine(e: { kind: LogKind; label: string; result: RowResult }): string {
   return `${KIND_LABEL[e.kind]}: ${e.label} – ${RESULT_LABEL[e.result]}`;
 }
 

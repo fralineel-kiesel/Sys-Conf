@@ -39,6 +39,8 @@ pub enum StepKind {
     Einstellung,
     AppEntfernen,
     ProgrammInstallieren,
+    /// Etappe 7: Reparatur aus dem Modul Checks (nur fürs Protokoll)
+    Reparatur,
 }
 
 /// Ergebnis je Schritt.

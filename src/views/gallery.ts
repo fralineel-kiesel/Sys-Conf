@@ -4,6 +4,7 @@ import { createHistory } from "../tempsutil";
 import type { PawnioState, PawnioStatus, TempReading } from "../temptypes";
 import { adminTempNotice, installSheetContent, pawnioCardBody } from "./pawnio";
 import { uninstallResultContent, uninstallSheetContent } from "./uninstall";
+import { createRepairsCard, firewallSheetContent, sysfilesRunning, sysfilesSheetContent, tempSheetContent } from "./checks/repair";
 import type { CoolingSample, Finding } from "../checktypes";
 import { mockCoolingResult } from "../mock-checks";
 import { summarize, summaryText } from "../checksutil";
@@ -486,6 +487,49 @@ export function createGallery(): HTMLElement {
               ),
             ),
             sheet(uninstallResultContent({ outcome: "aborted", message: "PawnIO wurde nicht deinstalliert (Abgebrochen.) – Sys-Conf hat sonst nichts verändert.", steps: [{ label: "PawnIO", ok: false, detail: "Abgebrochen." }], stays: [], backupDir: null, exitAfter: false, mode: "installed" }, done)),
+          ];
+        })(),
+      ),
+      section(
+        "CHECKS: REPARATUREN (KARTE · TEMP · FIREWALL · SYSTEMDATEIEN)",
+        createRepairsCard(),
+        ...(() => {
+          const sheet = (ic: "folder" | "shield" | "wrench", el: HTMLElement) => h("div", { class: "sheet sheet-wide gallery-sheet" }, h("div", { class: "sheet-icon ic-dark" }, icon(ic)), el);
+          const on = { start: () => status("Galerie: würde starten"), cancel: () => status("Galerie: abgebrochen") };
+          const profiles = [
+            { profile: "domain" as const, label: "Domänennetzwerk", state: "on" as const },
+            { profile: "private" as const, label: "Privates Netzwerk", state: "off" as const },
+            { profile: "public" as const, label: "Öffentliches Netzwerk", state: "off" as const },
+          ];
+          const run = sysfilesRunning();
+          run.push("dism", "Tool zur Abbildverwaltung für die Bereitstellung\r\nVersion: 10.0.26100.1\r\n\r\n[==========                62.3%                ]");
+          return [
+            sheet(
+              "folder",
+              tempSheetContent(
+                {
+                  roots: [
+                    { id: "user", label: "Temp-Ordner des Kontos PC-042\\admin", path: "C:\\Users\\admin\\AppData\\Local\\Temp", count: { files: 1834, bytes: 2_473_000_000, truncated: false } },
+                    { id: "system", label: "Temp-Ordner von Windows", path: "C:\\Windows\\Temp", count: { files: 212, bytes: 318_000_000, truncated: false } },
+                  ],
+                  recycle: { bytes: 734_000_000, items: 57 },
+                  account: "PC-042\\admin",
+                  otherAccount: true,
+                  admin: true,
+                },
+                on,
+              ),
+            ),
+            sheet("shield", firewallSheetContent({ offer: true, enable: ["private", "public"], reason: null, needsAdmin: false, profiles }, on)),
+            sheet(
+              "shield",
+              firewallSheetContent(
+                { offer: false, enable: [], reason: "Die Firewall wird per Richtlinie verwaltet (z. B. von der Firma). Sys-Conf ändert daran nichts – bitte die IT fragen.", needsAdmin: false, profiles },
+                on,
+              ),
+            ),
+            sheet("wrench", sysfilesSheetContent(on)),
+            sheet("wrench", run.el),
           ];
         })(),
       ),

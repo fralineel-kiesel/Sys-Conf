@@ -2614,6 +2614,49 @@ body.compact-sim.compact-sim-temps #app {
 .sheet-list li {
   margin: calc(2rem / 12) 0;
 }
+/* Reparaturen (Checks, Etappe 7): Ausgabe von DISM/SFC, Wurzeln der Temp-Reinigung, Zeilen der Karte */
+.repair-output {
+  margin: 0;
+  height: calc(180rem / 12);
+  overflow: auto;
+  padding: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--console-text);
+  background: var(--console-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.repair-sheet code {
+  font-family: var(--font-mono);
+}
+.repair-roots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.repair-root {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2rem / 12);
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.repair-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+}
+.repair-row + .repair-row {
+  border-top: 1px solid var(--line);
+}
+.repair-text {
+  flex: 1;
+  min-width: 0;
+}
 /* Sys-Conf entfernen: Häkchen mit Hinweis darunter, Ergebnisliste mit Punkt */
 .uninstall-option {
   display: flex;

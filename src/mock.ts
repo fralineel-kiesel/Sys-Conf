@@ -546,3 +546,4 @@ export * from "./mock-checks";
 export * from "./mock-perf";
 export * from "./mock-setup";
 export * from "./mock-uninstall";
+export * from "./mock-repair";

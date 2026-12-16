@@ -12,6 +12,7 @@
 //   ?win=10 · ?admin=1 · ?pawnio=… wie gewohnt
 import type { CheckRun, CheckStatus, CoolingAvailability, CoolingResult, CoolingSample, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
 import { mockPawnioState } from "./mock-pawnio";
+import { mockFirewallRepaired } from "./mock-repair";
 
 const params = new URLSearchParams(location.search);
 const scenario = params.get("checks") ?? "mixed";
@@ -182,6 +183,14 @@ function findingsFor(id: string): Finding[] {
         ];
       return [f("antivirus", "security", "Virenschutz", "good", "Microsoft Defender Antivirus – an, aktuell", "Der Virenschutz ist eingeschaltet und aktuell.")];
     case "firewall":
+      // Etappe 7: ?checks=bad oder ?repair=fw-… → Firewall teilweise aus (bis zur Mock-Reparatur)
+      if ((bad || (params.get("repair") ?? "").startsWith("fw")) && !mockFirewallRepaired())
+        return [
+          f("firewall", "security", "Firewall", bad ? "problem" : "hint", bad ? "aus" : "eingeschränkt", bad ? "Die Firewall ist ausgeschaltet – das Gerät ist im Netzwerk ungeschützt." : "Die Firewall ist nicht für alle Netzwerke aktiv.", {
+            steps: ["Windows-Sicherheit → Firewall & Netzwerkschutz öffnen und die Firewall für alle Netzwerke einschalten.", IT],
+            open: "firewall",
+          }),
+        ];
       return [f("firewall", "security", "Firewall", "good", "Windows-Firewall – an", "Die Firewall ist eingeschaltet.")];
     case "bitlocker":
       if (scenario === "noadmin") return [adminOnly("bitlocker", "security", "Verschlüsselung Systemlaufwerk")];

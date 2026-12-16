@@ -60,11 +60,13 @@ export interface KeyboardInfo {
 }
 
 export type StepKind = "einstellung" | "appEntfernen" | "programmInstallieren";
+/** Etappe 7: Schrittart im Protokoll – zusätzlich die Reparaturen aus Checks */
+export type LogKind = StepKind | "reparatur";
 export type RowResult = "done" | "alreadyDone" | "skipped" | "failed" | "rebootNeeded";
 
 export interface LogView {
   at: number;
-  kind: StepKind;
+  kind: LogKind;
   label: string;
   id: string;
   result: RowResult;

@@ -48,6 +48,8 @@ const ICONS = {
   wbClose: `<svg viewBox="0 0 8 8" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l4 4M6 2L2 6"/></svg>`,
   triangle: `<svg viewBox="0 0 10 10"><path d="M3 1.5L8 5 3 8.5z"/></svg>`,
   external: `<svg ${P16}><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg>`,
+  // Etappe 7: Reparaturen in Checks (Schraubenschlüssel)
+  wrench: `<svg ${P16}><path d="M10.6 2.6a3 3 0 0 0-3.7 3.9L2.8 10.6a1.4 1.4 0 0 0 2 2l4.1-4.1a3 3 0 0 0 3.9-3.7l-1.8 1.8-1.7-.4-.4-1.7z"/></svg>`,
   lock: `<svg ${P16}><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`,
 } as const;
 

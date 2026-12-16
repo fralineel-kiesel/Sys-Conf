@@ -200,7 +200,7 @@ pub fn is_backup_file(rel: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 /// Ist der Eintrag ein Link (Symlink, Junction, anderer Reparse-Punkt)? Dann nie hineingehen.
-fn is_link(m: &std::fs::Metadata) -> bool {
+pub(crate) fn is_link(m: &std::fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

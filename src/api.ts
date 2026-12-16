@@ -7,6 +7,7 @@ import { events } from "./events";
 import * as mock from "./mock";
 import type { UpdateDownloadResult, UpdateInfo, UpdateProgress } from "./update";
 import type { UninstallPreview, UninstallResult } from "./uninstallutil";
+import type { FwPlan, FwResult, OutputChunk, SysfilesResult, TempPreview, TempResult } from "./repairutil";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
 import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type { CheckRun, CoolingAvailability, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
@@ -77,6 +78,8 @@ export async function initBackend(): Promise<void> {
     listen<SetupProgress>("setup-progress", (e) => events.setupProgress.emit(e.payload)),
     listen<UpdateProgress>("update-progress", (e) => events.updateProgress.emit(e.payload)),
     listen<string>("uninstall-progress", (e) => events.uninstallProgress.emit(e.payload)),
+    listen<OutputChunk>("repair-output", (e) => events.repairOutput.emit(e.payload)),
+    listen<null>("repair-close-warning", () => events.repairCloseWarning.emit()),
   ]);
 }
 
@@ -265,6 +268,19 @@ export const backend = {
   /** Sys-Conf beenden (danach löscht das Backend die WebView2-Daten und startet den Deinstaller) */
   uninstallFinish: (): Promise<void> => (isTauri ? invoke<void>("uninstall_finish") : mock.uninstallFinish()),
   uninstallOpenFolder: (): Promise<void> => (isTauri ? invoke<void>("uninstall_open_folder") : mock.uninstallOpenFolder()),
+
+  // ---- Etappe 7: Reparaturen in Checks (checks/repair.rs) – nur Häkchen, nie Pfade/Argumente ----
+  repairTempScan: (): Promise<TempPreview> => (isTauri ? invoke<TempPreview>("repair_temp_scan") : mock.repairTempScan()),
+  /** ack = Pflicht-Häkchen „Wird endgültig gelöscht“, recycle = eigenes Häkchen Papierkorb */
+  repairTempRun: (ack: boolean, recycle: boolean): Promise<TempResult> =>
+    isTauri ? invoke<TempResult>("repair_temp_run", { ack, recycle }) : mock.repairTempRun(ack, recycle),
+  repairFirewallPreview: (): Promise<FwPlan> => (isTauri ? invoke<FwPlan>("repair_firewall_preview") : mock.repairFirewallPreview()),
+  /** Keine Argumente: welche Profile eingeschaltet werden, plant das Backend frisch */
+  repairFirewallRun: (): Promise<FwResult> => (isTauri ? invoke<FwResult>("repair_firewall_run") : mock.repairFirewallRun()),
+  repairSysfilesRun: (): Promise<SysfilesResult> => (isTauri ? invoke<SysfilesResult>("repair_sysfiles_run") : mock.repairSysfilesRun()),
+  /** Wirkt erst nach DISM – ein laufendes Programm wird nie beendet */
+  repairSysfilesCancel: (): Promise<void> => (isTauri ? invoke<void>("repair_sysfiles_cancel") : mock.repairSysfilesCancel()),
+  repairQuit: (): Promise<void> => (isTauri ? invoke<void>("repair_quit") : mock.repairQuit()),
 
   // ---- Etappe 1: Modul Infos (nur lesen; das Backend liest erst, wenn ein Reiter es braucht) ----
   infoSystem: (): Promise<SystemInfo> => (isTauri ? invoke<SystemInfo>("info_system") : mock.infoSystem()),

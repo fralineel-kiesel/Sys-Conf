@@ -163,7 +163,15 @@ pub fn create_tray(app: &AppHandle) -> Result<(), String> {
                 // zieht die Grösse für Temps nach (Event `compact-changed`).
                 let _ = apply_compact(app, !now, "net");
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                // DISM/SFC läuft: zuerst warnen (Fenster zeigen, Sheet fragt nach)
+                if crate::checks::repair::should_warn_on_close() {
+                    show_main(app);
+                    let _ = tauri::Emitter::emit(app, "repair-close-warning", ());
+                } else {
+                    app.exit(0)
+                }
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

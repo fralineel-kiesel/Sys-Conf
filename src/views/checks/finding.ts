@@ -9,6 +9,8 @@ import { h } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import { status } from "../../ui/statusbar";
 import { needsAdmin, statusText, tbutton } from "../../ui/widgets";
+import { offerAtFinding } from "../../repairutil";
+import { repairButton } from "./repair";
 
 /** Öffnen-Button für eine ID aus der festen Liste. */
 export function openButton(id: string): HTMLButtonElement {
@@ -40,14 +42,16 @@ export function findingRow(f: Finding, opts: { open?: boolean } = {}): HTMLEleme
   const wrap = h("div", { class: "chk-item" }, row);
   const body = h("div", { class: "chk-body" }, explain, details);
 
-  if (actionable && (f.steps.length || f.open)) {
+  // Etappe 7: passende Reparatur (nur bei Hinweis/Problem, nur die drei aus repair.rs)
+  const repair = offerAtFinding(f);
+  if (actionable && (f.steps.length || f.open || repair)) {
     let expanded = opts.open ?? f.status === "problem";
     const toggle = h("button", { class: "disclosure chk-todo-toggle", type: "button", "aria-expanded": String(expanded) }, icon("triangle"), "Was tun");
     const todo = h(
       "div",
       { class: "chk-todo" },
       f.steps.length ? h("ol", { class: "chk-steps" }, ...f.steps.map((s) => h("li", {}, s))) : null,
-      f.open ? h("div", { class: "panel-actions" }, openButton(f.open)) : null,
+      f.open || repair ? h("div", { class: "panel-actions" }, f.open ? openButton(f.open) : null, repair ? repairButton(repair) : null) : null,
     );
     todo.hidden = !expanded;
     toggle.addEventListener("click", () => {

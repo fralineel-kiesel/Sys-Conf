@@ -298,6 +298,10 @@ pub fn run() {
                 if window.app_handle().state::<desktop::Desktop>().hide_on_close() {
                     api.prevent_close();
                     let _ = window.hide();
+                } else if checks::repair::should_warn_on_close() {
+                    // DISM/SFC läuft: nicht einfach schliessen, sondern fragen (Frontend-Sheet)
+                    api.prevent_close();
+                    let _ = tauri::Emitter::emit(window.app_handle(), "repair-close-warning", ());
                 }
             }
         })
@@ -348,6 +352,13 @@ pub fn run() {
             update::update_download,
             update::update_cancel,
             update::update_open_folder,
+            checks::repair::repair_temp_scan,
+            checks::repair::repair_temp_run,
+            checks::repair::repair_firewall_preview,
+            checks::repair::repair_firewall_run,
+            checks::repair::repair_sysfiles_run,
+            checks::repair::repair_sysfiles_cancel,
+            checks::repair::repair_quit,
             uninstall::uninstall_preview,
             uninstall::uninstall_run,
             uninstall::uninstall_finish,
