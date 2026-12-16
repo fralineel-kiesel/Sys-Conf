@@ -21,6 +21,8 @@ export const nav = {
   showInfo: (_tab: "system" | "hardware" | "drives" | "battery" | "software"): void => {},
   // Etappe 6: Übersicht „Checks starten“ – ins Modul Checks wechseln und dort die Prüfung starten
   startChecks: (): void => {},
+  // Etappe 7: Statusleiste „[UPDATE …]“ → Einstellungen, Karte „Updates“
+  showUpdates: (): void => {},
 };
 
 /** Zum Ping-Test springen und dort `target` anpingen (z. B. aus dem LAN-Scanner). */

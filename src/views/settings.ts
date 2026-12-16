@@ -25,11 +25,13 @@ import {
 } from "../settings";
 import { onStateChange, state } from "../state";
 import type { AutostartStatus, DataLocation } from "../types";
-import { formatUnix, h, replaceChildren } from "../ui/dom";
+import { h, replaceChildren } from "../ui/dom";
 import { confirmDialog } from "../ui/modal";
 import { status } from "../ui/statusbar";
-import { checkForUpdates, lastCheck } from "../ui/updates";
-import { badge, checkbox, copyable, kvRow, pageHead, panel, radio, tbutton } from "../ui/widgets";
+import { cancelDownload, checkForUpdates, downloadUpdate, lastCheck, onUpdateUi, openRelease, updateUi } from "../ui/updates";
+import { MODE_FILE, MODE_LABEL, NO_RELEASE, progressText, updateSummary } from "../update";
+import { fmtBytes, fmtDateTime } from "../format";
+import { badge, checkbox, copyable, kvRow, pageHead, panel, progress, radio, statusText, tbutton } from "../ui/widgets";
 import { validateTarget } from "../validate";
 import { windowsLabel } from "./overview";
 import { pawnioCard } from "./pawnio";
@@ -242,39 +244,91 @@ export function createSettings(): HTMLElement {
     );
   }
 
-  // --- UPDATES ------------------------------------------------------------------------
-  const updateMsg = h("span", { class: "dim" });
+  // --- UPDATES (Etappe 7: Backend prüft und lädt auf Klick herunter) ---------------------
+  //   Installiert · Neueste · Zuletzt geprüft · [Jetzt prüfen] · bei neuer Version [Herunterladen]
+  //   mit Fortschritt und [Abbrechen], danach [Ordner öffnen] + [Release-Seite öffnen] und zwei Sätze,
+  //   wie man die alte Version ersetzt. Sys-Conf installiert und startet nie etwas.
   function renderUpdates(): void {
+    const u = updateUi;
+    const i = u.info;
     const auto = checkbox("Beim Start nach Updates suchen", settings.updateCheck, (v) => {
       updateSettings({ updateCheck: v });
       status(v ? "Update-Prüfung beim Start: ein (max. 1× pro Tag)" : "Update-Prüfung beim Start: aus", "ok");
     });
-    const checkBtn = tbutton("Jetzt prüfen", {
+    const checkBtn = tbutton(u.checking ? "Prüfe …" : "Jetzt prüfen", {
       onclick: async () => {
-        checkBtn.disabled = true;
-        updateMsg.className = "dim";
-        updateMsg.textContent = "prüfe …";
         const r = await checkForUpdates(true);
-        updateMsg.className = r.ok ? "plain" : "tag-err";
-        updateMsg.textContent = r.text;
         status(r.text, r.ok ? "ok" : "error");
-        checkBtn.disabled = false;
-        renderUpdates();
       },
     });
+    checkBtn.disabled = u.checking || u.downloading !== false;
     const last = lastCheck();
+    const releaseBtn = (url: string) => tbutton("Release-Seite öffnen", { onclick: () => void openRelease(url) });
+
+    // Neueste Version + Satz dazu
+    let latest: HTMLElement;
+    // „Noch kein Release“ ist kein Fehler von Sys-Conf – ruhig anzeigen
+    if (u.error) latest = h("span", { class: u.error === NO_RELEASE ? "plain" : "tag-err" }, u.error);
+    else if (!i) latest = h("span", { class: "dim" }, last ? "– (seit dem Start nicht geprüft)" : "noch nicht geprüft");
+    else {
+      const sum = updateSummary(i);
+      latest = h("span", { class: "row-actions" }, `v${i.latest}`, sum.kind === "new" ? badge("NEU") : sum.kind === "warn" ? badge("HINWEIS", "warn") : statusText("ok", "aktuell"));
+    }
+
+    // Aktionen je Zustand
+    const rows: HTMLElement[] = [];
+    if (i?.newer) {
+      if (i.problem) {
+        rows.push(kvRow("Download", h("span", { class: "tag-warn" }, i.problem), h("div", { class: "panel-actions" }, releaseBtn(i.releaseUrl))));
+      } else if (u.downloading !== false) {
+        const p = u.downloading ? progressText(u.downloading) : { text: "verbinde …", fraction: 0 };
+        rows.push(
+          kvRow(
+            "Download",
+            h("div", { class: "update-progress" }, progress(p.fraction ?? 0, { label: "Download" }), h("span", { class: "dim" }, p.text)),
+            h("div", { class: "panel-actions" }, tbutton("Abbrechen", { onclick: cancelDownload })),
+          ),
+        );
+      } else if (u.result?.outcome === "done") {
+        rows.push(
+          kvRow(
+            "Download",
+            h("span", { class: "row-actions" }, statusText("ok", "fertig"), h("span", {}, u.result.message)),
+            h("p", { class: "info-note" }, u.result.hint ?? i.hint),
+            h("div", { class: "panel-actions" }, tbutton("Ordner öffnen", { onclick: () => void backend.updateOpenFolder().catch((e) => status(errorText(e), "error")) }), releaseBtn(i.releaseUrl)),
+          ),
+        );
+      } else {
+        const failed = u.downloadError ?? u.result?.message ?? null;
+        const dl = tbutton(`v${i.latest} herunterladen`, { primary: true, onclick: () => void downloadUpdate() });
+        rows.push(
+          kvRow(
+            "Download",
+            h("span", {}, i.assetName ? `${i.assetName}${i.assetSize ? ` (${fmtBytes(i.assetSize)})` : ""}` : MODE_FILE[i.mode]),
+            failed ? h("span", { class: u.result?.outcome === "cancelled" ? "dim" : "tag-err" }, failed) : null,
+            h("p", { class: "info-note" }, i.hint),
+            h("p", { class: "dim small" }, "Landet im Download-Ordner, mit Prüfsumme (SHA-256) und Internet-Markierung. Sys-Conf installiert und startet nichts."),
+            h("div", { class: "panel-actions" }, dl, releaseBtn(i.releaseUrl)),
+          ),
+        );
+      }
+    }
+
     replaceChildren(
       updateBody,
-      kvRow("Automatisch", auto, h("span", { class: "dim small" }, "höchstens 1× pro 24 h, Fehler werden dabei still ignoriert")),
-      kvRow("Manuell", h("span", { class: "row-actions" }, checkBtn), updateMsg),
-      kvRow("Zuletzt", last ? formatUnix(Math.floor(last / 1000)) : h("span", { class: "dim" }, "noch nie")),
-      kvRow(
-        "Quelle",
-        h("span", { class: "row-actions" }, "GitHub-Releases (api.github.com)", badge("NUR HINWEIS")),
-        h("span", { class: "dim small" }, "Kein automatischer Download – der Klick öffnet nur die Release-Seite."),
-      ),
+      kvRow("Installiert", h("span", { class: "row-actions" }, `v${__APP_VERSION__}`, i ? h("span", { class: "dim" }, `· ${MODE_LABEL[i.mode]}`) : null)),
+      kvRow("Neueste", latest),
+      kvRow("Zuletzt geprüft", last ? fmtDateTime(new Date(last)) : h("span", { class: "dim" }, "noch nie")),
+      ...rows,
+      kvRow("Automatisch", auto, h("span", { class: "dim small" }, "höchstens 1× pro 24 h, Fehler werden dabei still ignoriert. Heruntergeladen wird nur auf Klick.")),
+      h("div", { class: "panel-actions" }, checkBtn),
     );
   }
+  onUpdateUi(renderUpdates);
+  nav.showUpdates = () => {
+    nav.show("settings");
+    updates.el.scrollIntoView({ block: "start" });
+  };
 
   // --- INFO ---------------------------------------------------------------------------
   function renderInfo(): void {
@@ -315,11 +369,10 @@ export function createSettings(): HTMLElement {
     category: "EINSTELLUNG",
     keywords: "version release neu",
     run: async () => {
-      nav.show("settings");
+      nav.showUpdates();
       status("Suche nach Updates …");
       const r = await checkForUpdates(true);
       status(r.text, r.ok ? "ok" : "error");
-      renderUpdates();
     },
   });
 

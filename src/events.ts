@@ -1,5 +1,6 @@
 // Kleiner Event-Verteiler. Sowohl echte Tauri-Events als auch die
 // Mock-Daten im Browser landen hier – der Rest der App merkt keinen Unterschied.
+import type { UpdateProgress } from "./update";
 import type {
   FinishedEvent,
   IpProfileEvent,
@@ -50,4 +51,6 @@ export const events = {
   perfProgress: new Emitter<PerfProgress>(),
   // Etappe 5: Fortschritt beim Anwenden (Einrichten)
   setupProgress: new Emitter<SetupProgress>(),
+  // Etappe 7: Fortschritt beim Herunterladen eines Updates
+  updateProgress: new Emitter<UpdateProgress>(),
 };

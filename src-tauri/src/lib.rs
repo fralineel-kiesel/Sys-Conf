@@ -38,6 +38,9 @@
 
 mod actions;
 mod adapters;
+// Etappe 7: Installationsart (Update, Deinstallieren), gemeinsamer HTTPS-Abruf, Update
+#[cfg_attr(not(windows), allow(dead_code))]
+mod appmode;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod battery;
 mod checks;
@@ -53,6 +56,8 @@ mod gpu;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod hwinfo;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod http;
 mod icmp;
 mod ipprofile;
 mod lan;
@@ -89,6 +94,8 @@ mod tables;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod temps;
 mod traffic;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod update;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod val;
@@ -336,6 +343,10 @@ pub fn run() {
             ipprofile::ip_profile_revert,
             desktop::set_compact,
             desktop::get_compact,
+            update::update_check,
+            update::update_download,
+            update::update_cancel,
+            update::update_open_folder,
             desktop::autostart_get,
             desktop::autostart_set,
             desktop::open_release_page,

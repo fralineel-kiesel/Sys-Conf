@@ -3,6 +3,7 @@
 // als Text verglichen (wie in stage6.test.ts).
 import { readFileSync } from "node:fs";
 import { COMPACT_SIZE, compactCpu, compactDrive, compactGpu, compactKindFor, compactLevel, compactPollers, hasCompactButton, REASON_ADMIN, REASON_IGPU, REASON_PAWNIO } from "../src/compactutil.ts";
+import { LATEST_API, MODE_FILE, NO_RELEASE } from "../src/update.ts";
 import { otherAccountWarning, splitPrograms, USER_SCOPE_TEXT, validProgramId } from "../src/setuputil.ts";
 
 const eq = (a: unknown, b: unknown, msg: string) => {
@@ -125,4 +126,34 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf-8");
   eq(compactDrive(snap(null, null, ok([drv(0, na("USB"))]))).reading, null, "kein Laufwerk mit Temperatur → Grund");
   eq([compactLevel(rd(50)).word, compactLevel(rd(85, "warm")).word, compactLevel(rd(95, "hot")).word], [null, "warm", "heiss"], "Wort nur bei warm/heiss");
   for (const f of [read("../src/compactutil.ts"), compactTemps, compactTs]) eq(f.includes("ß"), false, "„ss“ statt „ß“ (Kompakt)");
+}
+
+// ---- 3. Update ---------------------------------------------------------------------------------
+{
+  const rs = read("../src-tauri/src/update.rs");
+  const http = read("../src-tauri/src/http.rs");
+  eq(rs.includes(`pub const API_URL: &str = "${LATEST_API}";`), true, "Backend fragt dieselbe Adresse ab (nur eigenes Repo)");
+  eq(rs.includes(`pub const NO_RELEASE: &str = "${NO_RELEASE}";`), true, "404-Text „Noch kein Release veröffentlicht“ TS = Rust");
+  eq(/pub const API_HOSTS: &\[&str\] = &\["api\.github\.com"\];/.test(rs), true, "API nur api.github.com");
+  eq(/pub const DOWNLOAD_HOSTS: &\[&str\] = &\["github\.com", "objects\.githubusercontent\.com", "release-assets\.githubusercontent\.com"\];/.test(rs), true, "Download nur GitHub-Hosts");
+  eq(rs.includes("pub const MAX_ASSET_BYTES: u64 = 100 * 1024 * 1024;"), true, "Grenze 100 MB");
+  eq(/WINHTTP_OPTION_REDIRECT_POLICY_NEVER/.test(http), true, "Weiterleitungen prüft Sys-Conf selbst");
+  eq(/create_new\(true\)/.test(rs) && rs.includes("MoveFileExW(a.as_ptr(), b.as_ptr(), MOVEFILE_WRITE_THROUGH)"), true, "nie überschreiben (create_new, MoveFileExW ohne REPLACE)");
+  eq(rs.includes("ZoneId=3"), true, "Internet-Markierung Zone 3");
+  eq(/ShellExecute|CreateProcess|Command::new/.test(rs), false, "update.rs startet nie ein Programm");
+  // Frontend schickt nichts mit
+  const api = read("../src/api.ts");
+  eq(/invoke<UpdateDownloadResult>\("update_download"\)/.test(api), true, "update_download ohne Argumente");
+  eq(/invoke<UpdateInfo>\("update_check"\)/.test(api), true, "update_check ohne Argumente");
+  // CSP: das WebView fragt GitHub nicht mehr selbst ab
+  eq(read("../src-tauri/tauri.conf.json").includes("api.github.com"), false, "api.github.com nicht mehr in der CSP");
+  // Hinweise TS-Mock = Rust (zwei Sätze je Modus)
+  const mock = read("../src/mock-tools.ts");
+  for (const m of ["installed", "portable", "loose"] as const) {
+    const re = new RegExp(`${m}: "([^"]+)"`);
+    const t = mock.slice(mock.indexOf("const MOCK_HINT")).match(re)?.[1];
+    eq(t !== undefined && rs.includes(t), true, `Ersetzen-Hinweis ${m}: Mock = Rust`);
+    eq(MODE_FILE[m].length > 0, true, `Dateiart ${m} benannt`);
+  }
+  for (const f of [rs, http, read("../src/ui/updates.ts")]) eq(f.includes("ß"), false, "„ss“ statt „ß“ (Update)");
 }

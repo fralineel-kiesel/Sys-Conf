@@ -44,10 +44,7 @@ pub const INFO_URL: &str = "https://pawnio.eu/";
 /// Obergrenze für den Download (der Installer hat ca. 3.4 MB).
 pub const MAX_DOWNLOAD_BYTES: u64 = 20 * 1024 * 1024;
 /// Zeitlimits (ms) für Namensauflösung/Verbindung bzw. Senden/Empfangen.
-pub const CONNECT_TIMEOUT_MS: i32 = 15_000;
-pub const TRANSFER_TIMEOUT_MS: i32 = 30_000;
 /// Höchstens so viele Weiterleitungen (GitHub braucht eine).
-pub const MAX_REDIRECTS: usize = 5;
 /// Erlaubte Hosts: GitHub und die Server, auf die GitHub Release-Dateien weiterleitet.
 pub const ALLOWED_HOSTS: &[&str] = &["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
 /// Höchstens so lange auf den Installer warten.
@@ -57,55 +54,18 @@ pub const INSTALL_TIMEOUT_MS: u32 = 10 * 60 * 1000;
 // Reine Logik (getestet)
 // ---------------------------------------------------------------------------
 
-/// Eine geprüfte https-Adresse.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HttpsUrl {
-    pub host: String,
-    /// Pfad inkl. Query, beginnt mit „/“
-    pub path: String,
-}
+pub use crate::http::HttpsUrl;
 
-/// Nur `https://<erlaubter Host>[:443]/…` – kein http, keine Anmeldedaten, kein anderer Port.
+/// Adresse prüfen: nur https auf einem Host aus `ALLOWED_HOSTS` (Regeln in http.rs).
 pub fn parse_https(url: &str) -> Result<HttpsUrl, String> {
-    let url = url.trim();
-    if url.len() > 4096 || url.chars().any(|c| c.is_control() || c == ' ' || c == '\\') {
-        return Err("Ungültige Adresse.".into());
-    }
-    let rest = url
-        .get(..8)
-        .filter(|p| p.eq_ignore_ascii_case("https://"))
-        .map(|_| &url[8..])
-        .ok_or("Nur https-Adressen sind erlaubt.")?;
-    let (authority, path) = match rest.find(['/', '?', '#']) {
-        Some(i) => (&rest[..i], &rest[i..]),
-        None => (rest, "/"),
-    };
-    if authority.contains('@') {
-        return Err("Adressen mit Anmeldedaten sind nicht erlaubt.".into());
-    }
-    let host = match authority.rsplit_once(':') {
-        Some((h, "443")) => h,
-        Some(_) => return Err("Nur der Standard-Port 443 ist erlaubt.".into()),
-        None => authority,
-    }
-    .to_ascii_lowercase();
-    if !ALLOWED_HOSTS.contains(&host.as_str()) {
-        return Err(format!("Der Server „{host}“ ist nicht erlaubt."));
-    }
-    // Fragment (#…) wird nie gesendet
-    let path = path.split('#').next().unwrap_or("/");
-    let path = if path.starts_with('/') { path.to_string() } else { format!("/{path}") };
-    Ok(HttpsUrl { host, path })
+    crate::http::parse_https(url, ALLOWED_HOSTS)
 }
 
-/// Ziel einer Weiterleitung (Location-Header) prüfen. Relative Angaben („/pfad“) gelten
-/// für denselben Host; alles andere muss wieder eine erlaubte https-Adresse sein.
+/// Ziel einer Weiterleitung prüfen (wieder nur `ALLOWED_HOSTS`). Im Abruf erledigt das http.rs
+/// mit derselben Liste; hier steht es für die Tests der PawnIO-Adressen.
+#[cfg(test)]
 pub fn redirect_target(current: &HttpsUrl, location: &str) -> Result<HttpsUrl, String> {
-    let loc = location.trim();
-    if loc.starts_with('/') && !loc.starts_with("//") {
-        return parse_https(&format!("https://{}{}", current.host, loc));
-    }
-    parse_https(loc).map_err(|e| format!("Weiterleitung abgelehnt: {e}"))
+    crate::http::redirect_target(current, location, ALLOWED_HOSTS)
 }
 
 /// Ergebnis von Installation/Deinstallation.
@@ -304,7 +264,6 @@ mod imp {
     use std::os::windows::io::AsRawHandle;
     use std::path::{Path, PathBuf};
     use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, WAIT_OBJECT_0};
-    use windows_sys::Win32::Networking::WinHttp::*;
     use windows_sys::Win32::Security::Cryptography::{CertGetNameStringW, CERT_NAME_ATTR_TYPE, szOID_COMMON_NAME};
     use windows_sys::Win32::Security::WinTrust::{
         WTHelperGetProvSignerFromChain, WTHelperProvDataFromStateData, WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA, WINTRUST_FILE_INFO,
@@ -371,134 +330,24 @@ mod imp {
         })
     }
 
-    // ---- Download (WinHTTP) ---------------------------------------------------------------
-
-    /// WinHTTP-Handle, schliesst sich selbst.
-    struct HInternet(*mut c_void);
-    impl HInternet {
-        fn new(h: *mut c_void, what: &str) -> Result<HInternet, String> {
-            if h.is_null() {
-                // SAFETY: GetLastError direkt nach dem Aufruf.
-                Err(format!("{what} gescheitert (Fehler {}).", unsafe { GetLastError() }))
-            } else {
-                Ok(HInternet(h))
-            }
-        }
-    }
-    impl Drop for HInternet {
-        fn drop(&mut self) {
-            // SAFETY: Handle stammt von WinHTTP und wird genau einmal geschlossen.
-            unsafe { WinHttpCloseHandle(self.0) };
-        }
-    }
-
-    fn net_error(code: u32) -> String {
-        match code {
-            12002 => "Zeitüberschreitung beim Herunterladen.".into(),
-            12007 => "Der Server wurde nicht gefunden (keine Internetverbindung?).".into(),
-            12029 | 12030 => "Keine Verbindung zum Server.".into(),
-            12175 | 12045 | 12044 | 12057 => "Die sichere Verbindung (TLS) konnte nicht aufgebaut werden.".into(),
-            _ => format!("Herunterladen gescheitert (Fehler {code})."),
-        }
-    }
+    // ---- Download (WinHTTP, gemeinsamer Code in http.rs) -----------------------------------
 
     fn last_error() -> u32 {
         // SAFETY: liest nur den Fehlercode des Threads.
         unsafe { GetLastError() }
     }
 
-    fn header_u32(req: &HInternet, info: u32) -> Option<u32> {
-        let mut v = 0u32;
-        let mut len = 4u32;
-        // SAFETY: v hat 4 Byte; Rückgabe als Zahl (FLAG_NUMBER).
-        let ok = unsafe { WinHttpQueryHeaders(req.0, info | WINHTTP_QUERY_FLAG_NUMBER, std::ptr::null(), &mut v as *mut u32 as *mut c_void, &mut len, std::ptr::null_mut()) };
-        (ok != 0).then_some(v)
-    }
-
-    fn header_string(req: &HInternet, info: u32) -> Option<String> {
-        let mut buf = vec![0u16; 2048];
-        let mut len = (buf.len() * 2) as u32;
-        // SAFETY: Puffergrösse in Bytes; WinHTTP schreibt höchstens so viel.
-        let ok = unsafe { WinHttpQueryHeaders(req.0, info, std::ptr::null(), buf.as_mut_ptr() as *mut c_void, &mut len, std::ptr::null_mut()) };
-        (ok != 0).then(|| from_wide(&buf[..(len as usize / 2).min(buf.len())]))
-    }
-
-    /// Lädt die Datei in den Speicher (höchstens MAX_DOWNLOAD_BYTES).
+    /// Lädt die Datei in den Speicher (höchstens MAX_DOWNLOAD_BYTES, nur ALLOWED_HOSTS).
     pub fn download(url: &str, progress: &dyn Fn(u64, Option<u64>)) -> Result<Vec<u8>, String> {
-        let mut target = parse_https(url)?;
-        let agent = wide(&format!("Sys-Conf/{}", env!("CARGO_PKG_VERSION")));
-        // SAFETY: Agent-String nullterminiert; Proxy automatisch wie im System eingestellt.
-        let session = HInternet::new(
-            unsafe { WinHttpOpen(agent.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, std::ptr::null(), std::ptr::null(), 0) },
-            "WinHTTP",
-        )?;
-        // SAFETY: gültiger Session-Handle.
-        unsafe {
-            WinHttpSetTimeouts(session.0, CONNECT_TIMEOUT_MS, CONNECT_TIMEOUT_MS, TRANSFER_TIMEOUT_MS, TRANSFER_TIMEOUT_MS);
-            // Nur TLS 1.2/1.3 (1.3 fehlt auf alten Windows-10-Builds → dann nur 1.2)
-            let both = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
-            if WinHttpSetOption(session.0, WINHTTP_OPTION_SECURE_PROTOCOLS, &both as *const u32 as *const c_void, 4) == 0 {
-                let only12 = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
-                WinHttpSetOption(session.0, WINHTTP_OPTION_SECURE_PROTOCOLS, &only12 as *const u32 as *const c_void, 4);
-            }
-        }
-        for _ in 0..=MAX_REDIRECTS {
-            if CANCEL.load(Ordering::SeqCst) {
-                return Err("Abgebrochen.".into());
-            }
-            let host = wide(&target.host);
-            // SAFETY: Session gültig, Host nullterminiert.
-            let connect = HInternet::new(unsafe { WinHttpConnect(session.0, host.as_ptr(), 443, 0) }, "Verbindung")?;
-            let verb = wide("GET");
-            let path = wide(&target.path);
-            // SAFETY: Strings nullterminiert; nur https (WINHTTP_FLAG_SECURE).
-            let req = HInternet::new(
-                unsafe { WinHttpOpenRequest(connect.0, verb.as_ptr(), path.as_ptr(), std::ptr::null(), std::ptr::null(), std::ptr::null(), WINHTTP_FLAG_SECURE) },
-                "Anfrage",
-            )?;
-            let never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
-            // SAFETY: Weiterleitungen nie automatisch – jede wird unten selbst geprüft.
-            unsafe { WinHttpSetOption(req.0, WINHTTP_OPTION_REDIRECT_POLICY, &never as *const u32 as *const c_void, 4) };
-            // SAFETY: Anfrage ohne Körper.
-            if unsafe { WinHttpSendRequest(req.0, std::ptr::null(), 0, std::ptr::null(), 0, 0, 0) } == 0 || unsafe { WinHttpReceiveResponse(req.0, std::ptr::null_mut()) } == 0 {
-                return Err(net_error(last_error()));
-            }
-            let status = header_u32(&req, WINHTTP_QUERY_STATUS_CODE).unwrap_or(0);
-            if matches!(status, 301 | 302 | 303 | 307 | 308) {
-                let loc = header_string(&req, WINHTTP_QUERY_LOCATION).ok_or("Weiterleitung ohne Ziel.")?;
-                target = redirect_target(&target, &loc)?;
-                continue;
-            }
-            if status != 200 {
-                return Err(format!("Der Server antwortet mit Status {status}."));
-            }
-            let total = header_u32(&req, WINHTTP_QUERY_CONTENT_LENGTH).map(u64::from);
-            if total.is_some_and(|t| t > MAX_DOWNLOAD_BYTES) {
-                return Err("Die Datei ist grösser als erwartet – abgebrochen.".into());
-            }
-            let mut data: Vec<u8> = Vec::with_capacity(total.unwrap_or(4 << 20) as usize);
-            let mut buf = vec![0u8; 64 * 1024];
-            loop {
-                if CANCEL.load(Ordering::SeqCst) {
-                    return Err("Abgebrochen.".into());
-                }
-                let mut got = 0u32;
-                // SAFETY: Puffer mit angegebener Länge.
-                if unsafe { WinHttpReadData(req.0, buf.as_mut_ptr() as *mut c_void, buf.len() as u32, &mut got) } == 0 {
-                    return Err(net_error(last_error()));
-                }
-                if got == 0 {
-                    break;
-                }
-                data.extend_from_slice(&buf[..got as usize]);
-                if data.len() as u64 > MAX_DOWNLOAD_BYTES {
-                    return Err("Die Datei ist grösser als erwartet – abgebrochen.".into());
-                }
-                progress(data.len() as u64, total);
-            }
-            return Ok(data);
-        }
-        Err("Zu viele Weiterleitungen.".into())
+        parse_https(url)?; // früh und mit eigener Meldung ablehnen (http.rs prüft noch einmal)
+        let policy = crate::http::Policy { hosts: ALLOWED_HOSTS, max_bytes: MAX_DOWNLOAD_BYTES, cancel: &CANCEL, accept: None };
+        let mut data: Vec<u8> = Vec::with_capacity(4 << 20);
+        crate::http::get(url, &policy, &mut |chunk| {
+            data.extend_from_slice(chunk);
+            Ok(())
+        }, &mut |done, total| progress(done, total))
+        .map_err(|e| e.message)?;
+        Ok(data)
     }
 
     // ---- Prüfen ---------------------------------------------------------------------------

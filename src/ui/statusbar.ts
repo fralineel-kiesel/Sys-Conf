@@ -62,11 +62,11 @@ const updateEl = h("span", { class: "sb-update" });
 updateEl.hidden = true;
 
 /** Update-Hinweis setzen (null = ausblenden). Klick öffnet die Release-Seite. */
-export function setUpdateIndicator(u: { text: string; onclick: () => void } | null): void {
+export function setUpdateIndicator(u: { text: string; title: string; onclick: () => void } | null): void {
   updateEl.hidden = u === null;
   if (!u) return updateEl.replaceChildren();
   updateEl.replaceChildren(
-    h("button", { class: "sb-link", type: "button", title: "Release-Seite im Browser öffnen", onclick: u.onclick }, u.text),
+    h("button", { class: "sb-link", type: "button", title: u.title, onclick: u.onclick }, u.text),
     sep(),
   );
 }

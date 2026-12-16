@@ -1,16 +1,14 @@
-// Update-Hinweis: fragt die GitHub-Releases-API des eigenen Repos nach der
-// neuesten Version. Reine Logik + Abfrage, ohne DOM (getestet in scripts/update.test.ts).
+// Update von Sys-Conf: reine Logik ohne DOM (getestet in scripts/update.test.ts und stage7.test.ts).
 //
-// * Abfrage per fetch aus dem WebView – derselbe Weg wie bei der öffentlichen IP
-//   (kein HTTP-Crate im Backend). Der Host steht in der CSP (tauri.conf.json).
-// * Es wird nichts heruntergeladen oder installiert. Der Klick auf den Hinweis
-//   öffnet nur die Release-Seite – das Backend prüft die Adresse noch einmal.
-// * Owner/Repo stammen aus dem Git-Remote (github.com/fralineel-kiesel/sys-conf)
-//   und stehen gleich auch in src-tauri/src/desktop.rs (REPO_OWNER/REPO_NAME).
+// * Seit Etappe 7 fragt das BACKEND `releases/latest` ab und lädt auf Klick herunter
+//   (src-tauri/src/update.rs, WinHTTP, Regel 24). Das Frontend schickt weder Adresse noch Dateinamen.
+// * Sys-Conf installiert und startet nie etwas – die Datei landet im Download-Ordner.
+// * Owner/Repo stehen gleich auch in src-tauri/src/desktop.rs (REPO_OWNER/REPO_NAME).
 
 export const REPO_OWNER = "fralineel-kiesel";
 export const REPO_NAME = "sys-conf";
 export const RELEASES_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases`;
+/** Nur zur Doku/Tests: dieselbe Adresse fragt das Backend ab (update.rs `API_URL`). */
 export const LATEST_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
 
 export interface Version {
@@ -63,59 +61,65 @@ export function isReleaseUrl(url: string): boolean {
   return (rest === "" || rest.startsWith("/")) && !rest.includes("..") && /^[A-Za-z0-9\-._/]*$/.test(rest);
 }
 
-export type ReleaseCheck =
-  | { kind: "ok"; version: string; url: string }
-  | { kind: "error"; reason: "notfound" | "ratelimit" | "offline" | "invalid" };
+// ---------------------------------------------------------------------------
+// Etappe 7: Antworten des Backends (wie update.rs, JSON in camelCase)
+// ---------------------------------------------------------------------------
 
-/** Antwort der API auswerten (rein, getestet). */
-export function interpretRelease(status: number, body: unknown): ReleaseCheck {
-  if (status === 404) return { kind: "error", reason: "notfound" };
-  if (status === 403 || status === 429) return { kind: "error", reason: "ratelimit" };
-  if (status < 200 || status >= 300 || typeof body !== "object" || body === null) return { kind: "error", reason: "invalid" };
-  const b = body as { tag_name?: unknown; html_url?: unknown; draft?: unknown; prerelease?: unknown };
-  const tag = typeof b.tag_name === "string" ? b.tag_name : "";
-  const v = parseVersion(tag);
-  if (!v || b.draft === true) return { kind: "error", reason: "invalid" };
-  const version = `${v.major}.${v.minor}.${v.patch}${v.pre.length ? "-" + v.pre.join(".") : ""}`;
-  // Link aus der Antwort nur verwenden, wenn er zum eigenen Repo gehört – sonst selbst bauen
-  const url = typeof b.html_url === "string" && isReleaseUrl(b.html_url) ? b.html_url : `${RELEASES_URL}/latest`;
-  return { kind: "ok", version, url };
+export type InstallMode = "installed" | "portable" | "loose";
+
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  newer: boolean;
+  releaseUrl: string;
+  mode: InstallMode;
+  assetName: string | null;
+  assetSize: number | null;
+  /** Warum nicht heruntergeladen werden kann (Datei fehlt, keine Prüfsumme …) */
+  problem: string | null;
+  /** Zwei Sätze: wie man die alte Version ersetzt */
+  hint: string;
 }
 
-/** Verständliche Meldung für die manuelle Prüfung. */
-export function releaseErrorText(reason: Extract<ReleaseCheck, { kind: "error" }>["reason"]): string {
-  switch (reason) {
-    case "notfound":
-      return "Prüfung nicht möglich: Repository ist privat oder nicht erreichbar (oder es gibt noch kein Release).";
-    case "ratelimit":
-      return "Prüfung nicht möglich: GitHub-Abfragelimit erreicht – bitte später erneut versuchen.";
-    case "offline":
-      return "Prüfung nicht möglich: keine Verbindung zu GitHub (offline oder blockiert).";
-    case "invalid":
-      return "Prüfung nicht möglich: unerwartete Antwort von GitHub.";
-  }
+export interface UpdateProgress {
+  done: number;
+  total: number | null;
 }
 
-/** Neueste Version bei GitHub abfragen (max. 8 s). Wirft nie – Fehler kommen als ReleaseCheck. */
-export async function fetchLatestRelease(): Promise<ReleaseCheck> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
-  try {
-    const res = await fetch(LATEST_API, {
-      signal: ctrl.signal,
-      cache: "no-store",
-      headers: { Accept: "application/vnd.github+json" },
-    });
-    let body: unknown = null;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
-    }
-    return interpretRelease(res.status, body);
-  } catch {
-    return { kind: "error", reason: "offline" };
-  } finally {
-    clearTimeout(timer);
-  }
+export interface UpdateDownloadResult {
+  outcome: "done" | "cancelled" | "failed";
+  message: string;
+  fileName: string | null;
+  hint: string | null;
+}
+
+/** Wie läuft diese Sys-Conf? (Karte „Updates“, Sheet „Sys-Conf entfernen“) */
+export const MODE_LABEL: Record<InstallMode, string> = {
+  installed: "installiert",
+  portable: "portabel (mit Ordner Sys-Conf-Daten)",
+  loose: "einzelne sys-conf.exe",
+};
+
+/** Welche Datei aus dem Release passt? (gleiche Regel wie update::asset_matches) */
+export const MODE_FILE: Record<InstallMode, string> = {
+  installed: "Installer (…-setup.exe)",
+  portable: "portables ZIP (…_portable.zip)",
+  loose: "sys-conf.exe",
+};
+
+/** Meldung aus dem Backend, wenn noch kein Release existiert (Test vergleicht mit update.rs). */
+export const NO_RELEASE = "Noch kein Release veröffentlicht (Entwürfe und Vorabversionen zählen nicht).";
+
+/** Ergebnis der Prüfung als ein Satz für Karte und Statusleiste. */
+export function updateSummary(i: UpdateInfo): { kind: "ok" | "new" | "warn"; text: string } {
+  if (!i.newer) return { kind: "ok", text: `Sys-Conf ist aktuell (v${i.current}, neueste: v${i.latest}).` };
+  if (i.problem) return { kind: "warn", text: `Neue Version v${i.latest} – ${i.problem}` };
+  return { kind: "new", text: `Neue Version v${i.latest} verfügbar.` };
+}
+
+/** Fortschritt „12.3 von 15.1 MB“ bzw. „12.3 MB“ (ohne Gesamtgrösse). */
+export function progressText(p: UpdateProgress): { text: string; fraction: number | null } {
+  const mb = (b: number) => (b / 1024 / 1024).toFixed(1);
+  if (p.total && p.total > 0) return { text: `${mb(p.done)} von ${mb(p.total)} MB`, fraction: Math.min(1, p.done / p.total) };
+  return { text: `${mb(p.done)} MB`, fraction: null };
 }

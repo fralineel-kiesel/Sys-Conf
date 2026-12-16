@@ -2452,6 +2452,14 @@ body.compact-sim.compact-sim-temps #app {
   height: calc(26rem / 12);
 }
 
+/* ---- Einstellungen: Update-Download (Etappe 7) ---------------------------------- */
+.update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
 /* ---- Galerie (?gallery=1 im Mock-Modus) ---------------------------------------- */
 
 .gallery-row {

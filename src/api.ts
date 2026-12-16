@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { events } from "./events";
 import * as mock from "./mock";
-import { fetchLatestRelease, type ReleaseCheck } from "./update";
+import type { UpdateDownloadResult, UpdateInfo, UpdateProgress } from "./update";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
 import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type { CheckRun, CoolingAvailability, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
@@ -74,6 +74,7 @@ export async function initBackend(): Promise<void> {
     listen<PawnioProgress>("pawnio-progress", (e) => events.pawnioProgress.emit(e.payload)),
     listen<PerfProgress>("perf-progress", (e) => events.perfProgress.emit(e.payload)),
     listen<SetupProgress>("setup-progress", (e) => events.setupProgress.emit(e.payload)),
+    listen<UpdateProgress>("update-progress", (e) => events.updateProgress.emit(e.payload)),
   ]);
 }
 
@@ -247,8 +248,12 @@ export const backend = {
   openReleasePage: (url: string): Promise<void> =>
     isTauri ? invoke<void>("open_release_page", { url }) : mock.openReleasePage(url),
 
-  /** Neueste Version bei GitHub (api.github.com, per fetch aus dem WebView – wie ipify) */
-  latestRelease: (): Promise<ReleaseCheck> => (isTauri ? fetchLatestRelease() : mock.latestRelease()),
+  /** Etappe 7: neueste Version – fragt das Backend ab (update.rs), nicht mehr das WebView */
+  updateCheck: (): Promise<UpdateInfo> => (isTauri ? invoke<UpdateInfo>("update_check") : mock.updateCheck()),
+  /** Neueste Version in den Download-Ordner laden. Keine Argumente: Adresse/Name bestimmt das Backend. */
+  updateDownload: (): Promise<UpdateDownloadResult> => (isTauri ? invoke<UpdateDownloadResult>("update_download") : mock.updateDownload()),
+  updateCancel: (): Promise<void> => (isTauri ? invoke<void>("update_cancel") : mock.updateCancel()),
+  updateOpenFolder: (): Promise<void> => (isTauri ? invoke<void>("update_open_folder") : mock.updateOpenFolder()),
 
   // ---- Etappe 1: Modul Infos (nur lesen; das Backend liest erst, wenn ein Reiter es braucht) ----
   infoSystem: (): Promise<SystemInfo> => (isTauri ? invoke<SystemInfo>("info_system") : mock.infoSystem()),
