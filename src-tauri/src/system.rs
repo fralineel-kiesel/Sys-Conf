@@ -28,7 +28,7 @@ pub fn is_admin() -> bool {
 pub struct Accounts {
     /// Konto des Prozesses, z. B. „PC01\admin“ (leer = unbekannt)
     pub user: String,
-    /// angemeldetes Konto der Sitzung, z. B. „PC01\lino“ (None = nicht lesbar)
+    /// angemeldetes Konto der Sitzung, z. B. „PC01\muster“ (None = nicht lesbar)
     pub session_user: Option<String>,
 }
 
@@ -202,11 +202,11 @@ mod tests {
     #[test]
     fn konten_vergleichen() {
         let a = |u: &str, s: Option<&str>| Accounts { user: u.into(), session_user: s.map(Into::into) };
-        assert_eq!(a("PC\\admin", Some("PC\\lino")).other(), Some(true));
-        assert_eq!(a("PC\\Lino", Some("pc\\lino")).other(), Some(false));
-        assert_eq!(a("PC\\lino", None).other(), None);
-        assert_eq!(a("", Some("PC\\lino")).other(), None);
-        assert_eq!(a("PC\\lino", Some("")).other(), None);
+        assert_eq!(a("PC\\admin", Some("PC\\muster")).other(), Some(true));
+        assert_eq!(a("PC\\Muster", Some("pc\\muster")).other(), Some(false));
+        assert_eq!(a("PC\\muster", None).other(), None);
+        assert_eq!(a("", Some("PC\\muster")).other(), None);
+        assert_eq!(a("PC\\muster", Some("")).other(), None);
     }
 
     #[test]

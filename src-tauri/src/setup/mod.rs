@@ -937,12 +937,12 @@ mod tests {
     fn hinweis_anderes_konto_nur_bei_pro_benutzer() {
         let installed = vec![];
         let w = wg(true);
-        let other = crate::system::Accounts { user: "PC\\admin".into(), session_user: Some("PC\\lino".into()) };
-        let same = crate::system::Accounts { user: "PC\\lino".into(), session_user: Some("PC\\lino".into()) };
+        let other = crate::system::Accounts { user: "PC\\admin".into(), session_user: Some("PC\\muster".into()) };
+        let same = crate::system::Accounts { user: "PC\\muster".into(), session_user: Some("PC\\muster".into()) };
         let progs = &[("MullvadVPN.MullvadBrowser", false), ("Google.Chrome", false)];
         let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &other };
         let steps = plan_setup(&[], &req(&[], progs, false), &input).unwrap();
-        assert!(steps[0].notes.iter().any(|n| n.contains("PC\\admin") && n.contains("PC\\lino")), "{:?}", steps[0].notes);
+        assert!(steps[0].notes.iter().any(|n| n.contains("PC\\admin") && n.contains("PC\\muster")), "{:?}", steps[0].notes);
         assert!(!steps[1].notes.iter().any(|n| n.contains("Konto")), "Chrome installiert für alle Konten");
         let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &same };
         let steps = plan_setup(&[], &req(&[], progs, false), &input).unwrap();

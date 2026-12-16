@@ -66,8 +66,8 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf-8");
   // Gruppe Browser oben, anderes Konto
   const split = splitPrograms([{ id: "a", group: "other" }, { id: "b", group: "browser" }, { id: "c" }]);
   eq([split.browsers.map((x) => x.id), split.others.map((x) => x.id)], [["b"], ["a", "c"]], "Browser getrennt, Rest bleibt in der Reihenfolge");
-  const w = otherAccountWarning("PC\\admin", "PC\\lino");
-  eq(w.includes("PC\\admin") && w.includes("PC\\lino"), true, "Warnung nennt beide Konten");
+  const w = otherAccountWarning("PC\\admin", "PC\\muster");
+  eq(w.includes("PC\\admin") && w.includes("PC\\muster"), true, "Warnung nennt beide Konten");
 
   // Jede neue ID ist in docs/einrichten-quellen.md belegt
   const docs = read("../docs/einrichten-quellen.md");
@@ -192,8 +192,8 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf-8");
   eq(lines.some((l) => l.includes("beim Beenden")), true, "WebView2 erst beim Beenden – im Sheet gesagt");
   eq(lines[lines.length - 1].includes("Windows-Deinstaller"), true, "Deinstaller zuletzt");
   eq(removeLines(inst, false).some((l) => l.startsWith("PawnIO")), false, "Häkchen aus → PawnIO nicht in der Liste");
-  const stays = staysLines(inst, true, "PC\\lino");
-  eq(stays.some((l) => l.includes("Berichte")) && stays.some((l) => l.includes("Sicherungskopie")) && stays.some((l) => l.includes("PC\\lino")), true, "„Bleibt“: Berichte, Sicherung, andere Konten");
+  const stays = staysLines(inst, true, "PC\\muster");
+  eq(stays.some((l) => l.includes("Berichte")) && stays.some((l) => l.includes("Sicherungskopie")) && stays.some((l) => l.includes("PC\\muster")), true, "„Bleibt“: Berichte, Sicherung, andere Konten");
   eq(pawnioHint({ ...base, pawnio: { defaultOn: false, bySysconf: false } }, "X")?.includes("schon vor Sys-Conf da. X"), true, "fremdes PawnIO: Hinweis auf andere Programme");
   eq(accountHint({ plan: base, account: "PC\\admin", otherAccount: true, backupFiles: 0 })?.includes("PC\\admin"), true, "anderes Konto wird genannt");
   eq(accountHint({ plan: base, account: "PC\\a", otherAccount: null, backupFiles: 0 }), null, "unbekannt → kein Hinweis");

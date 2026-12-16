@@ -112,7 +112,7 @@ export async function infoSystem(): Promise<SystemInfo> {
     },
     user: {
       computerName: "DESKTOP-MOCK42",
-      userName: ok(scenario === "desktop" ? "FIRMA\\l.brunner" : "DESKTOP-MOCK42\\Lino"),
+      userName: ok(scenario === "desktop" ? "FIRMA\\m.muster" : "DESKTOP-MOCK42\\Muster"),
       adminMember: ok(scenario !== "desktop"),
       elevated: isAdmin,
       // Firmen-Notebook: Entra ID; Desktop: Hybrid (Domäne + Entra ID); sonst Arbeitsgruppe
@@ -309,7 +309,7 @@ export async function infoStorage(): Promise<StorageInfo> {
       ];
     switch (scenario) {
       case "desktop":
-        return [vol("C:", "Windows", "NTFS", 237, 21, true), vol("D:", "Daten", "NTFS", 931, 47), netDrive("H:", "\\\\fs01\\home$\\l.brunner"), netDrive("S:", "\\\\fs01\\shared")];
+        return [vol("C:", "Windows", "NTFS", 237, 21, true), vol("D:", "Daten", "NTFS", 931, 47), netDrive("H:", "\\\\fs01\\home$\\m.muster"), netDrive("S:", "\\\\fs01\\shared")];
       case "minipc":
         return [vol("C:", "", "NTFS", 476, 401, true), { ...vol("E:", "USB-STICK", "FAT32", 28.8, 3.1), kind: "removable" as const }];
       case "oem":
@@ -414,7 +414,7 @@ export async function reportSave(format: "html" | "txt", fileName: string, conte
   a.download = fileName;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  const dir = params.get("portable") === "1" ? "E:\\Tools\\Sys-Conf-Daten\\Berichte" : "C:\\Users\\Lino\\Documents";
+  const dir = params.get("portable") === "1" ? "E:\\Tools\\Sys-Conf-Daten\\Berichte" : "C:\\Users\\muster\\Documents";
   lastReport = `${dir}\\${fileName}`;
   return { path: lastReport };
 }

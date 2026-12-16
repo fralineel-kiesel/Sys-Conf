@@ -246,7 +246,7 @@ mod tests {
         // ungültiger Besitzer fällt weg, Rest bleibt
         let f = add(LogFile::default(), vec![e(A, 1)]);
         let mut j = serde_json::to_value(&f).unwrap();
-        j["entries"].as_array_mut().unwrap().push(serde_json::json!({"at":2,"owner":"Lino","kind":"appEntfernen","label":"x","id":"x","result":"done","reason":""}));
+        j["entries"].as_array_mut().unwrap().push(serde_json::json!({"at":2,"owner":"Muster","kind":"appEntfernen","label":"x","id":"x","result":"done","reason":""}));
         match parse(&j.to_string()) {
             Loaded::Ok(f) => assert_eq!(f.entries.len(), 1),
             other => panic!("{other:?}"),
@@ -265,8 +265,8 @@ mod tests {
 
     #[test]
     fn keine_pfade_und_befehle() {
-        let s = sanitize(r#"winget.exe failed: C:\Users\lino\AppData\Local\Temp\x.log --override "/S" %TEMP%\y https://x.example/a"#, 300);
-        assert!(!s.contains("Users") && !s.contains("lino") && !s.contains("--override") && !s.contains("%TEMP%") && !s.contains("https"), "{s}");
+        let s = sanitize(r#"winget.exe failed: C:\Users\muster\AppData\Local\Temp\x.log --override "/S" %TEMP%\y https://x.example/a"#, 300);
+        assert!(!s.contains("Users") && !s.contains("muster") && !s.contains("--override") && !s.contains("%TEMP%") && !s.contains("https"), "{s}");
         assert!(s.contains("[Pfad]"));
         assert_eq!(sanitize("Installiert.", 300), "Installiert.");
         assert_eq!(sanitize("a\u{7}b", 300), "ab");

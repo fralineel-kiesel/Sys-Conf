@@ -146,7 +146,7 @@ const e = (name: string, enabled: boolean | null, extra: Partial<StartupEntry> =
 });
 eq(startupSummary([e("a", true), e("b", false), e("c", true)]), "2 eingeschaltet · 1 ausgeschaltet", "Zusammenfassung");
 eq(startupSummary([e("a", null)]), "0 eingeschaltet · 0 ausgeschaltet · 1 unklar", "unklar mitgezählt");
-const long = "C:\\Users\\lino\\AppData\\Local\\Programs\\Vendor\\Product\\Version 12\\bin\\helper.exe";
+const long = "C:\\Users\\muster\\AppData\\Local\\Programs\\Vendor\\Product\\Version 12\\bin\\helper.exe";
 eq(shortPath(long, 40).length, 40, "Pfad gekürzt");
 eq(shortPath(long, 40).endsWith("helper.exe"), true, "Dateiname bleibt sichtbar");
 eq(shortPath("C:\\a.exe"), "C:\\a.exe", "kurz bleibt");
