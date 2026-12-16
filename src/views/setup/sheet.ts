@@ -12,7 +12,13 @@ import { h, replaceChildren, type Child } from "../../ui/dom";
 import { status } from "../../ui/statusbar";
 import { adminBadge, badge, checkbox, needsAdmin, noticeBox, progress, radio, tbutton } from "../../ui/widgets";
 import { openPlanSheet, openShell } from "../power/sheet";
-import { groupHead, resultList } from "./parts";
+import { groupHead, resultList, type LinkOpener } from "./parts";
+
+/** Herstellerseite bei gescheiterten Browsern (Etappe 7) */
+export interface VendorLinks {
+  linkFor: (programId: string) => string | null;
+  opener: LinkOpener;
+}
 
 const KINDS: StepKind[] = ["einstellung", "appEntfernen", "programmInstallieren"];
 
@@ -55,14 +61,14 @@ export function setupPreview(plan: SetupPlan): HTMLElement {
 }
 
 /** Ergebnis-Inhalt (auch für die Galerie). */
-export function setupResultView(r: SetupResult): HTMLElement {
+export function setupResultView(r: SetupResult, vendor?: VendorLinks): HTMLElement {
   const parts: Child[] = [h("div", { class: "perf-result-sum" }, resultSummary(r))];
   if (r.snapshotError) parts.push(noticeBox({ title: "Einstellungen nicht geändert", text: `Die Sicherung liess sich nicht anlegen – darum hat Sys-Conf keine Einstellung geändert. (${r.snapshotError})` }));
   if (r.cancelled) parts.push(h("p", { class: "warn-text" }, "Angehalten – bereits Erledigtes bleibt. Einstellungen gehen über „Rückgängig“ zurück, Apps und Programme nicht."));
   for (const k of KINDS) {
     const rows = r.rows.filter((x) => x.kind === k && !(k === "einstellung" && x.result === "alreadyDone"));
     if (!rows.length) continue;
-    parts.push(h("div", { class: "report-label" }, KIND_LABEL[k] === "Einstellung" ? "Einstellungen" : KIND_LABEL[k] === "App entfernen" ? "Apps entfernen" : "Programme installieren"), resultList(rows));
+    parts.push(h("div", { class: "report-label" }, KIND_LABEL[k] === "Einstellung" ? "Einstellungen" : KIND_LABEL[k] === "App entfernen" ? "Apps entfernen" : "Programme installieren"), resultList(rows, vendor));
   }
   if (r.rows.some((x) => x.needsAdmin && x.result !== "done")) parts.push(h("div", { class: "small" }, "Einiges geht nur mit Adminrechten: ", needsAdmin()));
   if (r.reboot) parts.push(h("p", { class: "warn-text" }, "Mindestens ein Programm braucht einen Neustart zum Abschluss. Sys-Conf startet nie selbst neu."));
@@ -82,7 +88,7 @@ function progressLine(group: number, done: number, total: number, label: string)
  * Sheet öffnen. Nichts passiert, bis man im Sheet [Anwenden] klickt.
  * `onDone(applied)` läuft beim Schliessen (die Seite liest dann neu).
  */
-export function openSetupSheet(base: SetupRequest, onDone: (applied: boolean) => void, onRunning: (on: boolean) => void): void {
+export function openSetupSheet(base: SetupRequest, onDone: (applied: boolean) => void, onRunning: (on: boolean) => void, vendor?: VendorLinks): void {
   let applied = false;
   let undoSnapshot = "";
   const shell = openShell("window", "Einrichten anwenden", () => {
@@ -204,7 +210,7 @@ export function openSetupSheet(base: SetupRequest, onDone: (applied: boolean) =>
         })
       : null;
     const done = tbutton("Fertig", { primary: true, onclick: () => shell.close() });
-    replaceChildren(main, h("div", { class: "perf-result-head" }, h("div", { class: "sheet-title" }, "Ergebnis"), undo), setupResultView(result), h("div", { class: "dialog-actions" }, done));
+    replaceChildren(main, h("div", { class: "perf-result-head" }, h("div", { class: "sheet-title" }, "Ergebnis"), undo), setupResultView(result, vendor), h("div", { class: "dialog-actions" }, done));
     done.focus();
   };
 

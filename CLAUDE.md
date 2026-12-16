@@ -22,6 +22,7 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 | Einrichten | Apps entfernen, Einstellungen & Datenschutz, Programme über winget, Windows Update anstossen, Presets | **5 (fertig)** |
 | (alle) | Design und Layout: gemeinsames Seitenraster, Übersicht neu angeordnet, Einrichten aufgeräumt, Laufwerke-Fix, weitere Programme, „Von Hand installieren“ | **6 (fertig, v0.7.0)** |
 | Netz | Fehlerbehebung: verschachtelte `.view` machten 16 von 17 Netz-Ansichten 0 px breit → `.view-group`, Test, Screenshots aller Reiter | **6.5 (fertig, v0.7.1)** |
+| (alle) | Finale: Browser-Gruppe in Einrichten, Temps im Kompaktmodus, Update-Download, Sys-Conf entfernen, drei Reparaturen in Checks, Release-Vorbereitung (README, Workflow, Notices) | **7 (fertig, v0.9.0)** |
 
 - **Pro Etappe nur das Modul der Etappe bauen** – keine Funktionen späterer Etappen vorziehen.
 - Module stehen in `src/modules.ts` (Reihenfolge = Seitenleiste = Strg+1…7, `stage`, Ein-Satz-Beschreibung).
@@ -36,8 +37,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
 - Rust-Crates bewusst minimal: `tauri` (Feature `tray-icon`), `serde`, `serde_json`, `windows-sys` (nur Windows).
   SHA-256 ist selbst geschrieben (`sha256.rs`, NIST-Testvektoren); der PawnIO-Download läuft über WinHTTP (windows-sys).
   Kein Dialog-Plugin: der Speichern-Dialog (Bericht) ist `GetSaveFileNameW` über windows-sys.
-  **Kein HTTP-/TLS-Crate:** HTTPS-Abfragen (öffentliche IP, Update-Check) macht das WebView per `fetch`;
-  einzige Ausnahme ist der PawnIO-Installer (WinHTTP im Backend, siehe unten).
+  **Kein HTTP-/TLS-Crate:** Die öffentliche IP fragt das WebView per `fetch` ab (CSP `connect-src` nur ipify).
+  Im Backend über WinHTTP (windows-sys, `http.rs`: nur https, Host-Allowlist, Weiterleitungen selbst geprüft, Grössengrenze):
+  der PawnIO-Installer und – seit Etappe 7 – Update-Check und Update-Download (`update.rs`, Regel 24).
   Kein Opener-/Autostart-Plugin: Browser/Explorer öffnen (ShellExecuteW) und Registry (`winreg.rs`) über windows-sys.
   **Etappe 5:** zusätzlich `windows` 0.62 (nur Windows; Features `ApplicationModel`, `Foundation`, `Foundation_Collections`,
   `Management_Deployment`, `Win32_System_Com`, `Win32_System_UpdateAgent`, `Win32_System_Variant`) und `windows-core` 0.62
@@ -45,6 +47,9 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   bequem geht. Dieselbe Version bringen Tauri/WebView2 schon mit.
   **Etappe 6:** beim selben Crate zusätzlich die Features `Win32_UI_Shell` und `Win32_System_Ole` – für das Öffnen
   von Webseiten ohne Adminrechte über die Desktop-Shell (`links.rs`, Regel 21). Keine neue Abhängigkeit.
+  **Etappe 7:** beim Crate `windows` zusätzlich `Win32_NetworkManagement_WindowsFirewall` (COM `INetFwPolicy2` für die
+  Reparatur „Firewall einschalten“, Regel 22), bei `windows-sys` zusätzlich `Win32_System_RemoteDesktop`
+  (`WTSQuerySessionInformationW`: angemeldetes Konto der Sitzung). Keine neue Abhängigkeit.
   Neue Abhängigkeiten nur mit gutem Grund und Begründung im PR.
 - Ziel: **kleine .exe, wenig RAM, Start < 1 s**, keine unnötigen Abhängigkeiten, keine Web-Fonts (offline!).
 
@@ -74,6 +79,10 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
     **Etappe 6** (`stage6.test.ts`: Statusmeldungen beim Modulwechsel, Zeitlimit der Laufwerks-Gesundheit, Kartenanordnung
     mit/ohne Akku in 3 und 4 Spalten, Zeilen der Karte „Letzte Checks“, Temperaturbalken, SMART-Status, neue Programm-IDs,
     Link-Liste TS ↔ Rust ohne Adressen im Frontend, „Von Hand“ nie im Preset),
+    **Etappe 7** (`stage7.test.ts`: Browser-IDs + Herstellerseiten TS ↔ Rust, Firefox-Alias in Presets, Text für 0x8A150011,
+    Kompaktansicht (Ansicht je Modul, kein Polling versteckt/minimiert, Grössen TS ↔ Rust, Temperaturzeilen), Update-Texte
+    je Modus, Sys-Conf entfernen (Knopf-Texte, Zeilen, „bleibt“), Reparaturen (Befund ↔ Reparatur TS ↔ Rust, Temp-Regel,
+    Firewall-Texte, DISM/SFC-Befehle gleich wie Rust, Ausgabe-Puffer), „ss“ statt „ß“),
     **Layout** (`layout.test.ts`: keine Datei in einem Unterordner von `src/views/` vergibt die Klasse `view`,
     Netz-Bereiche sind `view-group`, `.view-group` ohne Auto-Ränder/Containment).
     Kein `constructor(private x)` in Modulen, die Node lädt (Strip-Modus). Importe zwischen solchen Modulen mit `.ts`-Endung.
@@ -122,8 +131,14 @@ Lino testet auf echtem Windows, macht Reviews und merged die PRs.
   `?updates=none|some|many|error|long` (Standard some) · `?preset=ok|bad|new|big` (was „Importieren …“ liefert).
   Etappe 6: `?serial=long` (zwei Laufwerke, Seriennummer ~40 Zeichen, langes Modell) · `?admin=1&links=fail`
   (Von Hand installieren: Öffnen über den Explorer scheitert → Adresse mit „Kopieren“).
+  Etappe 7: `?update=new|download|badhash|nodigest|private|offline|ratelimit` (download = langsam, badhash = Prüfsumme falsch,
+  nodigest = GitHub ohne Prüfsumme) · `?mode=installed|loose` (Installationsart; `?portable=1` = portabel) ·
+  `?uninstall=installed|loose|portable|portable-ro|other|fail` (Sys-Conf entfernen; other = lose exe neben installiertem
+  Sys-Conf, fail = PawnIO-Deinstallation abgebrochen → nichts entfernt; mit `?pawnio=missing|foreign`) ·
+  `?repair=temp-empty|fw-policy|fw-third|fw-fail|dism-fail|slow` (Reparaturen; Firewall-Befund mit `?checks=bad`) ·
+  `?account=other` (Sys-Conf läuft unter einem anderen Konto als dem angemeldeten).
   WLAN-Mock: Passwort mit „falsch“ = falsches Passwort, Netz „Hotspot-Handy“ = Zeitüberschreitung.
-  Kompaktmodus im Browser = Kasten 380×260 (`body.compact-sim`).
+  Kompaktmodus im Browser = Kasten 380×260 bzw. Temps 380×280 (`body.compact-sim`, `compact-sim-temps`).
 - Prüfen der Oberfläche: Screenshots im Mock-Modus mit Playwright (vorinstalliert, nur temporär, keine Projekt-Abhängigkeit),
   in **1100×680, 1366×728 und 1646×981** (Mindestfenster 900×600) – siehe „Design-Regeln“.
 
@@ -139,6 +154,11 @@ src-tauri/src/
   config.rs    config.json (Ordner aus paths.rs), atomar, .bak bei Defekt
   winreg.rs    Registry-Helfer (nur Windows): read_string, read_dword, set_string, delete_value
   links.rs     feste Liste der Webseiten/Store-Seiten (Regel 21), Öffnen nie mit Adminrechten (erhöht: über den Explorer)
+  -- Etappe 7 --
+  http.rs      WinHTTP-GET: nur https, Host-Allowlist, Weiterleitungen selbst prüfen, Grössengrenze, Abbrechen (rein: URL-Prüfung)
+  appmode.rs   Installationsart installiert / portabel / lose exe (`decide` rein, getestet), Ort von uninstall.exe
+  update.rs    Update-Check + -Download (Regel 24): Datei je Modus, digest → SHA-256, `.part`, nie überschreiben, ZoneId=3
+  uninstall.rs Sys-Conf entfernen (Regel 23): Plan je Modus (rein), feste Orte, Links nie folgen, WebView2-Ordner beim Beenden
   -- Modul Netz (aus Net-Conf, inhaltlich unverändert) --
   adapters.rs runner.rs actions.rs dns.rs porttest.rs tables.rs wifi.rs wifiprofile.rs traffic.rs
   connections.rs icmp.rs monitor.rs lan.rs wol.rs ipprofile.rs
@@ -172,6 +192,7 @@ src-tauri/src/
   checks/open.rs      feste Liste der Öffnen-Ziele (ms-settings:, windowsdefender:, System32-Programme)
   checks/store.rs     letztes Ergebnis pro Gerät (Hash der MachineGuid) in config.json, strenge Prüfung
   checks/fmt.rs       de-CH-Zahlen/Daten für Backend-Texte
+  checks/repair.rs    die drei Reparaturen (Regel 22): Temp-Regel/Orte, Firewall-Plan (nie aus), DISM/SFC feste Argumente
   -- Modul Leistung (Etappe 4, SCHREIBT – nur über die Whitelist) --
   perf/mod.rs         Typen (PerfValue inkl. Unset), Def/Store (Whitelist-Eintrag), build_state, read_all, Befehle
   perf/power.rs       Whitelist Energie: Plan, Energiemodus (dynamisch, Win 11), Zeitlimits, Schnellstart; GUIDs, TIMEOUTS
@@ -232,6 +253,10 @@ src/
   setupstore.ts (Zustand + Vormerkung) · views/setup.ts (Modul Einrichten) + views/setup/parts.ts (App-/Programm-Zeile,
   Ergebnis) + views/setup/sheet.ts (drei Gruppen, Häkchen, Ablauf) + views/setup/updates.ts + views/setup/presets.ts
   (Preset-Leiste, Speichern, Protokoll) + views/setup/gallery.ts · mock-setup.ts
+  Etappe 7: compactutil.ts (rein + getestet: Ansicht je Modul, wer misst, Grössen, Temperaturzeilen) + views/compact/temps.ts ·
+  update.ts + ui/updates.ts (Karte UPDATES in den Einstellungen) · uninstallutil.ts (rein) + views/uninstall.ts (Karte
+  „SYS-CONF ENTFERNEN“, Sheet) + mock-uninstall.ts · repairutil.ts (rein) + views/checks/repair.ts (Sheets, Karte
+  „Reparaturen“) + mock-repair.ts
 docs/design/uebersicht-mockup.html   freigegebene Design-Vorlage (massgebend)
 docs/design/screenshots/<version>/   Screenshots der Mock-Oberfläche (v0.6.0 vorher, v0.7.0 nachher)
 assets/logo.svg                      Logo-Quelle (Platzhalter), Icons daraus erzeugen
@@ -308,8 +333,9 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
 - **Snapshot und Rückgängig:** vorher sichern, nachher bestätigen lassen, sonst automatisch zurück (Vorbild: IP-Profile).
 - **Admin-Kennzeichnung:** Funktionen mit Adminrechten tragen das Admin-Badge; ohne Rechte gedimmt + Neustart-Angebot.
 - **Nie ungefragt etwas herunterladen oder installieren.** Externe Dienste nur auf Klick (ipify).
-  Einzige Ausnahme: Update-Check (`api.github.com`, nur `releases/latest` des eigenen Repos, max. 1×/24 h, abschaltbar).
-  Neue externe Hosts müssen in die CSP (`connect-src` in `tauri.conf.json`).
+  Einzige Ausnahme: Update-Check beim Start (`api.github.com`, nur `releases/latest` des eigenen Repos, max. 1×/24 h,
+  abschaltbar; im Backend, `update.rs`). Neue Hosts für das WebView müssen in die CSP (`connect-src` in `tauri.conf.json`),
+  Hosts für das Backend in die Allowlist des jeweiligen Moduls (`update.rs`, `pawnio.rs`).
 - **BitLocker-Wiederherstellungsschlüssel werden nie gelesen oder angezeigt** (auch nicht teilweise, auch nicht im Bericht).
   Gelesen wird nur der Schutzstatus des Systemlaufwerks.
 - **Heruntergeladene Dateien vor dem Ausführen per Signatur prüfen** (Authenticode/WinVerifyTrust, erwarteter Herausgeber) –
@@ -373,8 +399,9 @@ Neue Module bekommen eigene Ordner unter `views/<modul>/` und – falls Backend 
   Signatur prüfen. Neue Module: unverändert aus dem offiziellen Release, Prüfsumme in Test + README.
 
 ## Modul Checks und Kühlungs-Check (Etappe 3)
-- **Checks sind rein lesend.** Nichts reparieren, keine Einstellung ändern, nichts installieren, kein Netzwerkzugriff,
-  Netzlaufwerke nie anfassen. Kein chkdsk/sfc/DISM, kein RAM-Test, kein Benchmark, keine GPU-Last, keine geplanten Checks.
+- **Die Prüfung ist rein lesend.** Nichts reparieren, keine Einstellung ändern, nichts installieren, kein Netzwerkzugriff,
+  Netzlaufwerke nie anfassen. Kein chkdsk, kein RAM-Test, kein Benchmark, keine GPU-Last, keine geplanten Checks.
+  Ändern dürfen nur die drei Reparaturen aus Etappe 7 (Regel 22), jede auf eigenen Klick mit Bestätigung.
 - **Nur auf Klick** („Prüfung starten“, F5 im Modul, Palette) – nie automatisch, nie beim Start, nie im Hintergrund.
   Ein gestarteter Lauf darf zu Ende laufen, wenn man das Modul wechselt (max. ~30 s); „Abbrechen“ startet keine weiteren Jobs.
 - **Jede Prüfung ist ein Job** in `checks::JOBS` (eigener Thread, eigenes Zeitlimit). Fehler, Panik oder Zeitüberschreitung →
@@ -456,7 +483,7 @@ Etappe 4 gelten weiter (wörtlich), dazu:
 16. Presets sind Daten. Kein Befehl, kein Pfad, keine URL, keine freie Zeichenkette erreicht je `CreateProcess`, die Registry oder das Dateisystem ausser über eine Whitelist-ID oder die ID-Regel für winget. Unbekanntes wird übersprungen.
 17. Nicht rückgängig zu machende Schritte (Apps entfernen, Programme installieren) sind im Sheet gekennzeichnet und bestätigungspflichtig (Häkchen je Gruppe).
 18. Kein Eingriff in Richtlinien, Sicherheitsfunktionen und Windows Update: nichts unter `HKLM\SOFTWARE\Policies`, nichts an Defender, Firewall, UAC, SmartScreen, Windows-Update-Einstellungen.
-19. Kein eigener Netzwerkcode. Sys-Conf macht selbst keine HTTP-Anfragen. Netzwerk nur über winget und die Windows Update Agent API, beides nur auf Klick.
+19. Netzwerkzugriff durch Sys-Conf nur an bereits dokumentierten Stellen – Modul Netz, öffentliche IP, PawnIO, Update (Regel 24) – und nie ohne Anlass durch den Benutzer. Der bestehende Update-Check beim Start (abschaltbar) bleibt. Im Modul Einrichten geht Netzwerk nur über winget und die Windows Update Agent API, beides nur auf Klick. *(Angepasst in Etappe 7.)*
 20. Kein erzwungener Neustart und keine Abmeldung, auch nicht nach `0x8A150109`. Das Ergebnis sagt „Neustart nötig“.
 
 **Erweiterung von Regel 3 (erlaubte Orte), genau diese Orte:** `PackageManager` (nur Entfernen aus der Liste), `winget.exe`
@@ -507,6 +534,34 @@ dokumentierte API, die ohne weitere Abhängigkeiten auskommt (die winget-COM-API
 - Nicht Teil von Sys-Conf: Büro-Sperren (Spiele/Social Media/Spotify blockieren, Browser privat, Standardbenutzer), Richtlinien,
   Windows-Features, Standard-Apps, Tastaturlayout/Region, Hersteller-Software, OneDrive/Edge/Defender entfernen.
 
+## Etappe 7: Reparaturen, Deinstallieren, Update
+
+Alle Regeln 1–21 gelten weiter. Dazu (verbindlich):
+
+22. **Reparaturen:** Checks ändert etwas nur über genau drei Reparaturen (`checks/repair.rs`) – nur auf Klick, mit Sheet und
+    Bestätigung, danach Ergebnis, Befund neu prüfen (`checkstore.recheck`) und Eintrag im Protokoll (`setup-log.json`, Art
+    `reparatur`). Einzige Ausnahmen:
+    - zu **Regel 3** (Dateien löschen): nur Dateien älter als 7 Tage in festen Temp-Orten (`temp_roots`: Temp des Kontos,
+      `%SystemRoot%\Temp` nur mit Adminrechten), Links/Verbindungspunkte nie folgen und nie löschen; Papierkorb nur mit eigenem
+      Häkchen (Standard aus), über `SHEmptyRecycleBinW`;
+    - zu **Regel 7** (externe Programme): nur `%SystemRoot%\System32\Dism.exe /Online /Cleanup-Image /RestoreHealth` und danach
+      `sfc.exe /scannow`, feste Argumente, ohne Shell, nie beenden (kein Kill, kein Zeitlimit), Abbrechen nur zwischen den beiden,
+      Warnung beim Schliessen, nie neu starten;
+    - zu **Regel 18** (Firewall): nur **einschalten** (`INetFwPolicy2::put_FirewallEnabled(…, VARIANT_TRUE)`), danach zurücklesen.
+      Nie ausschalten, keine Regeln, nichts an Ausnahmen. Ist eine fremde Firewall aktiv oder regelt eine Richtlinie die Firewall,
+      gibt es keinen Knopf.
+    Keine weiteren Reparaturen ohne Auftrag.
+23. **Deinstallieren** (`uninstall.rs`): nur feste Orte von Sys-Conf selbst (Datenordner, WebView2-Ordner, Temp-Ordner, eigener
+    Autostart-Wert, `uninstall.exe` im Installationsordner), nur auf Klick mit Bestätigung, **kein Pfad vom Frontend** (es schickt
+    nur zwei Häkchen). Ausdrückliche Ausnahme zu Regel 3. Junctions/Symlinks nie folgen. Portabel: nichts unter dem Ordner der exe
+    (der Stick bleibt unangetastet). Gemeinsame Orte nur, wenn kein installiertes Sys-Conf sie braucht. PawnIO zuerst – scheitert
+    das, wird nichts gelöscht. Der WebView2-Ordner wird erst nach dem Beenden gelöscht (`on_exit`), ohne cmd/PowerShell.
+    Das Sheet nennt, was übrig bleibt („Änderungen an Windows … bleiben. Die Daten für Rückgängig werden mit gelöscht.“).
+24. **Update** (`update.rs`): nur Releases des eigenen Repos (`API_URL`), nur https, nur `API_HOSTS`/`DOWNLOAD_HOSTS`,
+    höchstens 100 MB, nur mit geprüftem SHA-256 aus dem Feld `digest` (fehlt er → kein Download), keine ältere oder gleiche
+    Version, Datei je Installationsart (`pick_asset`). Zuerst `.part`, nie eine vorhandene Datei überschreiben, Internet-
+    Markierung (`Zone.Identifier`, ZoneId=3). **Nie ausführen** – der Benutzer startet den Installer selbst.
+
 ## Leistung (Laufzeit)
 - **Nichts im Hintergrund messen, wenn die Seite nicht offen ist.** Seiten mit Timern bekommen `activate()/deactivate()`
   (Module über `lifecycle` in `main.ts`, Netz-Bereiche über `lifecycle` in `views/net.ts`, Kompaktansicht eigens).
@@ -539,6 +594,10 @@ dokumentierte API, die ohne weitere Abhängigkeiten auskommt (die winget-COM-API
   (`perf-history.json`, siehe `perf/snapshot.rs`), das Protokoll von Einrichten (`setup-log.json`, `setup/log.rs`) und der
   Ordner `Presets` (`*.sysconf-preset.json`, `setup/presets.rs`).
 - Release: `Sys-Conf_<version>_portable.zip` mit `sys-conf.exe` + leerem `Sys-Conf-Daten`.
+- **Release-Ablauf (Etappe 7):** Lino legt das Release auf der GitHub-Website an (Tag `v<version>` auf `main`, kein Bindestrich,
+  keine Vorabversion) → Workflow `build.yml` läuft auf `release: published`, prüft Tag ↔ Version, baut und hängt genau die drei
+  Dateien (`…_x64-setup.exe`, `…_portable.zip`, `sys-conf.exe`) mit `gh release upload --clobber` an DIESES Release.
+  Kein Release aus Tags, keine Signatur. Scheitert der Workflow: Release + Tag löschen, beheben, neu anlegen.
 
 ## Daten und Einstellungen
 - Dauerhafte Daten, die das Backend kennen muss (Monitor-Ziele, WoL-Geräte, IP-Profile, `closeToTray`): config.json
@@ -591,9 +650,10 @@ dokumentierte API, die ohne weitere Abhängigkeiten auskommt (die winget-COM-API
   schrumpft nach 10 Messungen ≤ 80 %), Canvas, Farben `--graph-bar/--graph-base/--graph-lost`. Statistik nie glätten.
 - **Health-Check:** 6 Stufen, fehlende Pings erst am Ende bewerten (ICMP blockiert ≠ Fehler).
 - **Monitor:** max. 20 Ziele, DOWN nach 2 Timeouts, Log max. 500, Ziele in config.json.
-- **Tray/Kompaktmodus/Autostart** (`desktop.rs`): Der Toolbar-Knopf „Kompakt“ steht nur im Modul Netz (die Ansicht zeigt nur
-  Netz-Werte); Palette und Tray-Menü bieten den Kompaktmodus überall an. Fenster startet unsichtbar, ausser mit `--tray` (nur wenn Tray-Icon
-  klappt). Kompakt = dasselbe Fenster 380×260, immer im Vordergrund, Geometrie merken. Autostart `"<exe>" --tray`,
+- **Tray/Kompaktmodus/Autostart** (`desktop.rs`): Der Toolbar-Knopf „Kompakt“ steht in den Modulen Netz und Temps (Etappe 7:
+  zwei Kompaktansichten; aus Temps kommt die Temps-Ansicht, sonst Netz; es misst immer nur die sichtbare, `compactPollers`);
+  Palette und Tray-Menü bieten den Kompaktmodus überall an. Fenster startet unsichtbar, ausser mit `--tray` (nur wenn Tray-Icon
+  klappt). Kompakt = dasselbe Fenster 380×260 (Temps 380×280, `compact_size` ↔ `COMPACT_SIZE`), immer im Vordergrund, Geometrie merken. Autostart `"<exe>" --tray`,
   immer ohne Adminrechte.
 
 ## Ideen für später (NICHT bauen ohne Auftrag)

@@ -7,7 +7,7 @@
 //   ?net=…       Netzwerk-Szenarien für den Health-Check (siehe mock-diag.ts)
 //   ?wifi=…      WLAN-Randfälle: none | multi | location (siehe mock-wifi.ts)
 //   ?conns=many  1200 Verbindungen (Grenze von 500 Zeilen testen)
-//   ?update=…    Update-Check: new | none | private | offline | ratelimit (siehe mock-tools.ts)
+//   ?update=…    Update: new | download | badhash | nodigest | none | private | offline | ratelimit (siehe mock-tools.ts)
 //   ?fail=address  IP-Profil anwenden scheitert → sofortige Wiederherstellung
 import { actionById, type ActionStep } from "./actions";
 import { events } from "./events";
@@ -545,3 +545,5 @@ export * from "./mock-pawnio";
 export * from "./mock-checks";
 export * from "./mock-perf";
 export * from "./mock-setup";
+export * from "./mock-uninstall";
+export * from "./mock-repair";

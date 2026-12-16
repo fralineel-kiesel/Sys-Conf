@@ -7,6 +7,8 @@
 //     partial   Anwenden mit Teilerfolg            fail     Snapshot nicht schreibbar
 //     denied    Entfernen abgelehnt (Windows)      policy   Zeilen durch Richtlinie gesperrt
 //     reboot    Installation braucht Neustart      slow     lange Installation (Anhalten testen)
+//     hash      Chrome scheitert an der Prüfsumme (0x8A150011, Etappe 7; auch bei partial)
+//   ?admin=1&account=other: erhöht mit dem Konto eines anderen Administrators (Hinweis „pro Benutzer“)
 //   ?updates=none|some|many|error|long (Standard some) · ?preset=ok|bad|new|big (Import)
 //   ?admin=1 · ?win=10 wirken wie bisher.
 import { events } from "./events";
@@ -39,6 +41,9 @@ const params = new URLSearchParams(location.search);
 const scenario = params.get("setup") ?? "win11";
 const win10 = scenario === "win10" || params.get("win") === "10";
 const admin = params.get("admin") === "1";
+/** ?account=other: Sys-Conf läuft mit dem Passwort eines anderen Administrators (nur mit ?admin=1) */
+const otherAccount = params.get("account") === "other";
+const ACCOUNTS = { user: otherAccount ? "MUSTER-PC\\admin" : "MUSTER-PC\\benutzer", sessionUser: "MUSTER-PC\\benutzer" as string | null };
 const updatesMode = params.get("updates") ?? "some";
 const presetMode = params.get("preset") ?? "ok";
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -70,22 +75,33 @@ export const MOCK_APPS: (Omit<AppRow, "version" | "locked"> & { installed: boole
 ];
 
 /** Spiegel der kuratierten Liste (setup/winget.rs) – Test prüft, dass die IDs gleich sind. */
+/** Alte IDs → Eintrag der Liste (wie winget::ALIASES) */
+export const MOCK_ALIASES: Record<string, string> = { "mozilla.firefox": "Mozilla.Firefox.de" };
+const curatedProgram = (id: string): ProgramInfo | undefined => {
+  const want = (MOCK_ALIASES[id.toLowerCase()] ?? id).toLowerCase();
+  return MOCK_PROGRAMS.find((p) => p.id.toLowerCase() === want);
+};
 export const MOCK_PROGRAMS: ProgramInfo[] = [
-  { id: "7zip.7zip", name: "7-Zip", publisher: "Igor Pavlov", summary: "Packprogramm (ZIP, 7z, RAR entpacken)." },
-  { id: "VideoLAN.VLC", name: "VLC media player", publisher: "VideoLAN", summary: "Spielt fast alle Video- und Audioformate." },
-  { id: "Mozilla.Firefox", name: "Mozilla Firefox", publisher: "Mozilla", summary: "Webbrowser." },
-  { id: "Google.Chrome", name: "Google Chrome", publisher: "Google LLC", summary: "Webbrowser." },
-  { id: "Mozilla.Thunderbird", name: "Mozilla Thunderbird", publisher: "Mozilla", summary: "E-Mail-Programm." },
-  { id: "Notepad++.Notepad++", name: "Notepad++", publisher: "Notepad++ Team", summary: "Texteditor für Konfigurationsdateien und Skripte." },
-  { id: "Adobe.Acrobat.Reader.64-bit", name: "Adobe Acrobat Reader (64-bit)", publisher: "Adobe", summary: "PDF-Dateien lesen und ausfüllen." },
-  { id: "TheDocumentFoundation.LibreOffice", name: "LibreOffice", publisher: "The Document Foundation", summary: "Freie Büro-Programme (Text, Tabellen, Präsentationen)." },
-  { id: "Microsoft.PowerToys", name: "PowerToys", publisher: "Microsoft Corporation", summary: "Zusatzwerkzeuge für Windows." },
-  { id: "Microsoft.WindowsTerminal", name: "Windows Terminal", publisher: "Microsoft Corporation", summary: "Moderne Konsole mit Tabs." },
-  { id: "WinDirStat.WinDirStat", name: "WinDirStat", publisher: "The WinDirStat Team", summary: "Zeigt, was den Speicherplatz belegt." },
-  { id: "REALiX.HWiNFO", name: "HWiNFO", publisher: "Martin Malik, REALiX s.r.o.", summary: "Detaillierte Hardware-Infos und Sensoren." },
-  { id: "AntibodySoftware.WizTree", name: "WizTree", publisher: "Antibody Software", summary: "Zeigt sehr schnell, was den Speicherplatz belegt.", note: "Nur privat gratis. In Firmen braucht es eine Lizenz (Supporter-Code) pro Standort." },
-  { id: "voidtools.Everything", name: "Everything", publisher: "voidtools", summary: "Findet Dateien nach Namen in Sekunden." },
-  { id: "Apple.iTunes", name: "iTunes", publisher: "Apple Inc.", summary: "Musik, Podcasts und Hörbücher von Apple.", note: "Apple empfiehlt Apple Music, Apple TV und Apple-Geräte aus dem Store. iTunes für Podcasts und Hörbücher." },
+  { id: "Google.Chrome", name: "Google Chrome", publisher: "Google LLC", summary: "Webbrowser von Google.", group: "browser", link: "vendor-chrome", scope: "machine" },
+  { id: "Mozilla.Firefox.de", name: "Mozilla Firefox (Deutsch)", publisher: "Mozilla", summary: "Freier Webbrowser, deutsche Ausgabe.", group: "browser", link: "vendor-firefox", scope: "machine" },
+  { id: "MullvadVPN.MullvadBrowser", name: "Mullvad Browser", publisher: "Mullvad VPN", summary: "Browser mit starkem Schutz der Privatsphäre (auf Basis von Tor Browser).", note: "Wird nur für das aktuelle Konto installiert", group: "browser", link: "vendor-mullvad", scope: "user" },
+  { id: "ImputNet.Helium", name: "Helium", publisher: "The Helium Authors", summary: "Schlanker Browser auf Basis von Chromium, ohne Werbung und Telemetrie.", note: "Junges Projekt (Version 0.x)", group: "browser", link: "vendor-helium", scope: "user" },
+  { id: "Vivaldi.Vivaldi", name: "Vivaldi", publisher: "Vivaldi Technologies AS.", summary: "Browser mit vielen Einstellungen, auf Basis von Chromium.", group: "browser", link: "vendor-vivaldi", scope: "user" },
+  { id: "Brave.Brave", name: "Brave", publisher: "Brave Software Inc", summary: "Browser mit eingebautem Werbe- und Tracker-Blocker.", group: "browser", link: "vendor-brave", scope: "user" },
+  { id: "DuckDuckGo.DesktopBrowser", name: "DuckDuckGo", publisher: "DuckDuckGo", summary: "Browser mit Tracker-Schutz von DuckDuckGo.", group: "browser", link: "vendor-duckduckgo", scope: "user" },
+  { id: "7zip.7zip", name: "7-Zip", publisher: "Igor Pavlov", summary: "Packprogramm (ZIP, 7z, RAR entpacken).", group: "other", link: null, scope: "machine" },
+  { id: "VideoLAN.VLC", name: "VLC media player", publisher: "VideoLAN", summary: "Spielt fast alle Video- und Audioformate.", group: "other", link: null, scope: "machine" },
+  { id: "Mozilla.Thunderbird", name: "Mozilla Thunderbird", publisher: "Mozilla", summary: "E-Mail-Programm.", group: "other", link: null, scope: "machine" },
+  { id: "Notepad++.Notepad++", name: "Notepad++", publisher: "Notepad++ Team", summary: "Texteditor für Konfigurationsdateien und Skripte.", group: "other", link: null, scope: "machine" },
+  { id: "Adobe.Acrobat.Reader.64-bit", name: "Adobe Acrobat Reader (64-bit)", publisher: "Adobe", summary: "PDF-Dateien lesen und ausfüllen.", group: "other", link: null, scope: "machine" },
+  { id: "TheDocumentFoundation.LibreOffice", name: "LibreOffice", publisher: "The Document Foundation", summary: "Freie Büro-Programme (Text, Tabellen, Präsentationen).", group: "other", link: null, scope: "machine" },
+  { id: "Microsoft.PowerToys", name: "PowerToys", publisher: "Microsoft Corporation", summary: "Zusatzwerkzeuge für Windows.", group: "other", link: null, scope: "machine" },
+  { id: "Microsoft.WindowsTerminal", name: "Windows Terminal", publisher: "Microsoft Corporation", summary: "Moderne Konsole mit Tabs.", group: "other", link: null, scope: "machine" },
+  { id: "WinDirStat.WinDirStat", name: "WinDirStat", publisher: "The WinDirStat Team", summary: "Zeigt, was den Speicherplatz belegt.", group: "other", link: null, scope: "machine" },
+  { id: "REALiX.HWiNFO", name: "HWiNFO", publisher: "Martin Malik, REALiX s.r.o.", summary: "Detaillierte Hardware-Infos und Sensoren.", group: "other", link: null, scope: "machine" },
+  { id: "AntibodySoftware.WizTree", name: "WizTree", publisher: "Antibody Software", summary: "Zeigt sehr schnell, was den Speicherplatz belegt.", note: "Nur privat gratis. In Firmen braucht es eine Lizenz (Supporter-Code) pro Standort.", group: "other", link: null, scope: "machine" },
+  { id: "voidtools.Everything", name: "Everything", publisher: "voidtools", summary: "Findet Dateien nach Namen in Sekunden.", group: "other", link: null, scope: "machine" },
+  { id: "Apple.iTunes", name: "iTunes", publisher: "Apple Inc.", summary: "Musik, Podcasts und Hörbücher von Apple.", note: "Apple empfiehlt Apple Music, Apple TV und Apple-Geräte aus dem Store. iTunes für Podcasts und Hörbücher.", group: "other", link: null, scope: "machine" },
 ];
 
 const installed = new Set(MOCK_APPS.filter((a) => a.installed).map((a) => a.id));
@@ -124,6 +140,8 @@ export async function setupState(): Promise<SetupState> {
         : { available: true, version: "1.26.430.0", reason: "" },
     programs: MOCK_PROGRAMS,
     admin,
+    otherAccount: admin ? otherAccount : false,
+    accounts: admin && otherAccount ? ACCOUNTS : { user: ACCOUNTS.sessionUser!, sessionUser: ACCOUNTS.sessionUser },
     win11: !win10,
     build: win10 ? 19045 : 26100,
     keyboard: { language: "Deutsch (Schweiz)", layout: "Swiss German", id: "00000807" },
@@ -163,8 +181,10 @@ export async function setupPlan(req: SetupRequest): Promise<SetupPlan> {
   }
   if (req.apps.some((id) => !MOCK_APPS.some((a) => a.id === id))) throw "Unbekannte App.";
   for (const w of req.programs) {
-    const c = MOCK_PROGRAMS.find((p) => p.id.toLowerCase() === w.id.toLowerCase());
-    const st: SetupStep = { kind: "programmInstallieren", id: w.id, label: c?.name ?? w.id, publisher: c?.publisher ?? "", fromText: "", toText: "", action: "change", reason: "", notes: c?.note ? [c.note] : [], custom: false, uiGroup: null };
+    const c = curatedProgram(w.id);
+    const notes = c?.note ? [c.note] : [];
+    if (c?.scope === "user" && admin) notes.push(otherAccount ? `Sys-Conf läuft unter dem Konto „${ACCOUNTS.user}“, angemeldet ist „${ACCOUNTS.sessionUser}“: Dieses Programm wird für „${ACCOUNTS.user}“ installiert, nicht für „${ACCOUNTS.sessionUser}“.` : "");
+    const st: SetupStep = { kind: "programmInstallieren", id: c?.id ?? w.id, label: c?.name ?? w.id, publisher: c?.publisher ?? "", fromText: "", toText: "", action: "change", reason: "", notes: notes.filter(Boolean), custom: false, uiGroup: null };
     if (!c && !w.fromPreset) throw `„${w.id}“ steht nicht in der Liste der Programme.`;
     if (!c && validProgramId(w.id)) Object.assign(st, { custom: true, publisher: "aus dem Preset, nicht von Sys-Conf geprüft" });
     else if (!c) Object.assign(st, { action: "skip", reason: "Ungültige Paket-ID – wird nie ausgeführt." });
@@ -243,6 +263,8 @@ export async function setupApply(planId: number, ack: Ack): Promise<SetupResult>
           }
         } else if (s.custom && scenario !== "partial") {
           r = row(s, "failed", "Paket nicht gefunden (in der Quelle „winget“).", "Es wurde kein Paket gefunden, das den Eingabekriterien entspricht.");
+        } else if ((scenario === "hash" || scenario === "partial") && s.id === "Google.Chrome") {
+          r = row(s, "failed", "Die Datei beim Hersteller passt nicht zur Prüfsumme in winget, meist weil gerade eine neue Version erschienen ist. Nicht installiert. Später erneut versuchen oder von der Herstellerseite laden.", "Der Installer-Hash stimmt nicht überein.\nInstallation fehlgeschlagen mit Exitcode: 0x8a150011");
         } else if (installedPrograms.has(s.id)) {
           r = row(s, "alreadyDone", "Schon installiert – keine Aktualisierung nötig.", "Ein vorhandenes Paket wurde bereits installiert.\nEs wurde kein verfügbares Upgrade gefunden.");
         } else if (scenario === "partial" && s.id === "VideoLAN.VLC") {
@@ -351,7 +373,7 @@ export async function setupPresetSave(name: string, description: string, selecti
   const clean = name.replace(/[^\p{L}\p{N} ._-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Preset";
   const file = `${clean}.sysconf-preset.json`;
   if (presets.some((p) => p.file === file) && !overwrite) throw `EXISTS:${file}`;
-  const content: Preset = { name: name.trim(), description, settings: selection.settings, apps: selection.apps, programs: selection.programs.map((id) => ({ id, curated: MOCK_PROGRAMS.some((p) => p.id.toLowerCase() === id.toLowerCase()) })), skipped: [] };
+  const content: Preset = { name: name.trim(), description, settings: selection.settings, apps: selection.apps, programs: selection.programs.map((id) => ({ id, curated: !!curatedProgram(id) })), skipped: [] };
   presets = presets.filter((p) => p.file !== file);
   const p = { ...info(file, content, false), content };
   presets.push(p);
@@ -364,6 +386,13 @@ const MOCK_LINKS: LinkInfo[] = [
   { id: "starface-app", url: "https://starface.com/produktwelt/desktop-mobile-app/" },
   { id: "starface-versions", url: "https://knowledge.starface.de/pages/viewpage.action?pageId=46564694" },
   { id: "pcmanager-store", url: "ms-windows-store://pdp/?ProductId=9PM860492SZD" },
+  { id: "vendor-chrome", url: "https://www.google.com/chrome/" },
+  { id: "vendor-firefox", url: "https://www.firefox.com/de/" },
+  { id: "vendor-mullvad", url: "https://mullvad.net/de/browser" },
+  { id: "vendor-helium", url: "https://helium.computer/" },
+  { id: "vendor-vivaldi", url: "https://vivaldi.com/de/" },
+  { id: "vendor-brave", url: "https://brave.com/de/" },
+  { id: "vendor-duckduckgo", url: "https://duckduckgo.com/windows" },
 ];
 export async function linksList(): Promise<LinkInfo[]> {
   return MOCK_LINKS;

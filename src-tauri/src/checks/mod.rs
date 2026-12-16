@@ -19,6 +19,7 @@ pub mod cooling;
 pub mod fmt;
 pub mod hardware;
 pub mod open;
+pub mod repair;
 pub mod security;
 pub mod store;
 pub mod win11;

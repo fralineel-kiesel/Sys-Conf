@@ -39,6 +39,8 @@ pub enum StepKind {
     Einstellung,
     AppEntfernen,
     ProgrammInstallieren,
+    /// Etappe 7: Reparatur aus dem Modul Checks (nur fürs Protokoll)
+    Reparatur,
 }
 
 /// Ergebnis je Schritt.
@@ -178,6 +180,8 @@ pub struct PlanInput<'a> {
     pub installed: Result<&'a [appx::InstalledPkg], &'a str>,
     pub winget: &'a winget::WingetInfo,
     pub admin: bool,
+    /// Prozess- und Sitzungskonto (Hinweis bei Programmen „nur dieses Konto“)
+    pub accounts: &'a crate::system::Accounts,
 }
 
 fn setting_step(s: &Step) -> SetupStep {
@@ -254,7 +258,9 @@ pub fn plan_setup(setting_steps: &[Step], req: &SetupRequest, input: &PlanInput)
 
     // Gruppe 3: Programme (in der gewünschten Reihenfolge)
     for (i, w) in req.programs.iter().enumerate() {
-        if req.programs[..i].iter().any(|x| x.id.eq_ignore_ascii_case(&w.id)) {
+        // Alias (z. B. Mozilla.Firefox → Mozilla.Firefox.de) zählt als dasselbe Programm
+        let canon = winget::canonical(&w.id);
+        if req.programs[..i].iter().any(|x| winget::canonical(&x.id).eq_ignore_ascii_case(&canon)) {
             return Err(format!("Doppeltes Programm im Plan: {}", appx::short(&w.id)));
         }
         let mut st = SetupStep {
@@ -277,6 +283,14 @@ pub fn plan_setup(setting_steps: &[Step], req: &SetupRequest, input: &PlanInput)
             // Hinweis (z. B. WizTree-Lizenz) auch im Anwenden-Sheet
             if let Some(n) = p.note {
                 st.notes.push(n.into());
+            }
+            // Installation „pro Benutzer“ mit Adminrechten: landet im Konto, unter dem Sys-Conf läuft
+            if p.scope == winget::Scope::User && input.admin {
+                match input.accounts.other() {
+                    Some(true) => st.notes.push(winget::other_account_note(&input.accounts.user, input.accounts.session_user.as_deref().unwrap_or(""))),
+                    Some(false) => {}
+                    None => st.notes.push(winget::ADMIN_SCOPE_NOTE.into()),
+                }
             }
         } else if !w.from_preset {
             return Err(format!("„{}“ steht nicht in der Liste der Programme.", appx::short(&w.id)));
@@ -479,6 +493,12 @@ pub struct ProgramInfo {
     pub summary: String,
     /// Hinweis (z. B. Lizenz im Firmeneinsatz) – steht in der Zeile und im Anwenden-Sheet
     pub note: Option<String>,
+    /// „browser“ | „other“
+    pub group: winget::Group,
+    /// Link-ID der Herstellerseite (links.rs) – nur Browser
+    pub link: Option<String>,
+    /// „machine“ | „user“ (laut Manifest)
+    pub scope: winget::Scope,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -499,6 +519,9 @@ pub struct SetupState {
     pub winget: winget::WingetInfo,
     pub programs: Vec<ProgramInfo>,
     pub admin: bool,
+    /// Sys-Conf läuft unter einem anderen Konto als dem angemeldeten (None = unbekannt)
+    pub other_account: Option<bool>,
+    pub accounts: crate::system::Accounts,
     pub win11: bool,
     pub build: u32,
     pub keyboard: KeyboardInfo,
@@ -516,14 +539,26 @@ pub fn read_state() -> SetupState {
     };
     let app_installer = installed.as_ref().ok().and_then(|l| appx::app_installer_version(l));
     let (cbs, wu) = crate::checks::windows::reboot_flags();
+    let accounts = crate::system::accounts();
     SetupState {
         apps,
         winget: winget::info(app_installer),
         programs: winget::CURATED
             .iter()
-            .map(|p| ProgramInfo { id: p.id.into(), name: p.name.into(), publisher: p.publisher.into(), summary: p.summary.into(), note: p.note.map(Into::into) })
+            .map(|p| ProgramInfo {
+                id: p.id.into(),
+                name: p.name.into(),
+                publisher: p.publisher.into(),
+                summary: p.summary.into(),
+                note: p.note.map(Into::into),
+                group: p.group,
+                link: p.link.map(Into::into),
+                scope: p.scope,
+            })
             .collect(),
         admin: crate::system::is_admin(),
+        other_account: accounts.other(),
+        accounts,
         win11: ver.is_win11,
         build: ver.build,
         keyboard: keyboard(),
@@ -618,7 +653,8 @@ pub fn make_plan(req: SetupRequest) -> Result<SetupPlan, String> {
         Ok(v) => Ok(v.as_slice()),
         Err(e) => Err(e.as_str()),
     };
-    let input = PlanInput { installed: installed_ref, winget: &winget, admin: state.caps.admin };
+    let accounts = crate::system::accounts();
+    let input = PlanInput { installed: installed_ref, winget: &winget, admin: state.caps.admin, accounts: &accounts };
     let steps = plan_setup(&perf_steps, &req, &input)?;
     let perf_notes = crate::perf::exec::plan_notes(&perf_steps, &state.caps, false, state.history.notice.as_deref());
     let notes = plan_notes(&steps, req.all_users, &perf_notes);
@@ -859,6 +895,8 @@ mod tests {
         appx::InstalledPkg { name: name.into(), full_name: format!("{name}_1_x64__8wekyb3d8bbwe"), family: format!("{name}_8wekyb3d8bbwe"), version: "1.0".into(), is_framework: false, system: false }
     }
 
+    static ACC_SAME: crate::system::Accounts = crate::system::Accounts { user: String::new(), session_user: None };
+
     fn wg(available: bool) -> winget::WingetInfo {
         winget::WingetInfo { available, version: None, reason: String::new() }
     }
@@ -882,11 +920,45 @@ mod tests {
     }
 
     #[test]
+    fn firefox_alias_im_plan() {
+        let installed = vec![];
+        let w = wg(true);
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: false, accounts: &ACC_SAME };
+        // alte ID (z. B. aus einem alten Preset) → deutsche Ausgabe
+        let steps = plan_setup(&[], &req(&[], &[("Mozilla.Firefox", true)], false), &input).unwrap();
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].id, "Mozilla.Firefox.de");
+        assert!(!steps[0].custom, "Alias gilt als geprüftes Programm");
+        // alte und neue ID zusammen = doppelt
+        assert!(plan_setup(&[], &req(&[], &[("Mozilla.Firefox", true), ("Mozilla.Firefox.de", false)], false), &input).is_err());
+    }
+
+    #[test]
+    fn hinweis_anderes_konto_nur_bei_pro_benutzer() {
+        let installed = vec![];
+        let w = wg(true);
+        let other = crate::system::Accounts { user: "PC\\admin".into(), session_user: Some("PC\\muster".into()) };
+        let same = crate::system::Accounts { user: "PC\\muster".into(), session_user: Some("PC\\muster".into()) };
+        let progs = &[("MullvadVPN.MullvadBrowser", false), ("Google.Chrome", false)];
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &other };
+        let steps = plan_setup(&[], &req(&[], progs, false), &input).unwrap();
+        assert!(steps[0].notes.iter().any(|n| n.contains("PC\\admin") && n.contains("PC\\muster")), "{:?}", steps[0].notes);
+        assert!(!steps[1].notes.iter().any(|n| n.contains("Konto")), "Chrome installiert für alle Konten");
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &same };
+        let steps = plan_setup(&[], &req(&[], progs, false), &input).unwrap();
+        assert!(!steps[0].notes.iter().any(|n| n.contains("angemeldet")));
+        // ohne Adminrechte: winget läuft im angemeldeten Konto – kein Hinweis
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: false, accounts: &other };
+        let steps = plan_setup(&[], &req(&[], progs, false), &input).unwrap();
+        assert!(!steps[0].notes.iter().any(|n| n.contains("angemeldet")));
+    }
+
+    #[test]
     fn nichts_zu_tun() {
         let c = caps(true);
         let installed = vec![];
         let w = wg(true);
-        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true };
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &ACC_SAME };
         let s = setting_steps(&[("privacy.advertising_id", PerfValue::Bool(true))], &c);
         let steps = plan_setup(&s, &req(&["solitaire"], &[], false), &input).unwrap();
         assert!(steps.iter().all(|x| x.action == Action::Same), "{steps:?}");
@@ -897,7 +969,7 @@ mod tests {
         let c = caps(true);
         let installed = vec![pkg("Microsoft.BingNews"), pkg("Microsoft.MicrosoftSolitaireCollection")];
         let w = wg(true);
-        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true };
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &ACC_SAME };
         let s = setting_steps(&[("explorer.file_ext", PerfValue::Bool(true)), ("privacy.advertising_id", PerfValue::Bool(false))], &c);
         // Apps in anderer Reihenfolge angefragt → Reihenfolge der festen Liste
         let steps = plan_setup(&s, &req(&["bing_news", "solitaire"], &[("VideoLAN.VLC", false), ("7zip.7zip", false)], false), &input).unwrap();
@@ -918,7 +990,7 @@ mod tests {
         let s = setting_steps(&[("privacy.tailored", PerfValue::Bool(false))], &c);
         assert_eq!(s[0].action, Action::Skip);
         // Für alle Konten ohne Admin → übersprungen
-        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: false };
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: false, accounts: &ACC_SAME };
         let steps = plan_setup(&s, &req(&["bing_news"], &[("7zip.7zip", false)], true), &input).unwrap();
         let app = steps.iter().find(|x| x.kind == StepKind::AppEntfernen).unwrap();
         assert_eq!(app.action, Action::Skip);
@@ -931,7 +1003,7 @@ mod tests {
         assert_eq!(steps[0].action, Action::Skip);
         assert!(steps[0].reason.contains("winget"));
         // PackageManager fehlt → App übersprungen mit Grund
-        let input = PlanInput { installed: Err("API fehlt"), winget: &w, admin: true };
+        let input = PlanInput { installed: Err("API fehlt"), winget: &w, admin: true, accounts: &ACC_SAME };
         let steps = plan_setup(&[], &req(&["bing_news"], &[], false), &input).unwrap();
         assert_eq!(steps[0].action, Action::Skip);
         assert!(steps[0].reason.contains("API fehlt"));
@@ -941,7 +1013,7 @@ mod tests {
     fn whitelist_weist_ab() {
         let installed = vec![pkg("Microsoft.WindowsStore")];
         let w = wg(true);
-        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true };
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &ACC_SAME };
         assert!(plan_setup(&[], &req(&["gibts_nicht"], &[], false), &input).is_err());
         assert!(plan_setup(&[], &req(&["Microsoft.WindowsStore"], &[], false), &input).is_err(), "Paketname statt ID");
         assert!(plan_setup(&[], &req(&["solitaire", "solitaire"], &[], false), &input).is_err());
@@ -961,7 +1033,7 @@ mod tests {
     fn hinweise() {
         let installed = vec![pkg("Microsoft.BingNews")];
         let w = wg(true);
-        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true };
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &ACC_SAME };
         let steps = plan_setup(&[], &req(&["bing_news"], &[("Vendor.Tool", true)], true), &input).unwrap();
         let n = plan_notes(&steps, true, &[]);
         assert!(n.iter().any(|x| x == NOTE_REPROVISION));
@@ -1046,7 +1118,7 @@ mod tests {
         let c = caps(true);
         let installed = vec![pkg("Microsoft.BingNews"), pkg("Microsoft.Copilot"), pkg("Microsoft.Getstarted")];
         let w = wg(true);
-        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true };
+        let input = PlanInput { installed: Ok(&installed), winget: &w, admin: true, accounts: &ACC_SAME };
         let s = setting_steps(&[("explorer.file_ext", PerfValue::Bool(true))], &c);
         let steps = plan_setup(&s, &req(&["bing_news", "copilot", "tips"], &[("7zip.7zip", false), ("VideoLAN.VLC", false)], false), &input).unwrap();
         (steps, s)

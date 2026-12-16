@@ -242,6 +242,12 @@ pub fn antivirus() -> Vec<Finding> {
     vec![eval_antivirus(health, &products)]
 }
 
+/// Firewall-Produkte laut Sicherheitscenter (für die Reparatur „Firewall ein“: Fremd-Firewall erkennen).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn firewall_products() -> Vec<Product> {
+    sys::provider(sys::FIREWALL).1
+}
+
 pub fn firewall() -> Vec<Finding> {
     let (health, products) = sys::provider(sys::FIREWALL);
     vec![eval_firewall(health, &products)]

@@ -110,6 +110,12 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// Ordner „Dokumente“ des aktuellen Kontos (auch für die Sicherung beim Deinstallieren).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn documents_dir() -> Option<PathBuf> {
+    imp::documents_dir()
+}
+
 /// Standardordner: portabel `Sys-Conf-Daten\Berichte` (anlegen), sonst „Dokumente“.
 fn default_dir() -> Option<PathBuf> {
     let loc = crate::paths::location();

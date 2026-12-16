@@ -38,6 +38,9 @@
 
 mod actions;
 mod adapters;
+// Etappe 7: Installationsart (Update, Deinstallieren), gemeinsamer HTTPS-Abruf, Update
+#[cfg_attr(not(windows), allow(dead_code))]
+mod appmode;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod battery;
 mod checks;
@@ -53,6 +56,8 @@ mod gpu;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod hwinfo;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod http;
 mod icmp;
 mod ipprofile;
 mod lan;
@@ -89,6 +94,9 @@ mod tables;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod temps;
 mod traffic;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod uninstall;
+mod update;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
 mod val;
@@ -290,6 +298,10 @@ pub fn run() {
                 if window.app_handle().state::<desktop::Desktop>().hide_on_close() {
                     api.prevent_close();
                     let _ = window.hide();
+                } else if checks::repair::should_warn_on_close() {
+                    // DISM/SFC läuft: nicht einfach schliessen, sondern fragen (Frontend-Sheet)
+                    api.prevent_close();
+                    let _ = tauri::Emitter::emit(window.app_handle(), "repair-close-warning", ());
                 }
             }
         })
@@ -336,6 +348,21 @@ pub fn run() {
             ipprofile::ip_profile_revert,
             desktop::set_compact,
             desktop::get_compact,
+            update::update_check,
+            update::update_download,
+            update::update_cancel,
+            update::update_open_folder,
+            checks::repair::repair_temp_scan,
+            checks::repair::repair_temp_run,
+            checks::repair::repair_firewall_preview,
+            checks::repair::repair_firewall_run,
+            checks::repair::repair_sysfiles_run,
+            checks::repair::repair_sysfiles_cancel,
+            checks::repair::repair_quit,
+            uninstall::uninstall_preview,
+            uninstall::uninstall_run,
+            uninstall::uninstall_finish,
+            uninstall::uninstall_open_folder,
             desktop::autostart_get,
             desktop::autostart_set,
             desktop::open_release_page,
@@ -399,6 +426,8 @@ pub fn run() {
             checks::cooling::stop_with(checks::cooling::End::Closing);
             // Leistung: laufendes Anwenden zwischen zwei Einstellungen anhalten (Snapshot liegt schon)
             perf::exec::cancel();
+            // Sys-Conf entfernen: WebView2-Daten (erst jetzt frei) löschen, dann Deinstaller starten
+            uninstall::on_exit();
         }
     });
 }

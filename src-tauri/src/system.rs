@@ -20,6 +20,34 @@ pub fn is_admin() -> bool {
     imp::is_elevated()
 }
 
+/// Unter welchem Konto läuft Sys-Conf, und wer ist in dieser Windows-Sitzung angemeldet?
+/// Unterscheiden sie sich, wurde Sys-Conf mit dem Passwort eines anderen Administrators erhöht
+/// („Over-the-shoulder“-UAC) – dann gehören Temp-Ordner und Installationen „pro Benutzer“ jenem Konto.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Accounts {
+    /// Konto des Prozesses, z. B. „PC01\admin“ (leer = unbekannt)
+    pub user: String,
+    /// angemeldetes Konto der Sitzung, z. B. „PC01\muster“ (None = nicht lesbar)
+    pub session_user: Option<String>,
+}
+
+impl Accounts {
+    /// Some(true) = anderes Konto, Some(false) = dasselbe, None = nicht feststellbar.
+    pub fn other(&self) -> Option<bool> {
+        let s = self.session_user.as_deref().filter(|s| !s.is_empty())?;
+        if self.user.is_empty() {
+            return None;
+        }
+        Some(!s.eq_ignore_ascii_case(&self.user))
+    }
+}
+
+/// Konten lesen (nur lesen, keine Rechte nötig).
+pub fn accounts() -> Accounts {
+    imp::accounts()
+}
+
 /// Ansichten, auf denen die neu gestartete App landen darf (`--view=<id>`).
 /// Feste Liste: Das Frontend wählt nur eine ID, das Backend baut das Argument.
 pub const START_VIEWS: &[&str] = &["overview", "infos", "temps", "net", "checks", "power", "settings"];
@@ -65,6 +93,39 @@ mod imp {
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    /// Prozess-Konto (`GetUserNameExW`, SAM-Form „DOMÄNE\\name“) und Konto der Sitzung
+    /// (`WTSQuerySessionInformationW` mit WTSDomainName/WTSUserName, laut Doku für die aktuelle Sitzung).
+    pub fn accounts() -> super::Accounts {
+        use windows_sys::Win32::Security::Authentication::Identity::{GetUserNameExW, NameSamCompatible};
+        use windows_sys::Win32::System::RemoteDesktop::{WTSDomainName, WTSFreeMemory, WTSQuerySessionInformationW, WTSUserName, WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTS_INFO_CLASS};
+        let mut buf = [0u16; 512];
+        let mut len = buf.len() as u32;
+        // SAFETY: Puffer mit angegebener Länge (Zeichen).
+        let user = if unsafe { GetUserNameExW(NameSamCompatible, buf.as_mut_ptr(), &mut len) } {
+            String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())])
+        } else {
+            String::new()
+        };
+        let query = |class: WTS_INFO_CLASS| -> Option<String> {
+            let mut p: *mut u16 = std::ptr::null_mut();
+            let mut bytes = 0u32;
+            // SAFETY: WTS liefert einen eigenen Puffer, der mit WTSFreeMemory freigegeben wird.
+            if unsafe { WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, class, &mut p, &mut bytes) } == 0 || p.is_null() {
+                return None;
+            }
+            let n = (bytes as usize / 2).saturating_sub(1);
+            // SAFETY: Puffer hat `bytes` Bytes (inkl. Nullzeichen).
+            let s = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, n) });
+            unsafe { WTSFreeMemory(p as *mut core::ffi::c_void) };
+            Some(s.trim_end_matches('\0').to_string())
+        };
+        let session_user = match (query(WTSDomainName), query(WTSUserName)) {
+            (Some(d), Some(u)) if !u.is_empty() => Some(if d.is_empty() { u } else { format!("{d}\\{u}") }),
+            _ => None,
+        };
+        super::Accounts { user, session_user }
+    }
 
     pub fn is_elevated() -> bool {
         // SAFETY: Standard-Abfolge Token öffnen → abfragen → schliessen.
@@ -128,11 +189,25 @@ mod imp {
     pub fn relaunch_elevated(_arg: Option<&str>) -> Result<(), String> {
         Err("Neustart als Administrator gibt es nur unter Windows.".into())
     }
+
+    pub fn accounts() -> super::Accounts {
+        super::Accounts { user: std::env::var("USER").unwrap_or_default(), session_user: None }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn konten_vergleichen() {
+        let a = |u: &str, s: Option<&str>| Accounts { user: u.into(), session_user: s.map(Into::into) };
+        assert_eq!(a("PC\\admin", Some("PC\\muster")).other(), Some(true));
+        assert_eq!(a("PC\\Muster", Some("pc\\muster")).other(), Some(false));
+        assert_eq!(a("PC\\muster", None).other(), None);
+        assert_eq!(a("", Some("PC\\muster")).other(), None);
+        assert_eq!(a("PC\\muster", Some("")).other(), None);
+    }
 
     #[test]
     fn start_ansicht_nur_aus_der_liste() {

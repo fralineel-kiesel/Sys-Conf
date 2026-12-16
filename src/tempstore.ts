@@ -14,18 +14,33 @@ export interface TempSession {
 }
 
 let session: TempSession | null = null;
+/** Übergabe Seite ↔ Kompaktansicht: der nächste begin() setzt den Verlauf nicht zurück. */
+let carry = false;
 const histories = new Map<string, History>();
 let lastSnapshot: TempsSnapshot | null = null;
 
 export const temps = {
-  /** Seite Temps wird geöffnet: Verlauf und Min/Max beginnen neu. */
+  /**
+   * Seite Temps (oder Kompaktansicht „Temps“) wird geöffnet: Verlauf und Min/Max beginnen neu –
+   * ausser direkt nach `handover()`: dann läuft derselbe Verlauf weiter (gross ↔ klein, Etappe 7).
+   */
   begin(now = Date.now()): void {
+    if (carry && session) {
+      carry = false;
+      session.until = null;
+      return;
+    }
+    carry = false;
     histories.clear();
     session = { since: now, until: null };
   },
   /** Seite Temps verlassen: Min/Max bleiben für den Bericht stehen. */
   end(now = Date.now()): void {
     if (session && session.until === null) session.until = now;
+  },
+  /** Gleich wechselt die Anzeige zwischen Seite und Kompaktansicht: Verlauf behalten. */
+  handover(): void {
+    carry = true;
   },
   session: (): TempSession | null => session,
   history(key: string): History {

@@ -1,12 +1,18 @@
 # Baut Sys-Conf auf Windows und stellt die .exe-Dateien und das portable ZIP als Artifacts bereit.
-# Bei Tags "v*" (z. B. v0.1.0) wird zusätzlich ein GitHub Release angelegt.
+#
+# Release (Etappe 7): Das Release legt Lino auf der GitHub-Website an (neuer Tag "v…" auf main,
+# „Publish release“). Dann startet dieser Workflow mit dem Ereignis "release: published", baut
+# genau den Stand des Tags und hängt die drei Dateien an GENAU DIESES Release:
+#   Sys-Conf_<version>_x64-setup.exe · Sys-Conf_<version>_portable.zip · sys-conf.exe
+# Ein Tag-Push allein baut kein Release mehr (sonst entstünden zwei Releases).
 name: Build
 
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 # Standard: nur lesen. Schreibrechte bekommt nur der Release-Job.
@@ -40,15 +46,16 @@ jobs:
         with:
           workspaces: src-tauri -> target
 
-      - name: Tag passt zur Version? (nur bei v*-Tags)
+      - name: Tag passt zur Version? (nur bei Releases)
         # Der Update-Hinweis vergleicht die Version der App mit dem Release-Tag –
         # stimmen sie nicht überein, würde die App ewig ein "Update" melden.
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'release'
         shell: pwsh
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          $tag = $env:TAG.TrimStart('v')
+          if (-not $env:TAG.StartsWith('v')) { Write-Error "Der Tag muss mit v beginnen (z. B. v0.9.0), ist aber '$env:TAG'."; exit 1 }
+          $tag = $env:TAG.Substring(1)
           $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           $cargo = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
@@ -104,9 +111,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: GitHub Release
+    name: Dateien an das Release hängen
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -117,13 +124,15 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Release anlegen
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            release/*.exe
-            release/*.zip
-          generate_release_notes: true
-          # Tags mit Bindestrich (z. B. v1.0.0-beta.1) werden als Vorabversion markiert –
-          # die zählen beim Update-Hinweis nicht ("releases/latest" ignoriert sie).
-          prerelease: ${{ contains(github.ref_name, '-') }}
+      - name: Drei Dateien an dieses Release hängen
+        # Genau das Release, das den Workflow ausgelöst hat (Tag aus dem Ereignis). --clobber ersetzt
+        # gleichnamige Dateien, falls der Workflow für dasselbe Release noch einmal läuft.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          ls -l release
+          test "$(ls release/*-setup.exe | wc -l)" = 1
+          test "$(ls release/*_portable.zip | wc -l)" = 1
+          test -f release/sys-conf.exe
+          gh release upload "$TAG" release/*-setup.exe release/*_portable.zip release/sys-conf.exe --clobber --repo "$GITHUB_REPOSITORY"

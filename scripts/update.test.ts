@@ -1,5 +1,5 @@
 // Tests des Update-Hinweises (SemVer, URL-Prüfung, API-Antwort): npm test
-import { compareVersions, interpretRelease, isNewer, isReleaseUrl, parseVersion, RELEASES_URL } from "../src/update.ts";
+import { compareVersions, isNewer, isReleaseUrl, parseVersion, progressText, RELEASES_URL, updateSummary } from "../src/update.ts";
 
 const eq = (a: unknown, b: unknown, msg: string) => {
   const A = JSON.stringify(a);
@@ -33,9 +33,12 @@ eq(isReleaseUrl(`${RELEASES_URL}?x=1`), false, "kein Query");
 eq(isReleaseUrl("https://github.com/someone/else/releases"), false, "fremdes Repo");
 eq(isReleaseUrl("https://evil.example/releases"), false, "fremder Host");
 
-eq(interpretRelease(200, { tag_name: "v0.7.0", html_url: `${RELEASES_URL}/tag/v0.7.0` }), { kind: "ok", version: "0.7.0", url: `${RELEASES_URL}/tag/v0.7.0` }, "gültige Antwort");
-eq(interpretRelease(200, { tag_name: "v0.7.0", html_url: "https://evil.example/x" }), { kind: "ok", version: "0.7.0", url: `${RELEASES_URL}/latest` }, "fremder Link wird ersetzt");
-eq(interpretRelease(404, {}), { kind: "error", reason: "notfound" }, "404 = privat/nicht erreichbar");
-eq(interpretRelease(403, {}), { kind: "error", reason: "ratelimit" }, "403 = Limit");
-eq(interpretRelease(200, { tag_name: "nightly" }), { kind: "error", reason: "invalid" }, "Tag ohne Version");
-eq(interpretRelease(200, null), { kind: "error", reason: "invalid" }, "leere Antwort");
+// Etappe 7: Die API fragt das Backend ab (update.rs, dort getestet). Hier: Texte und Fortschritt.
+{
+  const base = { current: "0.9.0", latest: "1.0.0", newer: true, releaseUrl: `${RELEASES_URL}/tag/v1.0.0`, mode: "portable" as const, assetName: "Sys-Conf_1.0.0_portable.zip", assetSize: 5_000_000, problem: null, hint: "" };
+  eq(updateSummary(base).kind, "new", "neuere Version → Herunterladen möglich");
+  eq(updateSummary({ ...base, problem: "keine Prüfsumme" }).kind, "warn", "Problem → kein Download, Hinweis");
+  eq(updateSummary({ ...base, newer: false, latest: "0.9.0" }).text, "Sys-Conf ist aktuell (v0.9.0, neueste: v0.9.0).", "aktuell");
+  eq(progressText({ done: 1_572_864, total: 3_145_728 }), { text: "1.5 von 3.0 MB", fraction: 0.5 }, "Fortschritt mit Gesamtgrösse");
+  eq(progressText({ done: 1_048_576, total: null }).fraction, null, "ohne Gesamtgrösse kein Balkenanteil");
+}

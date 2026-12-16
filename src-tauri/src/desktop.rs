@@ -3,7 +3,7 @@
 //!
 //! * **Tray:** Menü „Öffnen“, „Kompaktmodus“, „Beenden“. Linksklick zeigt das Fenster.
 //! * **Kompaktmodus:** EIN Fenster wird umgeschaltet (kein zweites Fenster):
-//!   ca. 380×260, immer im Vordergrund. Grösse/Position vorher werden gemerkt
+//!   klein (Netz 380×260, Temps 380×280 – `compact_size`), immer im Vordergrund. Grösse/Position vorher werden gemerkt
 //!   und beim Zurückschalten wiederhergestellt. Das Frontend blendet dazu
 //!   Seitenleiste und Konsole aus (Event `compact-changed`).
 //! * **Autostart:** Wert „Sys-Conf“ unter HKCU\…\Run (nur aktueller Benutzer,
@@ -21,9 +21,16 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Physical
 pub const REPO_OWNER: &str = "fralineel-kiesel";
 pub const REPO_NAME: &str = "sys-conf";
 
-/// Grösse im Kompaktmodus (logische Pixel, also unabhängig von der Skalierung).
-const COMPACT_W: f64 = 380.0;
-const COMPACT_H: f64 = 260.0;
+/// Grösse im Kompaktmodus je Ansicht (logische Pixel, also unabhängig von der Skalierung:
+/// bei 175 % wird das Fenster entsprechend grösser, der Inhalt auch).
+/// Gespiegelt in `src/compactutil.ts` (`COMPACT_SIZE`) – ein Test vergleicht beide.
+/// Unbekannte Ansicht → Netz (sicherer Standard).
+pub fn compact_size(view: &str) -> (f64, f64) {
+    match view {
+        "temps" => (380.0, 280.0),
+        _ => (380.0, 260.0),
+    }
+}
 /// Mindestgrösse im Normalmodus (wie in tauri.conf.json).
 const NORMAL_MIN_W: f64 = 900.0;
 const NORMAL_MIN_H: f64 = 600.0;
@@ -71,7 +78,7 @@ pub fn show_main(app: &AppHandle) {
 }
 
 /// Kompaktmodus ein-/ausschalten. Gibt den neuen Zustand zurück.
-fn apply_compact(app: &AppHandle, enabled: bool) -> Result<bool, String> {
+fn apply_compact(app: &AppHandle, enabled: bool, view: &str) -> Result<bool, String> {
     let w = app.get_webview_window("main").ok_or("Hauptfenster nicht gefunden.")?;
     let desktop = app.state::<Desktop>();
     let mut compact = desktop.compact.lock().unwrap_or_else(|e| e.into_inner());
@@ -89,11 +96,16 @@ fn apply_compact(app: &AppHandle, enabled: bool) -> Result<bool, String> {
             size: w.inner_size().map_err(err)?,
             maximized,
         };
+        let (cw, ch) = compact_size(view);
         w.set_min_size(Some(LogicalSize::new(300.0, 200.0))).map_err(err)?;
-        w.set_size(LogicalSize::new(COMPACT_W, COMPACT_H)).map_err(err)?;
+        w.set_size(LogicalSize::new(cw, ch)).map_err(err)?;
         w.set_always_on_top(true).map_err(err)?;
         *compact = Some(saved);
-    } else if !enabled {
+    } else if enabled {
+        // Schon klein: Umschalter Netz/Temps im kleinen Fenster → nur die Grösse anpassen
+        let (cw, ch) = compact_size(view);
+        w.set_size(LogicalSize::new(cw, ch)).map_err(err)?;
+    } else {
         if let Some(saved) = compact.take() {
             w.set_always_on_top(false).map_err(err)?;
             w.set_min_size(Some(LogicalSize::new(NORMAL_MIN_W, NORMAL_MIN_H))).map_err(err)?;
@@ -111,8 +123,8 @@ fn apply_compact(app: &AppHandle, enabled: bool) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn set_compact(app: AppHandle, enabled: bool) -> Result<bool, String> {
-    apply_compact(&app, enabled)
+pub fn set_compact(app: AppHandle, enabled: bool, view: Option<String>) -> Result<bool, String> {
+    apply_compact(&app, enabled, view.as_deref().unwrap_or("net"))
 }
 
 #[tauri::command]
@@ -147,9 +159,19 @@ pub fn create_tray(app: &AppHandle) -> Result<(), String> {
             "compact" => {
                 let now = app.state::<Desktop>().is_compact();
                 show_main(app);
-                let _ = apply_compact(app, !now);
+                // Das Backend kennt das offene Modul nicht: Netz-Grösse, das Frontend
+                // zieht die Grösse für Temps nach (Event `compact-changed`).
+                let _ = apply_compact(app, !now, "net");
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                // DISM/SFC läuft: zuerst warnen (Fenster zeigen, Sheet fragt nach)
+                if crate::checks::repair::should_warn_on_close() {
+                    show_main(app);
+                    let _ = tauri::Emitter::emit(app, "repair-close-warning", ());
+                } else {
+                    app.exit(0)
+                }
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -310,6 +332,14 @@ pub(crate) fn shell_open(_target: &str) -> Result<(), ()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kompakt_groessen() {
+        assert_eq!(compact_size("net"), (380.0, 260.0));
+        assert_eq!(compact_size("temps"), (380.0, 280.0));
+        // Unbekannt → Netz-Grösse, nie etwas Freies
+        assert_eq!(compact_size("../x"), (380.0, 260.0));
+    }
 
     #[test]
     fn release_urls() {

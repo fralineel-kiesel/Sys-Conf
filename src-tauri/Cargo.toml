@@ -1,6 +1,6 @@
 [package]
 name = "sys-conf"
-version = "0.7.1"
+version = "0.9.0"
 description = "Sys-Conf – Schweizer Taschenmesser für Windows-PCs"
 authors = ["Sys-Conf"]
 edition = "2021"
@@ -67,6 +67,8 @@ features = [
   "Win32_System_Performance",
   "Win32_System_Power",
   "Win32_System_Registry",
+  # Etappe 7: angemeldetes Konto der Sitzung (WTSQuerySessionInformationW) – „läuft Sys-Conf unter einem anderen Konto?“
+  "Win32_System_RemoteDesktop",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_System_Time",
@@ -91,6 +93,7 @@ features = [
   "Foundation",
   "Foundation_Collections",
   "Management_Deployment",
+  "Win32_NetworkManagement_WindowsFirewall",
   "Win32_System_Com",
   "Win32_System_Ole",
   "Win32_System_UpdateAgent",

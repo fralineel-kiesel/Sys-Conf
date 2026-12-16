@@ -1,6 +1,7 @@
-// Modul „Checks“ (Etappe 3): Diagnose mit Ampel, Erklärung und „Was tun“ – ausschliesslich lesend.
-// Repariert nichts und ändert keine Einstellung; auf Klick öffnet es höchstens die passende
-// Stelle in Windows (feste Liste im Backend, checks/open.rs).
+// Modul „Checks“ (Etappe 3): Diagnose mit Ampel, Erklärung und „Was tun“ – die Prüfungen sind
+// ausschliesslich lesend; auf Klick öffnet es höchstens die passende Stelle in Windows (feste
+// Liste im Backend, checks/open.rs). Etappe 7: genau drei Reparaturen (views/checks/repair.ts),
+// nur auf Klick mit Bestätigung, nie während einer Prüfung.
 //
 // Kopf: [Prüfung starten] bzw. [Erneut prüfen], Zeitpunkt der letzten Prüfung, Zusammenfassung.
 // Karten: Hardware-Zustand · Windows & Treiber · Sicherheit · Windows-11-Bereitschaft, darunter
@@ -22,6 +23,7 @@ import { status } from "../ui/statusbar";
 import { linkButton, pageHead, panel, progress, statusDot, statusText, tbutton } from "../ui/widgets";
 import { createCoolingCard } from "./checks/cooling";
 import { findingRow } from "./checks/finding";
+import { createRepairsCard, initRepairCloseWarning, openRepair } from "./checks/repair";
 
 export interface ChecksModule {
   el: HTMLElement;
@@ -79,6 +81,8 @@ export function win11Body(list: Finding[], win11: boolean): HTMLElement {
 
 export function createChecks(): ChecksModule {
   const cooling = createCoolingCard();
+  const repairs = createRepairsCard();
+  initRepairCloseWarning();
   let active = false;
 
   // --- Kopf -------------------------------------------------------------------------------
@@ -112,7 +116,7 @@ export function createChecks(): ChecksModule {
   );
 
   const groupsHost = h("div", { class: "stack" });
-  const el = h("section", { class: "view checks page-narrow", "data-view": "checks" }, head, summary, adminNote, h("div", { class: "stack chk-stack" }, groupsHost, cooling.el));
+  const el = h("section", { class: "view checks page-narrow", "data-view": "checks" }, head, summary, adminNote, h("div", { class: "stack chk-stack" }, groupsHost, cooling.el, repairs));
 
   // --- Darstellung ----------------------------------------------------------------------
   function render(): void {
@@ -237,6 +241,22 @@ export function createChecks(): ChecksModule {
         void start();
       },
     },
+    ...(
+      [
+        ["temp", "Temp-Dateien löschen …", "aufräumen platz speicher temp temporär papierkorb reparatur"],
+        ["firewall", "Windows-Firewall einschalten …", "firewall sicherheit reparatur"],
+        ["sysfiles", "Systemdateien reparieren (DISM, SFC) …", "dism sfc scannow systemdateien reparatur absturz"],
+      ] as const
+    ).map(([id, title, keywords]) => ({
+      id: `checks.repair.${id}`,
+      title,
+      category: "AKTION" as const,
+      keywords,
+      run: () => {
+        nav.show("checks");
+        openRepair(id);
+      },
+    })),
     {
       id: "checks.cooling",
       title: "Kühlungs-Check starten …",

@@ -227,6 +227,12 @@
   --list-check-col: calc(20rem / 12); /* Einzug der Beschreibung unter dem Häkchen */
   --list-two-cols: calc(900rem / 12); /* Info: ab dieser Containerbreite zwei Spalten (Wert steht in @container unten) */
   --scrollbar-w: 11px;
+  /* Kompaktmodus (Etappe 7): Fenstergrösse je Ansicht – nur für den Kasten im Mock;
+     das echte Fenster setzt desktop.rs (compact_size), gleiche Werte in compactutil.ts. */
+  --compact-w: 380px;
+  --compact-h-net: 260px;
+  --compact-h-temps: 280px;
+  --compact-temp-big: calc(24rem / 12);
 
   /* ---- Modul Leistung (Etappe 4) -------------------------------------- */
   --perf-pending-bg: #fff6dc; /* vorgemerkte Zeile (warm, wie ein Notizzettel) */
@@ -2362,9 +2368,12 @@ body.compact .compact-view {
 }
 /* Mock im Browser: Fenstergrösse des Kompaktmodus als Kasten */
 body.compact-sim #app {
-  width: 380px;
-  height: 260px;
+  width: var(--compact-w);
+  height: var(--compact-h-net);
   border: 1px solid var(--chrome-border);
+}
+body.compact-sim.compact-sim-temps #app {
+  height: var(--compact-h-temps);
 }
 .compact-view .card {
   padding: var(--sp-2) var(--sp-3);
@@ -2385,6 +2394,70 @@ body.compact-sim #app {
 }
 .compact-actions {
   margin-top: var(--sp-1);
+  align-items: center;
+}
+.compact-actions .spacer {
+  flex: 1;
+}
+/* Kompaktansicht „Temps“: drei Zeilen Name · grosse Zahl · Mini-Verlauf */
+.compact-temps {
+  display: flex;
+  flex-direction: column;
+}
+.ct-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto calc(84rem / 12);
+  align-items: center;
+  column-gap: var(--sp-2);
+  padding: calc(3rem / 12) 0;
+  min-width: 0;
+}
+.ct-row + .ct-row {
+  border-top: 1px solid var(--line);
+}
+.ct-name {
+  min-width: 0;
+}
+.ct-label {
+  font-weight: bold;
+}
+.ct-sub {
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+.ct-big {
+  font-size: var(--compact-temp-big);
+  line-height: 1.1;
+}
+.ct-reason {
+  font-size: var(--fs-small);
+}
+.ct-now .btn {
+  align-self: center;
+}
+/* Galerie: Zeilen in Fensterbreite des Kompaktmodus */
+.gallery-compact {
+  max-width: calc(var(--compact-w) - 2 * var(--sp-2));
+}
+.ct-spark .spark {
+  height: calc(26rem / 12);
+}
+
+/* ---- Einstellungen: Update-Download (Etappe 7) ---------------------------------- */
+.update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
 }
 
 /* ---- Galerie (?gallery=1 im Mock-Modus) ---------------------------------------- */
@@ -2540,6 +2613,65 @@ body.compact-sim #app {
 }
 .sheet-list li {
   margin: calc(2rem / 12) 0;
+}
+/* Reparaturen (Checks, Etappe 7): Ausgabe von DISM/SFC, Wurzeln der Temp-Reinigung, Zeilen der Karte */
+.repair-output {
+  margin: 0;
+  height: calc(180rem / 12);
+  overflow: auto;
+  padding: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--console-text);
+  background: var(--console-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+.repair-sheet code {
+  font-family: var(--font-mono);
+}
+.repair-roots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.repair-root {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2rem / 12);
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.repair-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+}
+.repair-row + .repair-row {
+  border-top: 1px solid var(--line);
+}
+.repair-text {
+  flex: 1;
+  min-width: 0;
+}
+/* Sys-Conf entfernen: Häkchen mit Hinweis darunter, Ergebnisliste mit Punkt */
+.uninstall-option {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2rem / 12);
+}
+.uninstall-option .dim {
+  padding-left: calc(22rem / 12);
+}
+.uninstall-steps {
+  list-style: none;
+  padding-left: 0;
+}
+.uninstall-sheet .sheet-list li {
+  overflow-wrap: anywhere;
 }
 .sheet p.sheet-warn {
   display: flex;

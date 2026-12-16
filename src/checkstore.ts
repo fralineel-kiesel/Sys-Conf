@@ -143,6 +143,31 @@ export const checks = {
     return run;
   },
 
+  /**
+   * Etappe 7: Nach einer Reparatur EINE Prüfung neu ausführen und ihre Zeilen im gespeicherten
+   * Ergebnis ersetzen (nur wenn es ein Ergebnis gibt und gerade kein Lauf läuft).
+   * Gibt die neuen Befunde zurück.
+   */
+  async recheck(jobId: string): Promise<Finding[]> {
+    const out = await backend.checksRun(jobId);
+    const run = last?.checks;
+    if (!run || progress?.running) return out;
+    const mine = (f: Finding) => f.id === jobId || f.id.startsWith(`${jobId}-`);
+    const at = run.findings.findIndex(mine);
+    const rest = run.findings.filter((f) => !mine(f));
+    const findings = at < 0 ? [...rest, ...out] : [...rest.slice(0, at), ...out, ...rest.slice(at)];
+    const next: CheckRun = { ...run, findings };
+    last = { checks: next, cooling: last?.cooling ?? null };
+    if (progress && !progress.running) progress = null; // ein abgebrochener Lauf zeigt sonst die alten Zeilen
+    emit();
+    try {
+      await backend.checksSaveLast(next);
+    } catch {
+      // Ergebnis bleibt sichtbar; Speichern ist nicht kritisch
+    }
+    return out;
+  },
+
   /** Abbrechen: keine weiteren Prüfungen; laufende enden im Backend von selbst (Zeitlimit). */
   cancel(): void {
     if (!progress?.running) return;

@@ -26,6 +26,30 @@ pub struct Program {
     pub summary: &'static str,
     /// Hinweis in der Zeile UND im Anwenden-Sheet (z. B. Lizenz im Firmeneinsatz); None = keiner
     pub note: Option<&'static str>,
+    /// Gruppe in der Oberfläche (Etappe 7: „Browser“ steht oberhalb der übrigen Programme)
+    pub group: Group,
+    /// Link-ID der Herstellerseite (`links.rs`, Regel 21) – nur bei Browsern
+    pub link: Option<&'static str>,
+    /// Für wen winget installiert (laut Manifest in microsoft/winget-pkgs, siehe docs/einrichten-quellen.md)
+    pub scope: Scope,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Group {
+    Browser,
+    Other,
+}
+
+/// Installationsbereich. winget wählt ohne Vorgabe den Installer „für den aktuellen Benutzer“, wenn
+/// das Manifest einen anbietet (winget-cli doc/Settings.md, „Preferences and Requirements“).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Scope {
+    /// für alle Konten (Programme-Ordner)
+    Machine,
+    /// nur für das Konto, unter dem winget läuft
+    User,
 }
 
 /// WizTree: laut EULA (diskanalyzer.com/eula) nur privat gratis, im Firmeneinsatz ein „Supporter Code“ pro Standort.
@@ -33,29 +57,60 @@ pub const WIZTREE_NOTE: &str = "Nur privat gratis. In Firmen braucht es eine Liz
 /// iTunes: Apple-Supportseite support.apple.com/118290 (Podcasts und Hörbücher weiterhin in iTunes).
 pub const ITUNES_NOTE: &str = "Apple empfiehlt Apple Music, Apple TV und Apple-Geräte aus dem Store. iTunes für Podcasts und Hörbücher.";
 
+/// Mullvad: Manifest bietet nur `Scope: user`.
+pub const MULLVAD_NOTE: &str = "Wird nur für das aktuelle Konto installiert";
+/// Helium: Versionen 0.x (Manifest 0.23.1.1 am 16.12.2026).
+pub const HELIUM_NOTE: &str = "Junges Projekt (Version 0.x)";
+
 /// Kuratierte Liste. Keine Programme mit Werbe-/Bundle-Installern, kein Fernzugriff.
+/// Browser zuerst (Etappe 7, Manifeste am 16.12.2026 geprüft, docs/einrichten-quellen.md).
 pub const CURATED: &[Program] = &[
-    Program { id: "7zip.7zip", name: "7-Zip", publisher: "Igor Pavlov", summary: "Packprogramm (ZIP, 7z, RAR entpacken).", note: None },
-    Program { id: "VideoLAN.VLC", name: "VLC media player", publisher: "VideoLAN", summary: "Spielt fast alle Video- und Audioformate.", note: None },
-    Program { id: "Mozilla.Firefox", name: "Mozilla Firefox", publisher: "Mozilla", summary: "Webbrowser.", note: None },
-    Program { id: "Google.Chrome", name: "Google Chrome", publisher: "Google LLC", summary: "Webbrowser.", note: None },
-    Program { id: "Mozilla.Thunderbird", name: "Mozilla Thunderbird", publisher: "Mozilla", summary: "E-Mail-Programm.", note: None },
-    Program { id: "Notepad++.Notepad++", name: "Notepad++", publisher: "Notepad++ Team", summary: "Texteditor für Konfigurationsdateien und Skripte.", note: None },
-    Program { id: "Adobe.Acrobat.Reader.64-bit", name: "Adobe Acrobat Reader (64-bit)", publisher: "Adobe", summary: "PDF-Dateien lesen und ausfüllen.", note: None },
-    Program { id: "TheDocumentFoundation.LibreOffice", name: "LibreOffice", publisher: "The Document Foundation", summary: "Freie Büro-Programme (Text, Tabellen, Präsentationen).", note: None },
-    Program { id: "Microsoft.PowerToys", name: "PowerToys", publisher: "Microsoft Corporation", summary: "Zusatzwerkzeuge für Windows.", note: None },
-    Program { id: "Microsoft.WindowsTerminal", name: "Windows Terminal", publisher: "Microsoft Corporation", summary: "Moderne Konsole mit Tabs.", note: None },
-    Program { id: "WinDirStat.WinDirStat", name: "WinDirStat", publisher: "The WinDirStat Team", summary: "Zeigt, was den Speicherplatz belegt.", note: None },
-    Program { id: "REALiX.HWiNFO", name: "HWiNFO", publisher: "Martin Malik, REALiX s.r.o.", summary: "Detaillierte Hardware-Infos und Sensoren.", note: None },
+    Program { id: "Google.Chrome", name: "Google Chrome", publisher: "Google LLC", summary: "Webbrowser von Google.", note: None, group: Group::Browser, link: Some("vendor-chrome"), scope: Scope::Machine },
+    Program { id: "Mozilla.Firefox.de", name: "Mozilla Firefox (Deutsch)", publisher: "Mozilla", summary: "Freier Webbrowser, deutsche Ausgabe.", note: None, group: Group::Browser, link: Some("vendor-firefox"), scope: Scope::Machine },
+    Program { id: "MullvadVPN.MullvadBrowser", name: "Mullvad Browser", publisher: "Mullvad VPN", summary: "Browser mit starkem Schutz der Privatsphäre (auf Basis von Tor Browser).", note: Some(MULLVAD_NOTE), group: Group::Browser, link: Some("vendor-mullvad"), scope: Scope::User },
+    Program { id: "ImputNet.Helium", name: "Helium", publisher: "The Helium Authors", summary: "Schlanker Browser auf Basis von Chromium, ohne Werbung und Telemetrie.", note: Some(HELIUM_NOTE), group: Group::Browser, link: Some("vendor-helium"), scope: Scope::User },
+    Program { id: "Vivaldi.Vivaldi", name: "Vivaldi", publisher: "Vivaldi Technologies AS.", summary: "Browser mit vielen Einstellungen, auf Basis von Chromium.", note: None, group: Group::Browser, link: Some("vendor-vivaldi"), scope: Scope::User },
+    Program { id: "Brave.Brave", name: "Brave", publisher: "Brave Software Inc", summary: "Browser mit eingebautem Werbe- und Tracker-Blocker.", note: None, group: Group::Browser, link: Some("vendor-brave"), scope: Scope::User },
+    Program { id: "DuckDuckGo.DesktopBrowser", name: "DuckDuckGo", publisher: "DuckDuckGo", summary: "Browser mit Tracker-Schutz von DuckDuckGo.", note: None, group: Group::Browser, link: Some("vendor-duckduckgo"), scope: Scope::User },
+    Program { id: "7zip.7zip", name: "7-Zip", publisher: "Igor Pavlov", summary: "Packprogramm (ZIP, 7z, RAR entpacken).", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "VideoLAN.VLC", name: "VLC media player", publisher: "VideoLAN", summary: "Spielt fast alle Video- und Audioformate.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "Mozilla.Thunderbird", name: "Mozilla Thunderbird", publisher: "Mozilla", summary: "E-Mail-Programm.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "Notepad++.Notepad++", name: "Notepad++", publisher: "Notepad++ Team", summary: "Texteditor für Konfigurationsdateien und Skripte.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "Adobe.Acrobat.Reader.64-bit", name: "Adobe Acrobat Reader (64-bit)", publisher: "Adobe", summary: "PDF-Dateien lesen und ausfüllen.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "TheDocumentFoundation.LibreOffice", name: "LibreOffice", publisher: "The Document Foundation", summary: "Freie Büro-Programme (Text, Tabellen, Präsentationen).", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "Microsoft.PowerToys", name: "PowerToys", publisher: "Microsoft Corporation", summary: "Zusatzwerkzeuge für Windows.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "Microsoft.WindowsTerminal", name: "Windows Terminal", publisher: "Microsoft Corporation", summary: "Moderne Konsole mit Tabs.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "WinDirStat.WinDirStat", name: "WinDirStat", publisher: "The WinDirStat Team", summary: "Zeigt, was den Speicherplatz belegt.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "REALiX.HWiNFO", name: "HWiNFO", publisher: "Martin Malik, REALiX s.r.o.", summary: "Detaillierte Hardware-Infos und Sensoren.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
     // Etappe 6 (IDs in microsoft/winget-pkgs am 08.12.2026 geprüft, docs/einrichten-quellen.md)
-    Program { id: "AntibodySoftware.WizTree", name: "WizTree", publisher: "Antibody Software", summary: "Zeigt sehr schnell, was den Speicherplatz belegt.", note: Some(WIZTREE_NOTE) },
-    Program { id: "voidtools.Everything", name: "Everything", publisher: "voidtools", summary: "Findet Dateien nach Namen in Sekunden.", note: None },
-    Program { id: "Apple.iTunes", name: "iTunes", publisher: "Apple Inc.", summary: "Musik, Podcasts und Hörbücher von Apple.", note: Some(ITUNES_NOTE) },
+    Program { id: "AntibodySoftware.WizTree", name: "WizTree", publisher: "Antibody Software", summary: "Zeigt sehr schnell, was den Speicherplatz belegt.", note: Some(WIZTREE_NOTE), group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "voidtools.Everything", name: "Everything", publisher: "voidtools", summary: "Findet Dateien nach Namen in Sekunden.", note: None, group: Group::Other, link: None, scope: Scope::Machine },
+    Program { id: "Apple.iTunes", name: "iTunes", publisher: "Apple Inc.", summary: "Musik, Podcasts und Hörbücher von Apple.", note: Some(ITUNES_NOTE), group: Group::Other, link: None, scope: Scope::Machine },
 ];
 
+/// Alte IDs, die auf einen Eintrag der Liste zeigen (Etappe 7). `Mozilla.Firefox` installiert laut
+/// Manifest die englische Ausgabe (Installer `en-US`); alte Presets bekommen die deutsche.
+pub const ALIASES: &[(&str, &str)] = &[("Mozilla.Firefox", "Mozilla.Firefox.de")];
+
+/// Eintrag der kuratierten Liste – auch über einen Alias (gross/klein egal wie bei winget).
 pub fn curated(id: &str) -> Option<&'static Program> {
+    let id = ALIASES.iter().find(|(old, _)| old.eq_ignore_ascii_case(id)).map(|(_, new)| *new).unwrap_or(id);
     CURATED.iter().find(|p| p.id.eq_ignore_ascii_case(id))
 }
+
+/// Dieselbe ID nach Auflösung des Alias (für den Doppel-Vergleich in Presets und im Plan).
+pub fn canonical(id: &str) -> String {
+    curated(id).map(|p| p.id.to_string()).unwrap_or_else(|| id.to_string())
+}
+
+/// Hinweis bei Programmen „nur dieses Konto“, wenn Sys-Conf unter einem anderen Konto läuft
+/// als das angemeldete (erhöht mit Passwort eines Administrators).
+pub fn other_account_note(run_as: &str, session: &str) -> String {
+    format!("Sys-Conf läuft unter dem Konto „{run_as}“, angemeldet ist „{session}“: Dieses Programm wird für „{run_as}“ installiert, nicht für „{session}“.")
+}
+
+/// Kurzfassung, wenn sich die Konten nicht vergleichen lassen.
+pub const ADMIN_SCOPE_NOTE: &str = "Wird für das Konto installiert, unter dem Sys-Conf läuft. Ist das ein anderes Administratorkonto (Passwort statt Bestätigung), landet es dort.";
 
 pub const MAX_ID_LEN: usize = 128;
 
@@ -132,7 +187,7 @@ pub fn exit_outcome(code: i32) -> (InstallKind, String) {
         0x8A15_0041 => (Failed, "Die Lizenzbedingungen des Pakets wurden nicht akzeptiert."),
         0x8A15_0107 | 0x8A15_0086 => (Failed, "Keine Internetverbindung. Bitte verbinden und erneut versuchen."),
         0x8A15_0008 => (Failed, "Herunterladen fehlgeschlagen (Internet oder Server des Herstellers)."),
-        0x8A15_0011 => (Failed, "Die heruntergeladene Datei stimmt nicht mit der Prüfsumme überein – nicht installiert."),
+        0x8A15_0011 => (Failed, HASH_MISMATCH_TEXT),
         0x8A15_002D => (Failed, "Der Installer hat die Sicherheitsprüfung nicht bestanden – nicht installiert."),
         0x8A15_010C => (Skipped, "Die Installation wurde abgebrochen."),
         0x8A15_0101 | 0x8A15_0103 | 0x8A15_0111 => (Failed, "Das Programm oder eine Datei davon ist gerade in Gebrauch. Bitte schliessen und erneut versuchen."),
@@ -145,12 +200,20 @@ pub fn exit_outcome(code: i32) -> (InstallKind, String) {
         0x8A15_007D => (Failed, "Mit Adminrechten nicht erlaubt. Sys-Conf ohne Adminrechte starten und erneut versuchen."),
         0x8A15_0019 => (Failed, "Braucht Adminrechte."),
         0x8A15_0108 => (Failed, "Fehler bei der Installation. Bitte beim Hersteller nachfragen."),
+        // winget-cli InstallFlow.cpp: Installer mit einem Fehlercode beendet, den das Manifest nicht kennt
+        0x8A15_0006 => (Failed, INSTALLER_FAILED_TEXT),
         0x8A15_006D => (Failed, "Ein benötigter Dienst ist beschäftigt. Bitte später erneut versuchen."),
         0x8A15_0005 | 0x8A15_006A => (Skipped, "winget wurde beendet (Abbruchsignal)."),
         _ => return (Failed, format!("Fehlgeschlagen (Code 0x{c:08X}).")),
     };
     (k, t.to_string())
 }
+
+/// `0x8A150011` (APPINSTALLER_CLI_ERROR_INSTALLER_HASH_MISMATCH): Vorgabe von Lino, Etappe 7.
+pub const HASH_MISMATCH_TEXT: &str = "Die Datei beim Hersteller passt nicht zur Prüfsumme in winget, meist weil gerade eine neue Version erschienen ist. Nicht installiert. Später erneut versuchen oder von der Herstellerseite laden.";
+
+/// `0x8A150006`: Der Installer selbst hat mit einem Fehler aufgehört (Code in der Ausgabe).
+pub const INSTALLER_FAILED_TEXT: &str = "Der Installer des Herstellers hat mit einem Fehler aufgehört (Code in der Ausgabe von winget). Installer für alle Konten können ohne Adminrechte scheitern – dann Sys-Conf als Administrator starten und erneut versuchen.";
 
 /// Zeitüberschreitung (Prozess beendet).
 pub const TIMEOUT_TEXT: &str = "Zeitüberschreitung – winget wurde nach 15 Minuten beendet. Ob das Programm teilweise installiert ist, zeigt „Installierte Apps“.";
@@ -377,6 +440,59 @@ mod tests {
         assert!(curated("7zip.7zip").is_some());
         assert!(curated("7ZIP.7ZIP").is_some(), "winget-IDs sind nicht gross/klein-empfindlich");
         assert!(curated("CCleaner.CCleaner").is_none());
+    }
+
+    #[test]
+    fn browser_gruppe() {
+        let browsers: Vec<&str> = CURATED.iter().filter(|p| p.group == Group::Browser).map(|p| p.id).collect();
+        assert_eq!(
+            browsers,
+            ["Google.Chrome", "Mozilla.Firefox.de", "MullvadVPN.MullvadBrowser", "ImputNet.Helium", "Vivaldi.Vivaldi", "Brave.Brave", "DuckDuckGo.DesktopBrowser"]
+        );
+        // Browser stehen vor den übrigen Programmen, und jeder hat eine Herstellerseite aus links.rs
+        let first_other = CURATED.iter().position(|p| p.group == Group::Other).unwrap();
+        assert!(CURATED[..first_other].iter().all(|p| p.group == Group::Browser));
+        assert!(CURATED[first_other..].iter().all(|p| p.group == Group::Other));
+        for p in CURATED {
+            match p.group {
+                Group::Browser => assert!(crate::links::url_for(p.link.unwrap()).is_ok(), "{}", p.id),
+                Group::Other => assert!(p.link.is_none(), "{}", p.id),
+            }
+        }
+        // Die englische ID steht nicht mehr in der Liste (keine Doppel)
+        assert!(!CURATED.iter().any(|p| p.id == "Mozilla.Firefox"));
+        assert_eq!(curated("MullvadVPN.MullvadBrowser").unwrap().note, Some(MULLVAD_NOTE));
+        assert_eq!(curated("ImputNet.Helium").unwrap().note, Some(HELIUM_NOTE));
+        assert_eq!(curated("Google.Chrome").unwrap().scope, Scope::Machine);
+        assert_eq!(curated("DuckDuckGo.DesktopBrowser").unwrap().scope, Scope::User);
+    }
+
+    #[test]
+    fn firefox_alias() {
+        assert_eq!(curated("Mozilla.Firefox").unwrap().id, "Mozilla.Firefox.de");
+        assert_eq!(curated("mozilla.firefox").unwrap().id, "Mozilla.Firefox.de");
+        assert_eq!(canonical("Mozilla.Firefox"), "Mozilla.Firefox.de");
+        assert_eq!(canonical("Vendor.Tool"), "Vendor.Tool");
+        assert!(curated("Mozilla.Firefox.en").is_none());
+        for (old, new) in ALIASES {
+            assert!(valid_custom_id(old) && CURATED.iter().any(|p| &p.id == new));
+            assert!(!CURATED.iter().any(|p| p.id.eq_ignore_ascii_case(old)), "Alias darf nicht selbst in der Liste stehen");
+        }
+    }
+
+    #[test]
+    fn hash_fehler_text() {
+        let (k, t) = exit_outcome(0x8A15_0011u32 as i32);
+        assert_eq!(k, InstallKind::Failed);
+        assert_eq!(
+            t,
+            "Die Datei beim Hersteller passt nicht zur Prüfsumme in winget, meist weil gerade eine neue Version erschienen ist. Nicht installiert. Später erneut versuchen oder von der Herstellerseite laden."
+        );
+        assert!(exit_outcome(0x8A15_0006u32 as i32).1.contains("Adminrechte"));
+        // Nie die Prüfsumme umgehen
+        for f in ["--ignore-security-hash", "--force"] {
+            assert!(FORBIDDEN.contains(&f));
+        }
     }
 
     #[test]

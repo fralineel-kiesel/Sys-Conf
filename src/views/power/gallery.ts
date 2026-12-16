@@ -86,7 +86,7 @@ const HISTORY: HistoryInfo = {
 };
 
 const STARTUP: StartupEntry[] = [
-  { id: "s1", name: "OneDrive", command: '"C:\\Users\\lino\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background', path: "C:\\Users\\lino\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", publisher: "Microsoft Corporation", source: "hkcu", sourceLabel: "Benutzer", enabled: true, fileMissing: false, protected: null, raw: { k: "unset" } },
+  { id: "s1", name: "OneDrive", command: '"C:\\Users\\muster\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background', path: "C:\\Users\\muster\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", publisher: "Microsoft Corporation", source: "hkcu", sourceLabel: "Benutzer", enabled: true, fileMissing: false, protected: null, raw: { k: "unset" } },
   { id: "s2", name: "AltesTool", command: "C:\\Tools\\alt\\helper.exe", path: "C:\\Tools\\alt\\helper.exe", publisher: null, source: "hkcu", sourceLabel: "Benutzer", enabled: false, fileMissing: true, protected: null, raw: { k: "raw", v: "" } },
   { id: "s3", name: "SecurityHealth", command: "%windir%\\system32\\SecurityHealthSystray.exe", path: "C:\\Windows\\system32\\SecurityHealthSystray.exe", publisher: "Microsoft Corporation", source: "hklm", sourceLabel: "Alle Benutzer", enabled: true, fileMissing: false, protected: "Windows-Komponente (Windows-Sicherheit) – nicht ändern.", raw: { k: "unset" } },
   { id: "s4", name: "Adobe Acrobat Synchronizer", command: "x", path: "C:\\Program Files (x86)\\Adobe\\Acrobat DC\\Acrobat\\AdobeCollabSync.exe", publisher: "Adobe Inc.", source: "hklm32", sourceLabel: "Alle Benutzer (32-Bit)", enabled: true, fileMissing: false, protected: null, raw: { k: "unset" } },

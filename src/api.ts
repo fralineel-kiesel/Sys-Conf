@@ -5,7 +5,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { events } from "./events";
 import * as mock from "./mock";
-import { fetchLatestRelease, type ReleaseCheck } from "./update";
+import type { UpdateDownloadResult, UpdateInfo, UpdateProgress } from "./update";
+import type { UninstallPreview, UninstallResult } from "./uninstallutil";
+import type { FwPlan, FwResult, OutputChunk, SysfilesResult, TempPreview, TempResult } from "./repairutil";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
 import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type { CheckRun, CoolingAvailability, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
@@ -74,6 +76,10 @@ export async function initBackend(): Promise<void> {
     listen<PawnioProgress>("pawnio-progress", (e) => events.pawnioProgress.emit(e.payload)),
     listen<PerfProgress>("perf-progress", (e) => events.perfProgress.emit(e.payload)),
     listen<SetupProgress>("setup-progress", (e) => events.setupProgress.emit(e.payload)),
+    listen<UpdateProgress>("update-progress", (e) => events.updateProgress.emit(e.payload)),
+    listen<string>("uninstall-progress", (e) => events.uninstallProgress.emit(e.payload)),
+    listen<OutputChunk>("repair-output", (e) => events.repairOutput.emit(e.payload)),
+    listen<null>("repair-close-warning", () => events.repairCloseWarning.emit()),
   ]);
 }
 
@@ -215,9 +221,13 @@ export const backend = {
 
   ipProfileRevert: (): Promise<void> => (isTauri ? invoke<void>("ip_profile_revert") : mock.ipProfileRevert()),
 
-  /** Kompaktmodus: das Backend schaltet das Fenster um (Grösse, immer im Vordergrund) */
-  setCompact: (enabled: boolean): Promise<boolean> =>
-    isTauri ? invoke<boolean>("set_compact", { enabled }) : mock.setCompact(enabled),
+  /**
+   * Kompaktmodus: das Backend schaltet das Fenster um (Grösse, immer im Vordergrund).
+   * `view` wählt die Fenstergrösse (Netz oder Temps); bei schon aktivem Kompaktmodus ändert
+   * sich nur die Grösse.
+   */
+  setCompact: (enabled: boolean, view: "net" | "temps" = "net"): Promise<boolean> =>
+    isTauri ? invoke<boolean>("set_compact", { enabled, view }) : mock.setCompact(enabled, view),
 
   getCompact: (): Promise<boolean> => (isTauri ? invoke<boolean>("get_compact") : mock.getCompact()),
 
@@ -243,8 +253,34 @@ export const backend = {
   openReleasePage: (url: string): Promise<void> =>
     isTauri ? invoke<void>("open_release_page", { url }) : mock.openReleasePage(url),
 
-  /** Neueste Version bei GitHub (api.github.com, per fetch aus dem WebView – wie ipify) */
-  latestRelease: (): Promise<ReleaseCheck> => (isTauri ? fetchLatestRelease() : mock.latestRelease()),
+  /** Etappe 7: neueste Version – fragt das Backend ab (update.rs), nicht mehr das WebView */
+  updateCheck: (): Promise<UpdateInfo> => (isTauri ? invoke<UpdateInfo>("update_check") : mock.updateCheck()),
+  /** Neueste Version in den Download-Ordner laden. Keine Argumente: Adresse/Name bestimmt das Backend. */
+  updateDownload: (): Promise<UpdateDownloadResult> => (isTauri ? invoke<UpdateDownloadResult>("update_download") : mock.updateDownload()),
+  updateCancel: (): Promise<void> => (isTauri ? invoke<void>("update_cancel") : mock.updateCancel()),
+  updateOpenFolder: (): Promise<void> => (isTauri ? invoke<void>("update_open_folder") : mock.updateOpenFolder()),
+
+  /** Etappe 7: Sys-Conf entfernen. Vorschau = feste Liste des Backends (uninstall.rs) */
+  uninstallPreview: (): Promise<UninstallPreview> => (isTauri ? invoke<UninstallPreview>("uninstall_preview") : mock.uninstallPreview()),
+  /** Nur zwei Häkchen – kein Pfad, keine Liste vom Frontend */
+  uninstallRun: (pawnio: boolean, backup: boolean): Promise<UninstallResult> =>
+    isTauri ? invoke<UninstallResult>("uninstall_run", { pawnio, backup }) : mock.uninstallRun(pawnio, backup),
+  /** Sys-Conf beenden (danach löscht das Backend die WebView2-Daten und startet den Deinstaller) */
+  uninstallFinish: (): Promise<void> => (isTauri ? invoke<void>("uninstall_finish") : mock.uninstallFinish()),
+  uninstallOpenFolder: (): Promise<void> => (isTauri ? invoke<void>("uninstall_open_folder") : mock.uninstallOpenFolder()),
+
+  // ---- Etappe 7: Reparaturen in Checks (checks/repair.rs) – nur Häkchen, nie Pfade/Argumente ----
+  repairTempScan: (): Promise<TempPreview> => (isTauri ? invoke<TempPreview>("repair_temp_scan") : mock.repairTempScan()),
+  /** ack = Pflicht-Häkchen „Wird endgültig gelöscht“, recycle = eigenes Häkchen Papierkorb */
+  repairTempRun: (ack: boolean, recycle: boolean): Promise<TempResult> =>
+    isTauri ? invoke<TempResult>("repair_temp_run", { ack, recycle }) : mock.repairTempRun(ack, recycle),
+  repairFirewallPreview: (): Promise<FwPlan> => (isTauri ? invoke<FwPlan>("repair_firewall_preview") : mock.repairFirewallPreview()),
+  /** Keine Argumente: welche Profile eingeschaltet werden, plant das Backend frisch */
+  repairFirewallRun: (): Promise<FwResult> => (isTauri ? invoke<FwResult>("repair_firewall_run") : mock.repairFirewallRun()),
+  repairSysfilesRun: (): Promise<SysfilesResult> => (isTauri ? invoke<SysfilesResult>("repair_sysfiles_run") : mock.repairSysfilesRun()),
+  /** Wirkt erst nach DISM – ein laufendes Programm wird nie beendet */
+  repairSysfilesCancel: (): Promise<void> => (isTauri ? invoke<void>("repair_sysfiles_cancel") : mock.repairSysfilesCancel()),
+  repairQuit: (): Promise<void> => (isTauri ? invoke<void>("repair_quit") : mock.repairQuit()),
 
   // ---- Etappe 1: Modul Infos (nur lesen; das Backend liest erst, wenn ein Reiter es braucht) ----
   infoSystem: (): Promise<SystemInfo> => (isTauri ? invoke<SystemInfo>("info_system") : mock.infoSystem()),

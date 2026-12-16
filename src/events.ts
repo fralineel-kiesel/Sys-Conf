@@ -1,5 +1,7 @@
 // Kleiner Event-Verteiler. Sowohl echte Tauri-Events als auch die
 // Mock-Daten im Browser landen hier – der Rest der App merkt keinen Unterschied.
+import type { UpdateProgress } from "./update";
+import type { OutputChunk } from "./repairutil";
 import type {
   FinishedEvent,
   IpProfileEvent,
@@ -50,4 +52,12 @@ export const events = {
   perfProgress: new Emitter<PerfProgress>(),
   // Etappe 5: Fortschritt beim Anwenden (Einrichten)
   setupProgress: new Emitter<SetupProgress>(),
+  // Etappe 7: Fortschritt beim Herunterladen eines Updates
+  updateProgress: new Emitter<UpdateProgress>(),
+  /** Etappe 7: Sys-Conf entfernen – aktueller Schritt als Text */
+  uninstallProgress: new Emitter<string>(),
+  /** Etappe 7: Ausgabe von DISM/SFC (Reparatur „Systemdateien“) */
+  repairOutput: new Emitter<OutputChunk>(),
+  /** Etappe 7: Fenster soll schliessen, während DISM/SFC läuft → nachfragen */
+  repairCloseWarning: new Emitter<void>(),
 };

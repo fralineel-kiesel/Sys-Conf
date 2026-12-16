@@ -2,8 +2,12 @@
 // Update-Check) – nur im Browser.
 //
 //   ?fail=address  „IP-Profil anwenden“ scheitert beim Adress-Schritt → sofortige Wiederherstellung
-//   ?update=new    es gibt eine neuere Version (v9.9.0)
-//   ?update=private | offline | ratelimit   Fehlerfälle beim Update-Check
+//   ?update=new       es gibt eine neuere Version (v9.9.0), Download klappt
+//   ?update=download  wie new, der Download ist langsam (Fortschritt, Abbrechen)
+//   ?update=badhash   wie new, der Download scheitert an der Prüfsumme
+//   ?update=nodigest  neue Version, aber GitHub liefert keine Prüfsumme → kein Download
+//   ?update=none | private | offline | ratelimit   aktuell bzw. Fehlerfälle
+//   (private = 404 = noch kein Release; die Installationsart folgt ?portable=1 bzw. ?mode=installed)
 //   ?win=10        Windows 10 22H2 statt Windows 11 simulieren
 //   ?portable=1    portabler Modus (Ordner "Sys-Conf-Daten" neben der .exe)
 //   ?portable=readonly  portabler Ordner nicht beschreibbar → Rückfall auf %APPDATA%
@@ -13,7 +17,7 @@ import { ADAPTERS } from "./mock";
 import { loadConfig } from "./mock-diag";
 import { maskToPrefix } from "./netutil";
 import type { AdapterInfo, AutostartStatus, DataLocation, IpProfile, IpProfilePreview, WindowsVersion } from "./types";
-import { interpretRelease, isReleaseUrl, RELEASES_URL, type ReleaseCheck } from "./update";
+import { isReleaseUrl, NO_RELEASE, RELEASES_URL, type InstallMode, type UpdateDownloadResult, type UpdateInfo } from "./update";
 
 const params = new URLSearchParams(location.search);
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -185,9 +189,12 @@ export async function ipProfileRevert(): Promise<void> {
 
 let compact = false;
 
-export async function setCompact(enabled: boolean): Promise<boolean> {
+export async function setCompact(enabled: boolean, view: "net" | "temps" = "net"): Promise<boolean> {
+  // Im Browser lässt sich das Fenster nicht verkleinern: der Kasten (compact-sim) bekommt die Höhe der Ansicht
+  document.body.classList.toggle("compact-sim-temps", enabled && view === "temps");
+  const changed = compact !== enabled;
   compact = enabled;
-  events.compact.emit(compact);
+  if (changed) events.compact.emit(compact);
   return compact;
 }
 
@@ -248,19 +255,63 @@ export async function openReleasePage(url: string): Promise<void> {
   console.info("[Mock] würde im Browser öffnen:", url);
 }
 
-/** Antwort der GitHub-API simulieren (?update=new|private|offline|ratelimit, sonst aktuell) */
-export async function latestRelease(): Promise<ReleaseCheck> {
-  await delay(300);
-  switch (params.get("update")) {
-    case "new":
-      return interpretRelease(200, { tag_name: "v9.9.0", html_url: `${RELEASES_URL}/tag/v9.9.0` });
-    case "private":
-      return interpretRelease(404, { message: "Not Found" });
-    case "ratelimit":
-      return interpretRelease(403, { message: "API rate limit exceeded" });
-    case "offline":
-      return { kind: "error", reason: "offline" };
-    default:
-      return interpretRelease(200, { tag_name: `v${__APP_VERSION__}`, html_url: `${RELEASES_URL}/tag/v${__APP_VERSION__}` });
+/** Installationsart im Mock: ?portable=1 → portabel, ?mode=installed|loose, sonst installiert. */
+export function mockInstallMode(): InstallMode {
+  if (params.get("portable") === "1") return "portable";
+  const m = params.get("mode");
+  return m === "loose" ? "loose" : "installed";
+}
+
+const MOCK_HINT: Record<InstallMode, string> = {
+  installed: "Sys-Conf schliessen und den Installer starten – er ersetzt die alte Version, Einstellungen und Daten bleiben. Windows fragt beim Start eventuell nach (SmartScreen), weil die Datei nicht signiert ist.",
+  portable: "Sys-Conf schliessen, das ZIP entpacken und nur die neue sys-conf.exe über die alte kopieren. Den Ordner Sys-Conf-Daten daneben behalten – darin liegen Einstellungen und Profile.",
+  loose: "Sys-Conf schliessen und die alte sys-conf.exe durch die neue ersetzen. Einstellungen liegen in %APPDATA%\\Sys-Conf und bleiben erhalten.",
+};
+const MOCK_ASSET: Record<InstallMode, string> = { installed: "Sys-Conf_9.9.0_x64-setup.exe", portable: "Sys-Conf_9.9.0_portable.zip", loose: "sys-conf.exe" };
+
+/** Antwort von update_check simulieren (?update=…). */
+export async function updateCheck(): Promise<UpdateInfo> {
+  await delay(400);
+  const u = params.get("update");
+  const mode = mockInstallMode();
+  if (u === "private") throw NO_RELEASE;
+  if (u === "ratelimit") throw "GitHub-Abfragelimit erreicht – bitte später erneut versuchen.";
+  if (u === "offline") throw "Der Server wurde nicht gefunden (keine Internetverbindung?).";
+  const newer = u === "new" || u === "download" || u === "badhash" || u === "nodigest";
+  return {
+    current: __APP_VERSION__,
+    latest: newer ? "9.9.0" : __APP_VERSION__,
+    newer,
+    releaseUrl: `${RELEASES_URL}/tag/v${newer ? "9.9.0" : __APP_VERSION__}`,
+    mode,
+    assetName: newer ? MOCK_ASSET[mode] : null,
+    assetSize: newer ? 9_437_184 : null,
+    problem: u === "nodigest" ? "GitHub liefert für diese Datei keine Prüfsumme – Sys-Conf lädt sie darum nicht herunter. Bitte von der Release-Seite laden." : null,
+    hint: MOCK_HINT[mode],
+  };
+}
+
+let updCancel = false;
+/** Download simulieren: Fortschritt über das Event, nichts wird gespeichert. */
+export async function updateDownload(): Promise<UpdateDownloadResult> {
+  const u = params.get("update");
+  const mode = mockInstallMode();
+  updCancel = false;
+  const total = 9_437_184;
+  const steps = u === "download" ? 120 : 12;
+  for (let i = 1; i <= steps; i++) {
+    await delay(u === "download" ? 250 : 120);
+    if (updCancel) return { outcome: "cancelled", message: "Abgebrochen – die Teildatei wurde gelöscht.", fileName: null, hint: null };
+    events.updateProgress.emit({ done: Math.round((total * i) / steps), total });
   }
+  if (u === "badhash") throw "Die heruntergeladene Datei passt nicht zur Prüfsumme von GitHub. Sie wurde gelöscht. Bitte später erneut versuchen.";
+  return { outcome: "done", message: `v9.9.0 heruntergeladen: ${MOCK_ASSET[mode]} im Download-Ordner (Prüfsumme stimmt).`, fileName: MOCK_ASSET[mode], hint: MOCK_HINT[mode] };
+}
+
+export async function updateCancel(): Promise<void> {
+  updCancel = true;
+}
+
+export async function updateOpenFolder(): Promise<void> {
+  console.info("[Mock] würde den Download-Ordner im Explorer öffnen");
 }

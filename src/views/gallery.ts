@@ -3,6 +3,8 @@
 import { createHistory } from "../tempsutil";
 import type { PawnioState, PawnioStatus, TempReading } from "../temptypes";
 import { adminTempNotice, installSheetContent, pawnioCardBody } from "./pawnio";
+import { uninstallResultContent, uninstallSheetContent } from "./uninstall";
+import { createRepairsCard, firewallSheetContent, sysfilesRunning, sysfilesSheetContent, tempSheetContent } from "./checks/repair";
 import type { CoolingSample, Finding } from "../checktypes";
 import { mockCoolingResult } from "../mock-checks";
 import { summarize, summaryText } from "../checksutil";
@@ -14,6 +16,8 @@ import { perfGallery } from "./power/gallery";
 import { setupGallery } from "./setup/gallery";
 import { h } from "../ui/dom";
 import { sensorView } from "./temps/sensor";
+import { compactTempLine } from "./compact/temps";
+import { REASON_ADMIN, REASON_IGPU, REASON_PAWNIO, type CompactTemp } from "../compactutil";
 import { ataTable, smartContent } from "./infos/smart";
 import { icon, type IconName } from "../ui/icons";
 import { createLatencyGraph } from "../ui/latencygraph";
@@ -365,6 +369,27 @@ export function createGallery(): HTMLElement {
         })(),
       ),
       section(
+        "KOMPAKT: TEMPS (NORMAL · WARM · HEISS · GRÜNDE STATT LEERER FELDER)",
+        h(
+          "div",
+          { class: "card compact-temps gallery-compact" },
+          ...(
+            [
+              { key: null, label: "CPU", sub: null, reading: { value: 52, limits: { warm: 80, hot: 90, source: "default" }, level: "ok" }, reason: null, detail: null, needsPage: false },
+              { key: null, label: "Grafik", sub: "NVIDIA RTX A2000", reading: { value: 84, limits: { warm: 80, hot: 90, source: "default" }, level: "warm" }, reason: null, detail: null, needsPage: false },
+              { key: null, label: "Laufwerk (wärmstes)", sub: "SAMSUNG MZVL2512", reading: { value: 77, limits: { warm: 65, hot: 75, source: "default" }, level: "hot" }, reason: null, detail: null, needsPage: false },
+              { key: null, label: "CPU", sub: null, reading: null, reason: REASON_PAWNIO, detail: "PawnIO lässt sich in der normalen Ansicht installieren.", needsPage: true },
+              { key: null, label: "CPU", sub: null, reading: null, reason: REASON_ADMIN, detail: "", needsPage: true },
+              { key: null, label: "Grafik", sub: "Intel(R) Iris(R) Xe Graphics", reading: null, reason: REASON_IGPU, detail: "", needsPage: false },
+            ] as CompactTemp[]
+          ).map((t) => {
+            const l = compactTempLine(() => status("Galerie: würde zur Seite Temps wechseln"));
+            l.set(t, Date.now());
+            return l.el;
+          }),
+        ),
+      ),
+      section(
         "SMART-DETAILS",
         smartContent({
           s: "ok",
@@ -418,6 +443,95 @@ export function createGallery(): HTMLElement {
           h("div", { class: "sheet-icon ic-dark" }, icon("shield")),
           installSheetContent({ ...demoPawnio("missing"), localInstaller: true }, () => status("Galerie: würde installieren"), () => status("Galerie: abgebrochen")),
         ),
+      ),
+      section(
+        "SYS-CONF ENTFERNEN: SHEET (INSTALLIERT · PORTABEL) UND ERGEBNIS",
+        ...(() => {
+          const T = (id: string, label: string, path: string, when: "now" | "exit") => ({ id, label, path, when });
+          const targets = [
+            T("data", "Datenordner (Einstellungen, Profile, Presets, Protokoll, Daten für Rückgängig)", "C:\\Users\\muster\\AppData\\Roaming\\Sys-Conf", "now"),
+            T("webview", "Daten der Oberfläche (WebView2: Anzeige-Einstellungen, Cache)", "C:\\Users\\muster\\AppData\\Local\\app.sysconf.desktop", "exit"),
+          ];
+          const on = { start: () => status("Galerie: würde entfernen"), cancel: () => status("Galerie: abgebrochen"), showPower: () => status("Galerie: würde Leistung öffnen") };
+          const sheet = (el: HTMLElement) => h("div", { class: "sheet sheet-wide gallery-sheet" }, h("div", { class: "sheet-icon ic-dark" }, icon("warning")), el);
+          const done = { finish: () => status("Galerie: würde beenden"), openFolder: () => status("Galerie: würde Ordner öffnen"), close: () => status("Galerie: Fertig") };
+          return [
+            sheet(
+              uninstallSheetContent(
+                { plan: { mode: "installed", targets, removeRunValue: true, uninstaller: "C:\\Users\\muster\\AppData\\Local\\Sys-Conf\\uninstall.exe", pawnio: { defaultOn: false, bySysconf: false }, backupOffered: true, stays: [], exitAfter: true }, account: "PC-042\\admin", otherAccount: true, backupFiles: 3 },
+                on,
+              ),
+            ),
+            sheet(
+              uninstallSheetContent(
+                { plan: { mode: "portable", targets: [], removeRunValue: true, uninstaller: null, pawnio: null, backupOffered: false, stays: ["Der USB-Stick bzw. Ordner E:\\Tools\\Sys-Conf (sys-conf.exe und Sys-Conf-Daten) bleibt unverändert."], exitAfter: false }, account: "PC-042\\muster", otherAccount: false, backupFiles: 0 },
+                on,
+              ),
+            ),
+            sheet(
+              uninstallResultContent(
+                {
+                  outcome: "done",
+                  message: "Erledigt. Beim Beenden löscht Sys-Conf die Daten der Oberfläche. Die Datei sys-conf.exe bitte danach von Hand löschen.",
+                  steps: [
+                    { label: "Sicherung angelegt", ok: true, detail: "C:\\Users\\muster\\Documents\\Sys-Conf Sicherung 2026-12-16" },
+                    { label: "Datenordner gelöscht", ok: true, detail: null },
+                    { label: "Zwischenspeicher", ok: false, detail: "1 Einträge gesperrt" },
+                  ],
+                  stays: ["Die Datei sys-conf.exe in C:\\Users\\muster\\Downloads – sie kann sich nicht selbst löschen. Nach dem Beenden von Hand löschen."],
+                  backupDir: "C:\\Users\\muster\\Documents\\Sys-Conf Sicherung 2026-12-16",
+                  exitAfter: true,
+                  mode: "loose",
+                },
+                done,
+              ),
+            ),
+            sheet(uninstallResultContent({ outcome: "aborted", message: "PawnIO wurde nicht deinstalliert (Abgebrochen.) – Sys-Conf hat sonst nichts verändert.", steps: [{ label: "PawnIO", ok: false, detail: "Abgebrochen." }], stays: [], backupDir: null, exitAfter: false, mode: "installed" }, done)),
+          ];
+        })(),
+      ),
+      section(
+        "CHECKS: REPARATUREN (KARTE · TEMP · FIREWALL · SYSTEMDATEIEN)",
+        createRepairsCard(),
+        ...(() => {
+          const sheet = (ic: "folder" | "shield" | "wrench", el: HTMLElement) => h("div", { class: "sheet sheet-wide gallery-sheet" }, h("div", { class: "sheet-icon ic-dark" }, icon(ic)), el);
+          const on = { start: () => status("Galerie: würde starten"), cancel: () => status("Galerie: abgebrochen") };
+          const profiles = [
+            { profile: "domain" as const, label: "Domänennetzwerk", state: "on" as const },
+            { profile: "private" as const, label: "Privates Netzwerk", state: "off" as const },
+            { profile: "public" as const, label: "Öffentliches Netzwerk", state: "off" as const },
+          ];
+          const run = sysfilesRunning();
+          run.push("dism", "Tool zur Abbildverwaltung für die Bereitstellung\r\nVersion: 10.0.26100.1\r\n\r\n[==========                62.3%                ]");
+          return [
+            sheet(
+              "folder",
+              tempSheetContent(
+                {
+                  roots: [
+                    { id: "user", label: "Temp-Ordner des Kontos PC-042\\admin", path: "C:\\Users\\admin\\AppData\\Local\\Temp", count: { files: 1834, bytes: 2_473_000_000, truncated: false } },
+                    { id: "system", label: "Temp-Ordner von Windows", path: "C:\\Windows\\Temp", count: { files: 212, bytes: 318_000_000, truncated: false } },
+                  ],
+                  recycle: { bytes: 734_000_000, items: 57 },
+                  account: "PC-042\\admin",
+                  otherAccount: true,
+                  admin: true,
+                },
+                on,
+              ),
+            ),
+            sheet("shield", firewallSheetContent({ offer: true, enable: ["private", "public"], reason: null, needsAdmin: false, profiles }, on)),
+            sheet(
+              "shield",
+              firewallSheetContent(
+                { offer: false, enable: [], reason: "Die Firewall wird per Richtlinie verwaltet (z. B. von der Firma). Sys-Conf ändert daran nichts – bitte die IT fragen.", needsAdmin: false, profiles },
+                on,
+              ),
+            ),
+            sheet("wrench", sysfilesSheetContent(on)),
+            sheet("wrench", run.el),
+          ];
+        })(),
       ),
       section(
         "CHECKS: BEFUND-ZEILE (ALLE ZUSTÄNDE)",
