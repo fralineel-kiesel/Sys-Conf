@@ -51,7 +51,6 @@ pub fn decide(portable_dir_exists: bool, exe_dir: &str, install_location: Option
 
 /// Alles, was man über diese Sys-Conf weiss.
 #[derive(Debug, Clone)]
-#[allow(dead_code)] // Pfade braucht das Deinstallieren (uninstall.rs)
 pub struct Info {
     pub mode: InstallMode,
     pub exe: PathBuf,

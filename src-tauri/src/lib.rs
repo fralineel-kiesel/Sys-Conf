@@ -95,6 +95,7 @@ mod tables;
 mod temps;
 mod traffic;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod uninstall;
 mod update;
 // Teile werden nur unter Windows benutzt (unter Linux nur Tests)
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -347,6 +348,10 @@ pub fn run() {
             update::update_download,
             update::update_cancel,
             update::update_open_folder,
+            uninstall::uninstall_preview,
+            uninstall::uninstall_run,
+            uninstall::uninstall_finish,
+            uninstall::uninstall_open_folder,
             desktop::autostart_get,
             desktop::autostart_set,
             desktop::open_release_page,
@@ -410,6 +415,8 @@ pub fn run() {
             checks::cooling::stop_with(checks::cooling::End::Closing);
             // Leistung: laufendes Anwenden zwischen zwei Einstellungen anhalten (Snapshot liegt schon)
             perf::exec::cancel();
+            // Sys-Conf entfernen: WebView2-Daten (erst jetzt frei) löschen, dann Deinstaller starten
+            uninstall::on_exit();
         }
     });
 }

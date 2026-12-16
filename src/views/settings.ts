@@ -6,6 +6,7 @@
 //   UPDATES      Beim Start prüfen, Jetzt prüfen
 //   CPU-TEMPERATUR  PawnIO: Zustand, Installieren / Deinstallieren (Zustand erst beim Öffnen)
 //   INFO         Version, Windows, Tasten
+//   SYS-CONF ENTFERNEN  Deinstallieren (Etappe 7, views/uninstall.ts) – bewusst die unterste Karte
 import { backend, errorText } from "../api";
 import { config, onConfigChange, updateConfig } from "../config";
 import { MODULES } from "../modules";
@@ -35,6 +36,7 @@ import { badge, checkbox, copyable, kvRow, pageHead, panel, progress, radio, sta
 import { validateTarget } from "../validate";
 import { windowsLabel } from "./overview";
 import { pawnioCard } from "./pawnio";
+import { openUninstallSheet, uninstallCard } from "./uninstall";
 
 const START_VIEWS: { value: Settings["startView"]; label: string }[] = [
   { value: "last", label: "Zuletzt verwendet" },
@@ -57,6 +59,8 @@ export function createSettings(): HTMLElement {
   // PawnIO immer hier (in Temps nur, wenn relevant) – Inhalt kommt aus views/pawnio.ts
   const pawnioPanel = panel("CPU-TEMPERATUR: PAWNIO", {});
   replaceChildren(pawnioPanel.body, h("span", { class: "dim" }, "Wird geprüft …"));
+  const removePanel = panel("SYS-CONF ENTFERNEN", {});
+  uninstallCard(removePanel.body);
   pawnioCard(pawnioPanel.body);
 
   const resetBtn = tbutton("Auf Standard zurücksetzen", {
@@ -78,7 +82,7 @@ export function createSettings(): HTMLElement {
     "section",
     { class: "view settings page-narrow", "data-view": "settings" },
     pageHead("sliders", "Einstellungen", [h("span", {}, "Darstellung, Fenster, Datenordner, Updates und PawnIO")], [], "gray"),
-    h("div", { class: "stack" }, look.el, general.el, windowPanel.el, data.el, updates.el, pawnioPanel.el, info.el, h("div", {}, resetBtn)),
+    h("div", { class: "stack" }, look.el, general.el, windowPanel.el, data.el, updates.el, pawnioPanel.el, info.el, h("div", {}, resetBtn), removePanel.el),
   );
 
   // --- DARSTELLUNG --------------------------------------------------------------
@@ -363,6 +367,13 @@ export function createSettings(): HTMLElement {
       run: () => backend.openDataFolder().catch((e) => status(errorText(e), "error")),
     },
   ]);
+  registerCommand({
+    id: "setting.uninstall",
+    title: "Sys-Conf entfernen …",
+    category: "EINSTELLUNG",
+    keywords: "deinstallieren löschen entfernen uninstall",
+    run: () => openUninstallSheet(),
+  });
   registerCommand({
     id: "setting.update",
     title: "Nach Updates suchen",

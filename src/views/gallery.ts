@@ -3,6 +3,7 @@
 import { createHistory } from "../tempsutil";
 import type { PawnioState, PawnioStatus, TempReading } from "../temptypes";
 import { adminTempNotice, installSheetContent, pawnioCardBody } from "./pawnio";
+import { uninstallResultContent, uninstallSheetContent } from "./uninstall";
 import type { CoolingSample, Finding } from "../checktypes";
 import { mockCoolingResult } from "../mock-checks";
 import { summarize, summaryText } from "../checksutil";
@@ -441,6 +442,52 @@ export function createGallery(): HTMLElement {
           h("div", { class: "sheet-icon ic-dark" }, icon("shield")),
           installSheetContent({ ...demoPawnio("missing"), localInstaller: true }, () => status("Galerie: würde installieren"), () => status("Galerie: abgebrochen")),
         ),
+      ),
+      section(
+        "SYS-CONF ENTFERNEN: SHEET (INSTALLIERT · PORTABEL) UND ERGEBNIS",
+        ...(() => {
+          const T = (id: string, label: string, path: string, when: "now" | "exit") => ({ id, label, path, when });
+          const targets = [
+            T("data", "Datenordner (Einstellungen, Profile, Presets, Protokoll, Daten für Rückgängig)", "C:\\Users\\muster\\AppData\\Roaming\\Sys-Conf", "now"),
+            T("webview", "Daten der Oberfläche (WebView2: Anzeige-Einstellungen, Cache)", "C:\\Users\\muster\\AppData\\Local\\app.sysconf.desktop", "exit"),
+          ];
+          const on = { start: () => status("Galerie: würde entfernen"), cancel: () => status("Galerie: abgebrochen"), showPower: () => status("Galerie: würde Leistung öffnen") };
+          const sheet = (el: HTMLElement) => h("div", { class: "sheet sheet-wide gallery-sheet" }, h("div", { class: "sheet-icon ic-dark" }, icon("warning")), el);
+          const done = { finish: () => status("Galerie: würde beenden"), openFolder: () => status("Galerie: würde Ordner öffnen"), close: () => status("Galerie: Fertig") };
+          return [
+            sheet(
+              uninstallSheetContent(
+                { plan: { mode: "installed", targets, removeRunValue: true, uninstaller: "C:\\Users\\muster\\AppData\\Local\\Sys-Conf\\uninstall.exe", pawnio: { defaultOn: false, bySysconf: false }, backupOffered: true, stays: [], exitAfter: true }, account: "PC-042\\admin", otherAccount: true, backupFiles: 3 },
+                on,
+              ),
+            ),
+            sheet(
+              uninstallSheetContent(
+                { plan: { mode: "portable", targets: [], removeRunValue: true, uninstaller: null, pawnio: null, backupOffered: false, stays: ["Der USB-Stick bzw. Ordner E:\\Tools\\Sys-Conf (sys-conf.exe und Sys-Conf-Daten) bleibt unverändert."], exitAfter: false }, account: "PC-042\\muster", otherAccount: false, backupFiles: 0 },
+                on,
+              ),
+            ),
+            sheet(
+              uninstallResultContent(
+                {
+                  outcome: "done",
+                  message: "Erledigt. Beim Beenden löscht Sys-Conf die Daten der Oberfläche. Die Datei sys-conf.exe bitte danach von Hand löschen.",
+                  steps: [
+                    { label: "Sicherung angelegt", ok: true, detail: "C:\\Users\\muster\\Documents\\Sys-Conf Sicherung 2026-12-16" },
+                    { label: "Datenordner gelöscht", ok: true, detail: null },
+                    { label: "Zwischenspeicher", ok: false, detail: "1 Einträge gesperrt" },
+                  ],
+                  stays: ["Die Datei sys-conf.exe in C:\\Users\\muster\\Downloads – sie kann sich nicht selbst löschen. Nach dem Beenden von Hand löschen."],
+                  backupDir: "C:\\Users\\muster\\Documents\\Sys-Conf Sicherung 2026-12-16",
+                  exitAfter: true,
+                  mode: "loose",
+                },
+                done,
+              ),
+            ),
+            sheet(uninstallResultContent({ outcome: "aborted", message: "PawnIO wurde nicht deinstalliert (Abgebrochen.) – Sys-Conf hat sonst nichts verändert.", steps: [{ label: "PawnIO", ok: false, detail: "Abgebrochen." }], stays: [], backupDir: null, exitAfter: false, mode: "installed" }, done)),
+          ];
+        })(),
       ),
       section(
         "CHECKS: BEFUND-ZEILE (ALLE ZUSTÄNDE)",

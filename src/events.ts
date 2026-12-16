@@ -53,4 +53,6 @@ export const events = {
   setupProgress: new Emitter<SetupProgress>(),
   // Etappe 7: Fortschritt beim Herunterladen eines Updates
   updateProgress: new Emitter<UpdateProgress>(),
+  /** Etappe 7: Sys-Conf entfernen – aktueller Schritt als Text */
+  uninstallProgress: new Emitter<string>(),
 };

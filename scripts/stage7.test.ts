@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { COMPACT_SIZE, compactCpu, compactDrive, compactGpu, compactKindFor, compactLevel, compactPollers, hasCompactButton, REASON_ADMIN, REASON_IGPU, REASON_PAWNIO } from "../src/compactutil.ts";
 import { LATEST_API, MODE_FILE, NO_RELEASE } from "../src/update.ts";
+import { accountHint, confirmLabel, hasWork, pawnioHint, removeLines, resultTitle, staysLines, WINDOWS_STAYS, type UninstallPlan } from "../src/uninstallutil.ts";
 import { otherAccountWarning, splitPrograms, USER_SCOPE_TEXT, validProgramId } from "../src/setuputil.ts";
 
 const eq = (a: unknown, b: unknown, msg: string) => {
@@ -156,4 +157,48 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf-8");
     eq(MODE_FILE[m].length > 0, true, `Dateiart ${m} benannt`);
   }
   for (const f of [rs, http, read("../src/ui/updates.ts")]) eq(f.includes("ß"), false, "„ss“ statt „ß“ (Update)");
+}
+
+// ---- 4. Sys-Conf entfernen --------------------------------------------------------------------
+{
+  const rs = read("../src-tauri/src/uninstall.rs");
+  const api = read("../src/api.ts");
+  const mock = read("../src/mock-uninstall.ts");
+  const base: UninstallPlan = { mode: "installed", targets: [], removeRunValue: false, uninstaller: null, pawnio: null, backupOffered: false, stays: [], exitAfter: false };
+  const data = { id: "data", label: "Datenordner", path: "C:\\U\\Roaming\\Sys-Conf", when: "now" as const };
+  const web = { id: "webview", label: "Oberfläche", path: "C:\\U\\Local\\app.sysconf.desktop", when: "exit" as const };
+
+  // Frontend schickt nur zwei Häkchen
+  eq(/invoke<UninstallResult>\("uninstall_run", \{ pawnio, backup \}\)/.test(api), true, "uninstall_run nur mit zwei Häkchen (kein Pfad)");
+  eq(/pub async fn uninstall_run\(app: tauri::AppHandle, pawnio: bool, backup: bool\)/.test(rs), true, "Backend nimmt nur bool an");
+  eq(/invoke<UninstallPreview>\("uninstall_preview"\)/.test(api), true, "Vorschau ohne Argumente");
+  // Feste Liste im Backend
+  eq(rs.includes('pub const DATA_DIR: &str = "Sys-Conf";') && rs.includes('pub const WEBVIEW_DIR: &str = "app.sysconf.desktop";') && rs.includes('pub const TEMP_DIR: &str = "Sys-Conf";'), true, "feste Orte (Datenordner, WebView2, Temp)");
+  eq(read("../src-tauri/tauri.conf.json").includes('"identifier": "app.sysconf.desktop"'), true, "WebView2-Ordner = identifier aus tauri.conf.json");
+  eq(/cmd\.exe|powershell|MOVEFILE_DELAY_UNTIL_REBOOT|schtasks/i.test(rs.replace(/\/\/.*$/gm, "")), false, "kein cmd, PowerShell, Neustart-Löschen oder geplante Aufgabe (nur Code, ohne Kommentare)");
+  eq(rs.includes("FILE_ATTRIBUTE_REPARSE_POINT") && rs.includes("symlink_metadata"), true, "Links/Junctions werden erkannt und nicht verfolgt");
+  eq(/PAWNIO[\s\S]*?zuerst/i.test(rs) && rs.indexOf("uninstall_now()") < rs.indexOf("make_backup(&data.path)") && rs.indexOf("make_backup(&data.path)") < rs.indexOf("remove_tree(&t.path)"), true, "Reihenfolge: PawnIO → Sicherung → Löschen");
+
+  // Texte
+  eq(WINDOWS_STAYS.startsWith("Änderungen an Windows (Einstellungen, Modi, entfernte Apps, installierte Programme) bleiben."), true, "Hinweis „Änderungen an Windows bleiben“ wörtlich");
+  eq(confirmLabel({ ...base, mode: "portable" }), "Spuren entfernen", "portabel: „Spuren entfernen“ (läuft weiter)");
+  eq(confirmLabel({ ...base, mode: "installed", exitAfter: true }), "Entfernen und beenden", "installiert: „Entfernen und beenden“");
+  eq(confirmLabel({ ...base, mode: "loose", exitAfter: false }), "Entfernen", "nur PawnIO (fremde Daten bleiben): kein „beenden“ im Knopf");
+  eq(hasWork(base, false), false, "nichts vorhanden → nichts zu tun (Knopf aus)");
+  const inst = { ...base, targets: [data, web], removeRunValue: true, uninstaller: "C:\\P\\uninstall.exe", pawnio: { defaultOn: true, bySysconf: true }, backupOffered: true, exitAfter: true };
+  const lines = removeLines(inst, true);
+  eq(lines[0].startsWith("PawnIO"), true, "PawnIO steht zuerst");
+  eq(lines.some((l) => l.includes("beim Beenden")), true, "WebView2 erst beim Beenden – im Sheet gesagt");
+  eq(lines[lines.length - 1].includes("Windows-Deinstaller"), true, "Deinstaller zuletzt");
+  eq(removeLines(inst, false).some((l) => l.startsWith("PawnIO")), false, "Häkchen aus → PawnIO nicht in der Liste");
+  const stays = staysLines(inst, true, "PC\\lino");
+  eq(stays.some((l) => l.includes("Berichte")) && stays.some((l) => l.includes("Sicherungskopie")) && stays.some((l) => l.includes("PC\\lino")), true, "„Bleibt“: Berichte, Sicherung, andere Konten");
+  eq(pawnioHint({ ...base, pawnio: { defaultOn: false, bySysconf: false } }, "X")?.includes("schon vor Sys-Conf da. X"), true, "fremdes PawnIO: Hinweis auf andere Programme");
+  eq(accountHint({ plan: base, account: "PC\\admin", otherAccount: true, backupFiles: 0 })?.includes("PC\\admin"), true, "anderes Konto wird genannt");
+  eq(accountHint({ plan: base, account: "PC\\a", otherAccount: null, backupFiles: 0 }), null, "unbekannt → kein Hinweis");
+  eq(resultTitle({ outcome: "aborted", message: "", steps: [], stays: [], backupDir: null, exitAfter: false, mode: "installed" }), "Nichts entfernt", "Abbruch durch PawnIO → „Nichts entfernt“");
+  // Mock-Texte = Rust
+  for (const t of ["Erledigt. Beim Beenden löscht Sys-Conf die Daten der Oberfläche und startet dann den Windows-Deinstaller.", "Erledigt. Die Spuren auf diesem PC sind entfernt, der Stick ist unverändert."])
+    eq(mock.includes(t) && rs.includes(t), true, `Ergebnistext Mock = Rust: ${t.slice(0, 40)} …`);
+  for (const f of [rs, mock, read("../src/uninstallutil.ts"), read("../src/views/uninstall.ts")]) eq(f.includes("ß"), false, "„ss“ statt „ß“ (Entfernen)");
 }

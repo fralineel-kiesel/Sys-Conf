@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { events } from "./events";
 import * as mock from "./mock";
 import type { UpdateDownloadResult, UpdateInfo, UpdateProgress } from "./update";
+import type { UninstallPreview, UninstallResult } from "./uninstallutil";
 import type { BatteryInfo, DiskHealth, HardwareInfo, Program, StorageInfo, SystemInfo, Val } from "./infotypes";
 import type { PawnioProgress, PawnioResult, PawnioStatus, SmartDetails, TempsRequest, TempsSnapshot } from "./temptypes";
 import type { CheckRun, CoolingAvailability, CoolingState, Finding, JobInfo, LastResult } from "./checktypes";
@@ -75,6 +76,7 @@ export async function initBackend(): Promise<void> {
     listen<PerfProgress>("perf-progress", (e) => events.perfProgress.emit(e.payload)),
     listen<SetupProgress>("setup-progress", (e) => events.setupProgress.emit(e.payload)),
     listen<UpdateProgress>("update-progress", (e) => events.updateProgress.emit(e.payload)),
+    listen<string>("uninstall-progress", (e) => events.uninstallProgress.emit(e.payload)),
   ]);
 }
 
@@ -254,6 +256,15 @@ export const backend = {
   updateDownload: (): Promise<UpdateDownloadResult> => (isTauri ? invoke<UpdateDownloadResult>("update_download") : mock.updateDownload()),
   updateCancel: (): Promise<void> => (isTauri ? invoke<void>("update_cancel") : mock.updateCancel()),
   updateOpenFolder: (): Promise<void> => (isTauri ? invoke<void>("update_open_folder") : mock.updateOpenFolder()),
+
+  /** Etappe 7: Sys-Conf entfernen. Vorschau = feste Liste des Backends (uninstall.rs) */
+  uninstallPreview: (): Promise<UninstallPreview> => (isTauri ? invoke<UninstallPreview>("uninstall_preview") : mock.uninstallPreview()),
+  /** Nur zwei Häkchen – kein Pfad, keine Liste vom Frontend */
+  uninstallRun: (pawnio: boolean, backup: boolean): Promise<UninstallResult> =>
+    isTauri ? invoke<UninstallResult>("uninstall_run", { pawnio, backup }) : mock.uninstallRun(pawnio, backup),
+  /** Sys-Conf beenden (danach löscht das Backend die WebView2-Daten und startet den Deinstaller) */
+  uninstallFinish: (): Promise<void> => (isTauri ? invoke<void>("uninstall_finish") : mock.uninstallFinish()),
+  uninstallOpenFolder: (): Promise<void> => (isTauri ? invoke<void>("uninstall_open_folder") : mock.uninstallOpenFolder()),
 
   // ---- Etappe 1: Modul Infos (nur lesen; das Backend liest erst, wenn ein Reiter es braucht) ----
   infoSystem: (): Promise<SystemInfo> => (isTauri ? invoke<SystemInfo>("info_system") : mock.infoSystem()),

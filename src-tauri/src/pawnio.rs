@@ -591,6 +591,18 @@ mod imp {
 #[cfg(windows)]
 pub use imp::{installed_version, open_device};
 
+/// Zustand jetzt (für das Deinstallieren von Sys-Conf).
+pub fn status_now() -> PawnioStatus {
+    imp::status()
+}
+
+/// PawnIO deinstallieren (aus „Sys-Conf entfernen“): gleicher Weg wie der Knopf in Temps –
+/// offene Handles zuerst schliessen, Deinstaller signaturgeprüft, UAC.
+pub fn uninstall_now() -> Result<ActionResult, String> {
+    crate::temps::release();
+    imp::uninstall(&|_| {})
+}
+
 // ---------------------------------------------------------------------------
 // Tauri-Commands (das Frontend schickt nur „lokal ja/nein“ – keine Pfade, keine URLs)
 // ---------------------------------------------------------------------------

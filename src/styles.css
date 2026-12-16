@@ -2614,6 +2614,22 @@ body.compact-sim.compact-sim-temps #app {
 .sheet-list li {
   margin: calc(2rem / 12) 0;
 }
+/* Sys-Conf entfernen: Häkchen mit Hinweis darunter, Ergebnisliste mit Punkt */
+.uninstall-option {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2rem / 12);
+}
+.uninstall-option .dim {
+  padding-left: calc(22rem / 12);
+}
+.uninstall-steps {
+  list-style: none;
+  padding-left: 0;
+}
+.uninstall-sheet .sheet-list li {
+  overflow-wrap: anywhere;
+}
 .sheet p.sheet-warn {
   display: flex;
   align-items: center;
