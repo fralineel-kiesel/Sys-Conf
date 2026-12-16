@@ -39,6 +39,18 @@ export interface ProgramInfo {
   summary: string;
   /** Hinweis in der Zeile und im Anwenden-Sheet (z. B. Lizenz im Firmeneinsatz) */
   note?: string | null;
+  /** Gruppe in der Oberfläche (Etappe 7: Browser oben, zuklappbar) */
+  group?: "browser" | "other";
+  /** Link-ID der Herstellerseite (links.rs) – nur Browser */
+  link?: string | null;
+  /** „machine“ = für alle Konten, „user“ = nur das Konto, unter dem winget läuft (laut Manifest) */
+  scope?: "machine" | "user";
+}
+
+/** Prozess- und Sitzungskonto (system::Accounts) */
+export interface Accounts {
+  user: string;
+  sessionUser: string | null;
 }
 
 export interface KeyboardInfo {
@@ -82,6 +94,9 @@ export interface SetupState {
   winget: WingetInfo;
   programs: ProgramInfo[];
   admin: boolean;
+  /** Sys-Conf läuft unter einem anderen Konto als dem angemeldeten (null = unbekannt) */
+  otherAccount: boolean | null;
+  accounts: Accounts;
   win11: boolean;
   build: number;
   keyboard: KeyboardInfo;

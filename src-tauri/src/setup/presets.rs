@@ -224,7 +224,7 @@ pub fn parse(bytes: &[u8]) -> Result<Preset, ParseError> {
             skip(&mut p.skipped, "Programm", e, "unbekannt, übersprungen (erwartet: id)");
             continue;
         };
-        if p.programs.iter().any(|x| x.id.eq_ignore_ascii_case(id)) {
+        if p.programs.iter().any(|x| x.id.eq_ignore_ascii_case(&winget::canonical(id))) {
             skip(&mut p.skipped, "Programm", e, "doppelt, übersprungen");
         } else if let Some(c) = winget::curated(id) {
             p.programs.push(PresetProgram { id: c.id.into(), curated: true });
@@ -451,6 +451,18 @@ mod tests {
             assert!(!BUILTIN_JSON.contains(id), "{id}");
         }
         assert!(builtin().programs.is_empty());
+    }
+
+    #[test]
+    fn altes_firefox_preset_installiert_deutsch() {
+        // Presets vor Etappe 7 enthalten „Mozilla.Firefox“ (englische Ausgabe) – sie funktionieren weiter
+        let p = ok(r#"{"format":1,"programme":[{"id":"Mozilla.Firefox"},"7zip.7zip"]}"#);
+        assert_eq!(p.programs[0], PresetProgram { id: "Mozilla.Firefox.de".into(), curated: true });
+        assert!(p.skipped.is_empty(), "{:?}", p.skipped);
+        // alte und neue ID im selben Preset = doppelt
+        let p = ok(r#"{"format":1,"programme":["Mozilla.Firefox.de","mozilla.firefox"]}"#);
+        assert_eq!(p.programs.len(), 1);
+        assert_eq!(p.skipped.len(), 1);
     }
 
     #[test]

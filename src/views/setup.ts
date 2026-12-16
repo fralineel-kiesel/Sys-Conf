@@ -14,10 +14,11 @@ import { rowsOf } from "../perfutil";
 import { registerCommands } from "../registry";
 import { registerReportSection } from "../reportregistry";
 import { setup } from "../setupstore";
-import { ACCOUNT_SCOPE, CATEGORY_ORDER, HAND_INSTALL, CATEGORY_TITLE, pendingSummary, pendingTotal, presetSelection, PRIVACY_NOT_SET, SETUP_HINT, setupRequest, setupSection } from "../setuputil";
+import { ACCOUNT_SCOPE, CATEGORY_ORDER, HAND_INSTALL, CATEGORY_TITLE, otherAccountWarning, pendingSummary, splitPrograms, pendingTotal, presetSelection, PRIVACY_NOT_SET, SETUP_HINT, setupRequest, setupSection } from "../setuputil";
 import type { LinkOpened, SetupState } from "../setuptypes";
 import { askRestartAsAdmin } from "../ui/admin";
 import { h, replaceChildren, type Child } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { status } from "../ui/statusbar";
 import { linkButton, noticeBox, pageHead, panel, tabs, tbutton } from "../ui/widgets";
 import { pendingBar, settingRow } from "./power/parts";
@@ -45,6 +46,8 @@ export function createSetup(): SetupModule {
   let tab: SetupTab = "apps";
   let sheetOpen = false;
   let selectedPreset = "builtin:fresh";
+  /** Gruppe „Browser“ aufgeklappt (Standard: ja) */
+  let browsersOpen = true;
   const updates = createUpdates();
 
   // --- Kopf -------------------------------------------------------------------------------
@@ -98,7 +101,17 @@ export function createSetup(): SetupModule {
         void setup.load(true);
       },
       (on) => setup.setApplying(on),
+      vendorLinks(),
     );
+  }
+
+  /** Herstellerseite für Browser, die winget nicht installieren konnte */
+  function vendorLinks() {
+    if (!linkUrls) void loadLinks();
+    return {
+      linkFor: (id: string) => setup.state()?.programs.find((p) => p.id.toLowerCase() === id.toLowerCase())?.link ?? null,
+      opener: { urls: linkUrls ?? new Map<string, string>(), onOpen: openLink },
+    };
   }
 
   function showLog(): void {
@@ -248,11 +261,33 @@ export function createSetup(): SetupModule {
     const pending = setup.pending().programs;
     const isOn = (id: string) => [...pending.keys()].some((k) => k.toLowerCase() === id.toLowerCase());
     const state = s.winget.available ? "curated" : "unavailable";
+    if (!linkUrls) void loadLinks();
+    const opener = { urls: linkUrls ?? new Map<string, string>(), onOpen: openLink };
+    const { browsers, others } = splitPrograms(s.programs);
+    // Läuft Sys-Conf unter einem anderen Administratorkonto, landen Programme „nur dieses Konto“ dort
+    if (s.admin && s.otherAccount) out.push(noticeBox({ title: "Anderes Konto", text: otherAccountWarning(s.accounts.user, s.accounts.sessionUser), icon: "warning" }));
+    // Gruppe „Browser“ (Etappe 7): oben, zuklappbar, mit Herstellerseite als Ausweg
+    if (browsers.length) {
+      const pendingHere = browsers.filter((p) => isOn(p.id)).length;
+      const disclosure = h("button", { class: "disclosure", type: "button", "aria-expanded": String(browsersOpen) }, icon("triangle"), "BROWSER");
+      const bc = panel(disclosure, { cls: "setup-browsers", right: [h("span", { class: "dim small" }, pendingHere ? `${pendingHere} vorgemerkt` : `${browsers.length} Browser`)] });
+      disclosure.addEventListener("click", () => {
+        browsersOpen = !browsersOpen;
+        render();
+      });
+      bc.body.hidden = !browsersOpen;
+      replaceChildren(
+        bc.body,
+        h("p", { class: "dim small" }, "Über winget, wie alle Programme. Klappt es nicht, führt „Herstellerseite“ zur offiziellen Download-Seite (ohne Adminrechte geöffnet)."),
+        h("div", { class: "lgrid" }, ...browsers.map((p) => programRow(p, isOn(p.id), (on) => setup.setProgram(p.id, on), state, opener))),
+      );
+      out.push(bc.el);
+    }
     const card = panel("PROGRAMME (KURATIERTE LISTE)", { right: [h("span", { class: "dim small" }, s.winget.available ? `winget${s.winget.version ? ` · App Installer ${s.winget.version}` : ""}` : "winget fehlt")] });
     replaceChildren(
       card.body,
       h("p", { class: "dim small" }, "Installiert wird über winget aus der Quelle „winget“, direkt von den Herstellern. Kein Suchfeld, keine freie Suche – eigene Programme nur über ein Preset."),
-      h("div", { class: "lgrid" }, ...s.programs.map((p) => programRow(p, isOn(p.id), (on) => setup.setProgram(p.id, on), state))),
+      h("div", { class: "lgrid" }, ...others.map((p) => programRow(p, isOn(p.id), (on) => setup.setProgram(p.id, on), state))),
     );
     out.push(card.el);
     const custom = [...pending].filter(([id]) => !s.programs.some((p) => p.id.toLowerCase() === id.toLowerCase()));
@@ -266,7 +301,6 @@ export function createSetup(): SetupModule {
       out.push(pc.el);
     }
     // Von Hand installieren: Sys-Conf öffnet nur die Seite (Regel 21), installiert nichts
-    if (!linkUrls) void loadLinks();
     out.push(handInstallCard(HAND_INSTALL, { elevated: s.admin, urls: linkUrls ?? new Map(), onOpen: openLink }));
     return out;
   }

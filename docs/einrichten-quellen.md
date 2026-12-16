@@ -132,8 +132,6 @@ Alle IDs im Repository WPKGS gefunden; `PackageIdentifier` aus einem echten Mani
 |---|---|---|---|
 | `7zip.7zip` | 7-Zip | Igor Pavlov | `manifests/7/7zip/7zip` |
 | `VideoLAN.VLC` | VLC media player | VideoLAN | `manifests/v/VideoLAN/VLC` |
-| `Mozilla.Firefox` | Mozilla Firefox | Mozilla | `manifests/m/Mozilla/Firefox` |
-| `Google.Chrome` | Google Chrome | Google LLC | `manifests/g/Google/Chrome` |
 | `Mozilla.Thunderbird` | Mozilla Thunderbird | Mozilla | `manifests/m/Mozilla/Thunderbird` |
 | `Notepad++.Notepad++` | Notepad++ | Notepad++ Team | `manifests/n/Notepad++/Notepad++` |
 | `Adobe.Acrobat.Reader.64-bit` | Adobe Acrobat Reader (64-bit) | Adobe | `manifests/a/Adobe/Acrobat/Reader/64-bit` |
@@ -146,7 +144,51 @@ Alle IDs im Repository WPKGS gefunden; `PackageIdentifier` aus einem echten Mani
 | `voidtools.Everything` | Everything | voidtools | `manifests/v/voidtools/Everything` (geprüft 08.12.2026, Version 1.4.1.1032, Lizenz MIT) |
 | `Apple.iTunes` | iTunes | Apple Inc. | `manifests/a/Apple/iTunes` (geprüft 08.12.2026, Version 12.13.12.3, Lizenz „Proprietary“) |
 
-Weggelassen: keine (alle 15 belegt). WizTree, Everything und iTunes stehen nicht im mitgelieferten Preset.
+### Browser (Etappe 7, Gruppe „Browser“ oben in der Liste)
+
+Alle sieben Manifeste am **16.12.2026** im Repository WPKGS gelesen (Stand `master` vom 16.12.2026, Commit `e86342b`).
+Scope = was winget ohne Vorgabe wählt: Laut winget-cli `doc/Settings.md` („Preferences and Requirements“) ist der
+Standard „für den aktuellen Benutzer“, wenn das Manifest einen solchen Installer hat, sonst „für alle“.
+
+| ID | Name | Hersteller (laut Manifest) | Repository-Pfad, Version | Installer, Scope | Herstellerseite (`links.rs`) |
+|---|---|---|---|---|---|
+| `Google.Chrome` | Google Chrome | Google LLC | `manifests/g/Google/Chrome`, 159.0.8154.59 | wix (MSI), `machine`, `ElevationRequirement: elevatesSelf` | `vendor-chrome` → https://www.google.com/chrome/ |
+| `Mozilla.Firefox.de` | Mozilla Firefox (de) | Mozilla | `manifests/m/Mozilla/Firefox/de`, 162.0 (Installer `…/win64/de/…`) | nullsoft, `machine` | `vendor-firefox` → https://www.firefox.com/de/ |
+| `MullvadVPN.MullvadBrowser` | Mullvad Browser | Mullvad VPN | `manifests/m/MullvadVPN/MullvadBrowser`, 16.0.4 | nullsoft, nur `user` | `vendor-mullvad` → https://mullvad.net/de/browser |
+| `ImputNet.Helium` | Helium | The Helium Authors | `manifests/i/ImputNet/Helium`, 0.23.1.1 | nullsoft, `user` und `machine` → `user` | `vendor-helium` → https://helium.computer/ |
+| `Vivaldi.Vivaldi` | Vivaldi | Vivaldi Technologies AS. | `manifests/v/Vivaldi/Vivaldi`, 8.3.4191.57 | exe, `user` und `machine` → `user` | `vendor-vivaldi` → https://vivaldi.com/de/ |
+| `Brave.Brave` | Brave | Brave Software Inc | `manifests/b/Brave/Brave`, 159.1.101.63 | exe, `user` (Silent-Setup) und `machine` (`elevationRequired`) → `user` | `vendor-brave` → https://brave.com/de/ |
+| `DuckDuckGo.DesktopBrowser` | DuckDuckGo | DuckDuckGo | `manifests/d/DuckDuckGo/DesktopBrowser`, 0.184.3.0 | msix (Paket pro Benutzer) | `vendor-duckduckgo` → https://duckduckgo.com/windows |
+
+* **Firefox:** `Mozilla.Firefox` installiert laut Manifest die englische Ausgabe (`PackageName: Mozilla Firefox (en-US)`,
+  Installer `…/win64/en-US/…`). Neu `Mozilla.Firefox.de`. Alte Presets mit `Mozilla.Firefox` werden über
+  `winget::ALIASES` auf `Mozilla.Firefox.de` umgelenkt (Test `altes_firefox_preset_installiert_deutsch`).
+* **Herstellerseiten** am 16.12.2026 aufgerufen (Status 200). `https://www.mozilla.org/de/firefox/` leitet auf
+  `https://www.firefox.com/de/` weiter – eingetragen ist das Ziel. `duckduckgo.com/windows` zeigt „Download the
+  DuckDuckGo Browser for Windows“.
+* **„Nur dieses Konto“:** Mullvad, Helium, Vivaldi, Brave und DuckDuckGo landen im Konto, unter dem winget läuft. Läuft
+  Sys-Conf mit dem Passwort eines anderen Administrators, ist das jenes Konto – Sys-Conf erkennt das
+  (`system::accounts`: `GetUserNameExW` gegen `WTSQuerySessionInformationW`) und sagt es im Sheet und über der Liste.
+
+#### Chrome: warum es scheitern kann (Etappe 7, 1c)
+
+* **Prüfsumme (belegt):** Das Manifest nennt die feste Adresse
+  `https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi` und einen festen `InstallerSha256`.
+  Unter dieser Adresse liefert Google immer die neuste Version. Erscheint eine neue Version, bevor das Manifest
+  nachgeführt ist (am 16.12.2026 stand es noch auf 159.0.8154.59, ReleaseDate 08.12.2026), passt der Hash nicht:
+  winget bricht mit `0x8A150011` (APPINSTALLER_CLI_ERROR_INSTALLER_HASH_MISMATCH, WCLI `returnCodes.md`) ab.
+  Sys-Conf nimmt dafür nie `--ignore-security-hash` oder `--force` (Verbotsliste).
+* **Rechte (wahrscheinlich, ungeprüft):** Der Installer ist eine MSI für alle Konten mit `elevatesSelf`. winget
+  erhöht dafür nicht selbst (WCLI `ShellExecuteInstallerHandler.cpp`: `runas` nur bei `elevationRequired`), sondern
+  verlässt sich auf den Installer. Mit `--silent` läuft die MSI ohne Oberfläche; ob Windows Installer dann ohne
+  Adminrechte noch eine UAC-Abfrage zeigt oder abbricht, ist hier nicht prüfbar. Bricht der Installer mit einem
+  Fehlercode ab, meldet winget `0x8A150006` (WCLI `InstallFlow.cpp`, „ShellExecute install failed“) – das war bisher
+  nicht übersetzt und erscheint jetzt als „Der Installer des Herstellers hat mit einem Fehler aufgehört … ohne
+  Adminrechte scheitern …“. **Test auf dem Yoga 7: Chrome einmal ohne und einmal mit Adminrechten.**
+* **Argumente:** unverändert (`install --id Google.Chrome --exact --source winget --silent --disable-interactivity`
+  + Zustimmung). Exit-Code-Übersetzung geprüft: `0x8A150011` → neuer Text, `0x8A150006` neu.
+
+Weggelassen: keine (alle 20 belegt). WizTree, Everything und iTunes stehen nicht im mitgelieferten Preset.
 
 **Hinweise in der Zeile und im Anwenden-Sheet** (`winget::Program::note`):
 

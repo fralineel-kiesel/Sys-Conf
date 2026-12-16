@@ -381,5 +381,18 @@ export const HAND_INSTALL: HandInstall[] = [
   },
 ];
 
+// ---- Browser (Etappe 7) -------------------------------------------------------------------
+/** Zeilen-Abzeichen „nur dieses Konto“ (winget installiert pro Benutzer, laut Manifest) */
+export const USER_SCOPE_TEXT = "Wird nur für das aktuelle Konto installiert";
+export const USER_SCOPE_TITLE = "Wird nur für das Konto installiert, unter dem Sys-Conf läuft (winget wählt den Installer „für den aktuellen Benutzer“).";
+/** Warnung über der Liste, wenn Sys-Conf unter einem anderen Administratorkonto läuft */
+export function otherAccountWarning(runAs: string, session: string | null): string {
+  return `Sys-Conf läuft unter dem Konto „${runAs}“${session ? `, angemeldet ist „${session}“` : ""}. Programme mit „nur dieses Konto“ landen bei „${runAs}“. Für das eigene Konto: Sys-Conf ohne Adminrechte starten.`;
+}
+/** Programme, die zur Gruppe „Browser“ gehören, oben und zuklappbar */
+export function splitPrograms<T extends { group?: string }>(list: T[]): { browsers: T[]; others: T[] } {
+  return { browsers: list.filter((p) => p.group === "browser"), others: list.filter((p) => p.group !== "browser") };
+}
+
 export const HAND_INSTALL_INTRO = "Diese Programme installiert Sys-Conf nicht – es öffnet nur die offizielle Seite. Nichts davon lässt sich vormerken oder in ein Preset schreiben.";
 export const HAND_ELEVATED_NOTE = "Sys-Conf läuft als Administrator – die Seite öffnet sich trotzdem ohne Adminrechte (über den Explorer). Klappt das nicht, steht hier die Adresse zum Kopieren.";

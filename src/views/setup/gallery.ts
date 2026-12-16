@@ -76,8 +76,9 @@ const RESULT: SetupResult = {
     { kind: "appEntfernen", id: "copilot", label: "Microsoft Copilot", result: "failed", reason: "Windows hat das Entfernen abgelehnt. Manche Apps gehören fest zu Windows und lassen sich nicht entfernen.", fromText: "", toText: "", output: "", needsAdmin: false, uiGroup: null },
     { kind: "programmInstallieren", id: "7zip.7zip", label: "7-Zip", result: "alreadyDone", reason: "Schon installiert – keine Aktualisierung nötig.", fromText: "", toText: "", output: "Ein vorhandenes Paket wurde bereits installiert.", needsAdmin: false, uiGroup: null },
     { kind: "programmInstallieren", id: "VideoLAN.VLC", label: "VLC media player", result: "rebootNeeded", reason: "Installiert – zum Abschluss ist ein Neustart nötig. Sys-Conf startet nicht neu.", fromText: "", toText: "", output: "Erfolgreich installiert.", needsAdmin: false, uiGroup: null },
-    { kind: "programmInstallieren", id: "Mozilla.Firefox", label: "Mozilla Firefox", result: "failed", reason: "Keine Internetverbindung. Bitte verbinden und erneut versuchen.", fromText: "", toText: "", output: "Installation fehlgeschlagen mit Exitcode: 0x8a150107", needsAdmin: false, uiGroup: null },
-    { kind: "programmInstallieren", id: "Google.Chrome", label: "Google Chrome", result: "skipped", reason: "Angehalten – nicht ausgeführt.", fromText: "", toText: "", output: "", needsAdmin: false, uiGroup: null },
+    { kind: "programmInstallieren", id: "Mozilla.Firefox.de", label: "Mozilla Firefox (Deutsch)", result: "failed", reason: "Keine Internetverbindung. Bitte verbinden und erneut versuchen.", fromText: "", toText: "", output: "Installation fehlgeschlagen mit Exitcode: 0x8a150107", needsAdmin: false, uiGroup: null },
+    { kind: "programmInstallieren", id: "Google.Chrome", label: "Google Chrome", result: "failed", reason: "Die Datei beim Hersteller passt nicht zur Prüfsumme in winget, meist weil gerade eine neue Version erschienen ist. Nicht installiert. Später erneut versuchen oder von der Herstellerseite laden.", fromText: "", toText: "", output: "Installation fehlgeschlagen mit Exitcode: 0x8a150011", needsAdmin: false, uiGroup: null },
+    { kind: "programmInstallieren", id: "Brave.Brave", label: "Brave", result: "skipped", reason: "Angehalten – nicht ausgeführt.", fromText: "", toText: "", output: "", needsAdmin: false, uiGroup: null },
   ],
 };
 
@@ -96,6 +97,10 @@ const UPDATES: UpdateItem[] = [
   { title: "Intel Corporation - Display - 32.0.101.6874", kb: null, category: "driver", size: 478_000_000, reboot: true },
   { title: "Security Intelligence-Update für Microsoft Defender Antivirus", kb: "KB2267602", category: "other", size: null, reboot: false },
 ];
+
+/** Galerie: öffnet nichts */
+const OPENER = { urls: new Map([["vendor-chrome", "https://www.google.com/chrome/"]]), onOpen: async () => (status("Galerie: nichts geöffnet"), null) };
+const VENDOR = { linkFor: (id: string) => (id === "Google.Chrome" ? "vendor-chrome" : id === "Mozilla.Firefox.de" ? "vendor-firefox" : null), opener: OPENER };
 
 const sheet = (content: HTMLElement, ic: "window" | "report" = "window") => h("div", { class: "sheet sheet-wide perf-sheet gallery-sheet" }, h("div", { class: "sheet-icon ic-dark" }, icon(ic)), h("div", { class: "sheet-main" }, content));
 
@@ -124,11 +129,17 @@ export function setupGallery(section: Section): HTMLElement[] {
       programRow({ id: "cmd /c calc", name: "cmd /c calc", publisher: "", summary: "" }, false, toast, "invalid"),
       programRow({ id: "VideoLAN.VLC", name: "VLC media player", publisher: "VideoLAN", summary: "Spielt fast alle Video- und Audioformate." }, false, toast, "unavailable"),
     ),
+    section(
+      "EINRICHTEN: BROWSER-ZEILEN (HERSTELLERSEITE · NUR DIESES KONTO · HINWEIS)",
+      programRow({ id: "Google.Chrome", name: "Google Chrome", publisher: "Google LLC", summary: "Webbrowser von Google.", link: "vendor-chrome", scope: "machine" }, true, toast, "curated", OPENER),
+      programRow({ id: "MullvadVPN.MullvadBrowser", name: "Mullvad Browser", publisher: "Mullvad VPN", summary: "Browser mit starkem Schutz der Privatsphäre (auf Basis von Tor Browser).", note: "Wird nur für das aktuelle Konto installiert", link: "vendor-mullvad", scope: "user" }, false, toast, "curated", OPENER),
+      programRow({ id: "ImputNet.Helium", name: "Helium", publisher: "The Helium Authors", summary: "Schlanker Browser auf Basis von Chromium, ohne Werbung und Telemetrie.", note: "Junges Projekt (Version 0.x)", link: "vendor-helium", scope: "user" }, false, toast, "curated", OPENER),
+    ),
     section("EINRICHTEN: EINSTELLUNGS-ZEILE", settingRow(SETTING, { onChange: toast }), settingRow(SETTING, { pending: { k: "bool", v: true }, onChange: toast })),
     section("EINRICHTEN: PRESET-LEISTE", presetBar(PRESETS, "builtin:fresh", { onPick: toast, onImport: toast, onSave: toast, canSave: true })),
     section("EINRICHTEN: VORGEMERKTE ÄNDERUNGEN", pendingBar("12 Änderungen vorgemerkt", toast, toast)),
     section("EINRICHTEN: ANWENDEN-SHEET (DREI GRUPPEN, HÄKCHEN)", sheet(h("div", {}, h("div", { class: "sheet-title" }, "Das wird ausgeführt"), setupPreview(PLAN), acks))),
-    section("EINRICHTEN: ERGEBNISLISTE", sheet(h("div", {}, h("div", { class: "sheet-title" }, "Ergebnis"), setupResultView(RESULT)))),
+    section("EINRICHTEN: ERGEBNISLISTE", sheet(h("div", {}, h("div", { class: "sheet-title" }, "Ergebnis"), setupResultView(RESULT, VENDOR)))),
     section("EINRICHTEN: PROTOKOLL", sheet(h("div", {}, h("div", { class: "sheet-title" }, "Protokoll"), logContent(LOG)), "report")),
     section("EINRICHTEN: UPDATES (SUCHE LÄUFT, LISTE)", searchingLine(12, toast), updatesTable(UPDATES)),
     section("EINRICHTEN: NEUSTART NÖTIG", rebootNotice()),

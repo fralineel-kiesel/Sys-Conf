@@ -27,6 +27,15 @@ pub const LINKS: &[Link] = &[
     Link { id: "starface-versions", url: "https://knowledge.starface.de/pages/viewpage.action?pageId=46564694" },
     // Microsoft PC Manager im Store – URI-Form laut Microsoft Learn „Using ms-windows-store URIs“ (ProductId)
     Link { id: "pcmanager-store", url: "ms-windows-store://pdp/?ProductId=9PM860492SZD" },
+    // Etappe 7: Herstellerseiten der Browser (Ausweg, wenn winget scheitert). Am 16.12.2026 aufgerufen;
+    // mozilla.org/de/firefox leitet auf www.firefox.com/de/ weiter – darum gleich das Ziel.
+    Link { id: "vendor-chrome", url: "https://www.google.com/chrome/" },
+    Link { id: "vendor-firefox", url: "https://www.firefox.com/de/" },
+    Link { id: "vendor-mullvad", url: "https://mullvad.net/de/browser" },
+    Link { id: "vendor-helium", url: "https://helium.computer/" },
+    Link { id: "vendor-vivaldi", url: "https://vivaldi.com/de/" },
+    Link { id: "vendor-brave", url: "https://brave.com/de/" },
+    Link { id: "vendor-duckduckgo", url: "https://duckduckgo.com/windows" },
 ];
 
 /// Adresse zu einer ID – unbekannte IDs werden abgewiesen.
@@ -185,6 +194,15 @@ mod tests {
         assert!(!allowed_scheme("http://example.com"));
         assert!(!allowed_scheme("file:///C:/x"));
         assert!(!allowed_scheme("ms-settings:privacy"));
+    }
+
+    #[test]
+    fn herstellerseiten_der_browser() {
+        for id in ["vendor-chrome", "vendor-firefox", "vendor-mullvad", "vendor-helium", "vendor-vivaldi", "vendor-brave", "vendor-duckduckgo"] {
+            let url = url_for(id).unwrap();
+            assert!(url.starts_with("https://"), "{id}");
+        }
+        assert_eq!(url_for("vendor-firefox").unwrap(), "https://www.firefox.com/de/");
     }
 
     #[test]
