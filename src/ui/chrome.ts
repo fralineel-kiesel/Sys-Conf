@@ -129,8 +129,8 @@ export function createChrome(handlers: ChromeHandlers): Chrome {
       refreshBtn.disabled = busy;
     },
     setCompactVisible(on) {
-      // „Kompakt“ zeigt nur Netz-Werte (Adapter, Ping) – der Knopf steht darum nur im Modul Netz.
-      // Palette und Tray-Menü bieten den Kompaktmodus weiterhin überall an.
+      // „Kompakt“ hat Ansichten für Netz und Temps – der Knopf steht darum nur in diesen Modulen.
+      // Palette und Tray-Menü bieten den Kompaktmodus weiterhin überall an (sonst mit Netz).
       compactBtn.hidden = !on;
     },
     setCompact(on) {

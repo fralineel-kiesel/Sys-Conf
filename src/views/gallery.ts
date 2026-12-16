@@ -14,6 +14,8 @@ import { perfGallery } from "./power/gallery";
 import { setupGallery } from "./setup/gallery";
 import { h } from "../ui/dom";
 import { sensorView } from "./temps/sensor";
+import { compactTempLine } from "./compact/temps";
+import { REASON_ADMIN, REASON_IGPU, REASON_PAWNIO, type CompactTemp } from "../compactutil";
 import { ataTable, smartContent } from "./infos/smart";
 import { icon, type IconName } from "../ui/icons";
 import { createLatencyGraph } from "../ui/latencygraph";
@@ -363,6 +365,27 @@ export function createGallery(): HTMLElement {
           v.update({ s: "na", why: "USB-Laufwerke geben diese Werte meist nicht an Windows weiter." }, Date.now());
           return v.el;
         })(),
+      ),
+      section(
+        "KOMPAKT: TEMPS (NORMAL · WARM · HEISS · GRÜNDE STATT LEERER FELDER)",
+        h(
+          "div",
+          { class: "card compact-temps gallery-compact" },
+          ...(
+            [
+              { key: null, label: "CPU", sub: null, reading: { value: 52, limits: { warm: 80, hot: 90, source: "default" }, level: "ok" }, reason: null, detail: null, needsPage: false },
+              { key: null, label: "Grafik", sub: "NVIDIA RTX A2000", reading: { value: 84, limits: { warm: 80, hot: 90, source: "default" }, level: "warm" }, reason: null, detail: null, needsPage: false },
+              { key: null, label: "Laufwerk (wärmstes)", sub: "SAMSUNG MZVL2512", reading: { value: 77, limits: { warm: 65, hot: 75, source: "default" }, level: "hot" }, reason: null, detail: null, needsPage: false },
+              { key: null, label: "CPU", sub: null, reading: null, reason: REASON_PAWNIO, detail: "PawnIO lässt sich in der normalen Ansicht installieren.", needsPage: true },
+              { key: null, label: "CPU", sub: null, reading: null, reason: REASON_ADMIN, detail: "", needsPage: true },
+              { key: null, label: "Grafik", sub: "Intel(R) Iris(R) Xe Graphics", reading: null, reason: REASON_IGPU, detail: "", needsPage: false },
+            ] as CompactTemp[]
+          ).map((t) => {
+            const l = compactTempLine(() => status("Galerie: würde zur Seite Temps wechseln"));
+            l.set(t, Date.now());
+            return l.el;
+          }),
+        ),
       ),
       section(
         "SMART-DETAILS",

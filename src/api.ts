@@ -215,9 +215,13 @@ export const backend = {
 
   ipProfileRevert: (): Promise<void> => (isTauri ? invoke<void>("ip_profile_revert") : mock.ipProfileRevert()),
 
-  /** Kompaktmodus: das Backend schaltet das Fenster um (Grösse, immer im Vordergrund) */
-  setCompact: (enabled: boolean): Promise<boolean> =>
-    isTauri ? invoke<boolean>("set_compact", { enabled }) : mock.setCompact(enabled),
+  /**
+   * Kompaktmodus: das Backend schaltet das Fenster um (Grösse, immer im Vordergrund).
+   * `view` wählt die Fenstergrösse (Netz oder Temps); bei schon aktivem Kompaktmodus ändert
+   * sich nur die Grösse.
+   */
+  setCompact: (enabled: boolean, view: "net" | "temps" = "net"): Promise<boolean> =>
+    isTauri ? invoke<boolean>("set_compact", { enabled, view }) : mock.setCompact(enabled, view),
 
   getCompact: (): Promise<boolean> => (isTauri ? invoke<boolean>("get_compact") : mock.getCompact()),
 

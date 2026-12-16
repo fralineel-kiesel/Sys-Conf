@@ -21,6 +21,8 @@ import { APP_OWNER } from "./statusmsg";
 import { openReportDialog } from "./ui/reportdialog";
 import { initUpdates } from "./ui/updates";
 import { createCompact } from "./views/compact";
+import { compactKindFor, hasCompactButton } from "./compactutil";
+import { temps } from "./tempstore";
 import { createGallery } from "./views/gallery";
 import { createInfos } from "./views/infos";
 import { createTemps } from "./views/temps";
@@ -110,7 +112,12 @@ function main(): void {
   let galleryOn = false;
 
   let compactOn = false;
-  const compact = createCompact(() => void setCompact(false));
+  const compact = createCompact({
+    exit: () => void setCompact(false),
+    // Umschalter im kleinen Fenster: nur die Fenstergrösse ändert sich
+    kindChanged: (k) => void backend.setCompact(true, k).catch((e) => status(errorText(e), "error")),
+    openTemps: () => show("temps"),
+  });
   const mainEl = h("main", { class: "main" }, ...Object.values(views), gallery, compact.el);
 
   // --- Verlauf (Zurück/Vorwärts) ----------------------------------------------------
@@ -152,22 +159,32 @@ function main(): void {
     // Im Browser (Mock) lässt sich das Fenster nicht verkleinern – Kasten in Zielgrösse zeigen
     if (!isTauri) document.body.classList.toggle("compact-sim", on);
     chrome.setCompact(on);
-    chrome.setCompactVisible(on || currentModule === "net");
-    // Timer der verdeckten Seite pausieren bzw. wieder starten
+    chrome.setCompactVisible(on || hasCompactButton(currentModule));
+    // Timer der verdeckten Seite pausieren bzw. wieder starten. Temps ↔ Kompakt „Temps“:
+    // Verlauf übergeben (tempstore.handover), damit er nicht neu beginnt.
     if (on) {
+      const kind = compactKindFor(currentModule);
+      if (kind === "temps" && currentModule === "temps") temps.handover();
       if (currentModule) lifecycle[currentModule]?.deactivate();
+      compact.setKind(kind);
       compact.activate();
     } else {
+      if (compact.kind() === "temps" && currentModule === "temps") temps.handover();
       compact.deactivate();
       if (currentModule) lifecycle[currentModule]?.activate();
     }
   };
+  /** Knopf, Palette: Ansicht passend zum offenen Modul (Temps → Temperaturen, sonst Netz). */
   const setCompact = (on: boolean) =>
     backend
-      .setCompact(on)
+      .setCompact(on, compactKindFor(currentModule))
       .then(setCompactUi)
       .catch((e) => status(errorText(e), "error"));
-  events.compact.on(setCompactUi); // auch vom Tray-Menü
+  events.compact.on((on) => {
+    // Tray-Menü: das Backend kennt das Modul nicht – Grösse für Temps hier nachziehen
+    if (on && !compactOn && compactKindFor(currentModule) !== "net") void backend.setCompact(true, compactKindFor(currentModule)).catch(() => {});
+    setCompactUi(on);
+  });
 
   // --- Navigation ----------------------------------------------------------------------
   const navItems = new Map<ModuleId, HTMLButtonElement>();
@@ -199,8 +216,8 @@ function main(): void {
     }
     // Konsole nur im Netz-Modul (dort laufen Befehle mit Ausgabe)
     app.classList.toggle("with-console", module === "net");
-    // „Kompakt“ zeigt nur Netz-Werte – der Knopf steht darum nur im Netz (Etappe 6)
-    chrome.setCompactVisible(module === "net" || compactOn);
+    // „Kompakt“ gibt es für Netz und Temps (Etappe 7) – der Knopf steht nur dort
+    chrome.setCompactVisible(hasCompactButton(module) || compactOn);
     prefs.set("view", module);
     mainEl.scrollTop = 0;
     noteLocation();
@@ -282,7 +299,8 @@ function main(): void {
       id: "app.compact.on",
       title: "Kompaktmodus einschalten",
       category: "EINSTELLUNG",
-      keywords: "klein fenster vordergrund mini",
+      hint: "im Modul Temps: Temperaturen, sonst Netz",
+      keywords: "klein fenster vordergrund mini temperatur ping",
       visible: () => !compactOn,
       run: () => setCompact(true),
     },

@@ -185,9 +185,12 @@ export async function ipProfileRevert(): Promise<void> {
 
 let compact = false;
 
-export async function setCompact(enabled: boolean): Promise<boolean> {
+export async function setCompact(enabled: boolean, view: "net" | "temps" = "net"): Promise<boolean> {
+  // Im Browser lässt sich das Fenster nicht verkleinern: der Kasten (compact-sim) bekommt die Höhe der Ansicht
+  document.body.classList.toggle("compact-sim-temps", enabled && view === "temps");
+  const changed = compact !== enabled;
   compact = enabled;
-  events.compact.emit(compact);
+  if (changed) events.compact.emit(compact);
   return compact;
 }
 

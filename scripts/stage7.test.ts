@@ -2,6 +2,7 @@
 // Reine Funktionen werden direkt geprüft; Listen, die im Backend UND im Frontend stehen, werden
 // als Text verglichen (wie in stage6.test.ts).
 import { readFileSync } from "node:fs";
+import { COMPACT_SIZE, compactCpu, compactDrive, compactGpu, compactKindFor, compactLevel, compactPollers, hasCompactButton, REASON_ADMIN, REASON_IGPU, REASON_PAWNIO } from "../src/compactutil.ts";
 import { otherAccountWarning, splitPrograms, USER_SCOPE_TEXT, validProgramId } from "../src/setuputil.ts";
 
 const eq = (a: unknown, b: unknown, msg: string) => {
@@ -69,4 +70,59 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf-8");
   const docs = read("../docs/einrichten-quellen.md");
   for (const id of browsers) eq(docs.includes(`\`${id}\``), true, `belegt in docs/einrichten-quellen.md: ${id}`);
   for (const f of [wingetRs, linksRs]) eq(f.includes("ß"), false, "„ss“ statt „ß“");
+}
+
+// ---- 2. Temps im Kompaktmodus ----------------------------------------------------------------
+{
+  eq(compactKindFor("temps"), "temps", "Kompakt aus Temps → Temperaturen");
+  for (const m of ["net", "overview", "infos", "checks", "power", "setup", "settings", null]) eq(compactKindFor(m), "net", `Kompakt aus ${m} → Netz`);
+  eq(["net", "temps", "infos"].map(hasCompactButton), [true, true, false], "Knopf „Kompakt“ nur in Netz und Temps");
+
+  // Nie messen im versteckten/minimierten Kompaktfenster, nie beide gleichzeitig
+  for (const kind of ["net", "temps"] as const) {
+    eq(compactPollers({ compactOn: true, kind, hidden: true }), { net: false, temps: false }, `${kind}: Fenster versteckt → keine Abfrage`);
+    eq(compactPollers({ compactOn: false, kind, hidden: false }), { net: false, temps: false }, `${kind}: Kompaktmodus aus → keine Abfrage`);
+    const p = compactPollers({ compactOn: true, kind, hidden: false });
+    eq(p.net && p.temps, false, `${kind}: Ping und Temperatur nie gleichzeitig`);
+    eq(kind === "net" ? p.net : p.temps, true, `${kind}: sichtbar → nur diese Ansicht misst`);
+  }
+  const compactTs = read("../src/views/compact.ts");
+  const compactTemps = read("../src/views/compact/temps.ts");
+  eq(compactTs.includes('addEventListener("visibilitychange", sync)') && compactTs.includes("compactPollers("), true, "Kompakt-Host hält bei visibilitychange an (compactPollers)");
+  eq(/setInterval/.test(compactTs + compactTemps), false, "kein setInterval im Kompaktmodus (setTimeout-Kette mit Generation)");
+  eq(compactTemps.includes("tempsRelease"), true, "Kompakt-Temps gibt die Handles beim Anhalten frei");
+
+  // Verlauf läuft weiter: Übergabe gross ↔ klein
+  const store = read("../src/tempstore.ts");
+  const main = read("../src/main.ts");
+  eq(store.includes("handover()") && /if \(carry && session\)/.test(store), true, "tempstore: begin() nach handover() behält den Verlauf");
+  eq((main.match(/temps\.handover\(\)/g) ?? []).length, 2, "main.ts übergibt den Verlauf in beide Richtungen");
+  eq(compactTemps.includes("sensorKey.cpu()") && compactTemps.includes("sensorKey.drive(") && compactTemps.includes("sensorKey.gpu("), true, "gleiche Verlaufsschlüssel wie die Seite Temps");
+
+  // Fenstergrösse: TS = Rust
+  const desk = read("../src-tauri/src/desktop.rs");
+  eq(desk.includes(`"temps" => (${COMPACT_SIZE.temps.w}.0, ${COMPACT_SIZE.temps.h}.0)`), true, "Grösse Temps TS = Rust");
+  eq(desk.includes(`_ => (${COMPACT_SIZE.net.w}.0, ${COMPACT_SIZE.net.h}.0)`), true, "Grösse Netz TS = Rust");
+
+  // Was zeigt die Ansicht? Gründe statt leerer Felder
+  const lim = { warm: 80, hot: 90, source: "default" as const };
+  const rd = (value: number, level: "ok" | "warm" | "hot" = "ok") => ({ value, limits: lim, level });
+  const ok = <T,>(v: T) => ({ s: "ok" as const, v });
+  const na = (why: string) => ({ s: "na" as const, why });
+  const cpu = (temp: unknown, needsDriver = false) => ({ name: ok("CPU"), vendor: "intel", load: ok(5), clockMhz: ok(2000), temp, tempLabel: null, tempNote: null, needsDriver });
+  const snap = (c: unknown, gpus: unknown, drives: unknown) => ({ cpu: c, gpus, drives, zones: null }) as never;
+  eq(compactCpu(snap(cpu(na("x"), true), null, null)).reason, REASON_PAWNIO, "CPU ohne PawnIO → „PawnIO fehlt“");
+  eq(compactCpu(snap(cpu(na("x"), true), null, null)).needsPage, true, "… mit Knopf zur normalen Ansicht");
+  eq(compactCpu(snap(cpu({ s: "admin" }), null, null)).reason, REASON_ADMIN, "CPU ohne Adminrechte → „nur mit Adminrechten“");
+  eq(compactCpu(snap(cpu(ok(rd(55))), null, null)).reading?.value, 55, "CPU-Wert");
+  const gpu = (name: string, integrated: boolean, temp: unknown) => ({ name, vendor: "intel", source: "windows", integrated, basicDriver: false, temp, fanPercent: na(""), fanRpm: na(""), clockMhz: na(""), load: na(""), powerW: na("") });
+  eq(compactGpu(snap(null, ok([gpu("Iris Xe", true, na("keine"))]), null)).reason, REASON_IGPU, "nur iGPU ohne Wert → „iGPU teilt Sensor mit CPU“");
+  const two = compactGpu(snap(null, ok([gpu("UHD", true, ok(rd(50))), gpu("RTX", false, ok(rd(61)))]), null));
+  eq([two.sub, two.key], ["RTX", "gpu:1:RTX"], "eigene Grafikkarte vor iGPU, Schlüssel wie auf der Seite");
+  const drv = (index: number, temp: unknown) => ({ index, model: ok(`SSD ${index}`), kind: "ssd", temp });
+  const d = compactDrive(snap(null, null, ok([drv(0, ok(rd(38))), drv(1, ok(rd(47, "ok"))), drv(2, na("USB"))])));
+  eq([d.key, d.reading?.value, d.label], ["drive:1", 47, "Laufwerk (wärmstes)"], "wärmstes Laufwerk gewählt");
+  eq(compactDrive(snap(null, null, ok([drv(0, na("USB"))]))).reading, null, "kein Laufwerk mit Temperatur → Grund");
+  eq([compactLevel(rd(50)).word, compactLevel(rd(85, "warm")).word, compactLevel(rd(95, "hot")).word], [null, "warm", "heiss"], "Wort nur bei warm/heiss");
+  for (const f of [read("../src/compactutil.ts"), compactTemps, compactTs]) eq(f.includes("ß"), false, "„ss“ statt „ß“ (Kompakt)");
 }
